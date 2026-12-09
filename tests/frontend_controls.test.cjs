@@ -132,23 +132,35 @@ function oddContext() {
 
 test('Odd Finds identify actual unusual features and retain verbatim supporting evidence', () => {
     const ctx = oddContext();
-    const listings = JSON.parse(readFileSync(join(__dirname, '..', 'properties.json'), 'utf8'));
-    const expected = {
-        prop_7934e284b2b9: 'shelter', prop_3aaa8825bddc: 'silo', prop_d9ed688d5408: 'church',
-        prop_afbda4eafb6d: 'speakeasy', prop_00c088811b5e: 'hidden-room', prop_dfa6447b4b00: 'pool-room',
-        prop_64b00e544b29: 'treehouse', prop_18f2c011ca0e: 'climbing', prop_691d0cb4a28f: 'a-frame',
-        prop_42d20132e911: 'airstrip', prop_e552e9d5184b: 'island',
-    };
-    for (const [id, key] of Object.entries(expected)) {
-        const property = listings.find(p => p.id === id);
+    const fixtures = [
+        [{ id: 'fx-shelter', description: "There's a bomb shelter downstairs that's perfect for a wine cellar." }, 'shelter'],
+        [{ id: 'fx-silo', description: 'Property includes animal pastures and a unique silo entertaining area.' }, 'silo'],
+        [{ id: 'fx-church', description: 'Long used as a church and meeting hall, conversion requires city approval.' }, 'church'],
+        [{ id: 'fx-speakeasy', description: 'Tucked away is a hidden speakeasy lounge with a brick bar.' }, 'speakeasy'],
+        [{ id: 'fx-hidden', description: 'Wall safes and a hidden room add unexpected features to explore.' }, 'hidden-room'],
+        [{ id: 'fx-pool', description: 'Single-level living with a permitted 816 sq ft enclosed pool room.' }, 'pool-room'],
+        [{ id: 'fx-treehouse', description: 'Backyard includes a charming treehouse nestled in the pines.' }, 'treehouse'],
+        [{ id: 'fx-climbing', description: 'Enjoy the backyard patio, basketball hoop, and climbing wall.' }, 'climbing'],
+        [{ id: 'fx-aframe', description: 'Quintessential 1981 A-frame retreat nestled among evergreens.' }, 'a-frame'],
+        [{ id: 'fx-airstrip', description: 'Gated community featuring a 2,400-ft paved community airstrip.' }, 'airstrip'],
+        [{ id: 'fx-island', city: 'Hat Island', description: '48 passenger private Hat Island ferry runs 6 days per week.' }, 'island'],
+    ];
+    for (const [property, key] of fixtures) {
         const feature = ctx.classifyOddFind(property);
-        assert.equal(feature?.key, key, id);
-        assert.ok(property.description.includes(feature.evidence), `Evidence must come from ${id}`);
+        assert.equal(feature?.key, key, property.id);
+        assert.ok(property.description.includes(feature.evidence), `Evidence must come from ${property.id}`);
     }
-    const church = ctx.classifyOddFind(listings.find(p => p.id === 'prop_d9ed688d5408'));
+    const church = ctx.classifyOddFind(fixtures[2][0]);
     assert.match(church.note, /City approval/);
-    const runway = ctx.classifyOddFind(listings.find(p => p.id === 'prop_42d20132e911'));
+    const runway = ctx.classifyOddFind(fixtures[9][0]);
     assert.match(runway.label, /Community/);
+
+    const listings = JSON.parse(readFileSync(join(__dirname, '..', 'properties.json'), 'utf8'));
+    const liveMatches = listings.map(p => [p, ctx.classifyOddFind(p)]).filter(([, f]) => f);
+    assert.ok(liveMatches.length >= 10, `Expected at least 10 live odd finds, got ${liveMatches.length}`);
+    for (const [property, feature] of liveMatches) {
+        assert.ok(property.description.includes(feature.evidence), `Evidence must come from ${property.id}`);
+    }
 });
 
 test('Odd Finds reject community pools, nearby churches, landmarks, and treehouse metaphors', () => {

@@ -31,9 +31,12 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from analytics import ListingFilter, apply_filters, compute_stats, listings_to_csv, sort_listings
-from build_data_js import render_data_js
+from build_data_js import publish_bundles, render_data_js
 from compact_data import COMPACT_FILE, render_compact_json
-from datastore import BASE_DIR, DATA_JS_FILE, USER_DEFAULTS, PropertyStore, atomic_write_text
+from datastore import (
+    BASE_DIR, DATA_JS_FILE, INDEX_FILE, USER_DEFAULTS, PropertyStore,
+    atomic_write_text, publishable_listings,
+)
 from models import (
     FavoriteToggle,
     PropertyListing,
@@ -47,7 +50,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("washington-home-search")
 
 APP_VERSION = "3.0.0"
-INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 # Files the browser may request from the project root. Anything else is a 404,
 # so listing data and source files are never exposed by accident.
@@ -77,12 +79,12 @@ def require_writable() -> None:
 
 def public_listing(listing: Dict[str, Any]) -> Dict[str, Any]:
     """Public/read-only deployments must not publish personal research."""
-    return {**listing, **USER_DEFAULTS} if read_only() else listing
+    return publishable_listings([listing])[0] if read_only() else listing
 
 
 def query_listings():
     listings = store.all()
-    return [{**listing, **USER_DEFAULTS} for listing in listings] if read_only() else listings
+    return publishable_listings(listings) if read_only() else listings
 
 
 store = PropertyStore()
@@ -355,11 +357,16 @@ async def run_scraper_job(criteria: Dict[str, Any]) -> None:
             criteria=criteria, log_callback=scrape_job.log, progress_callback=scrape_job.progress)
         merged = await asyncio.to_thread(store.merge, collected) if collected else None
         if merged and merged.total:
-            def rebuild_bundle():
-                publishable = [{**listing, **USER_DEFAULTS} for listing in store.all()]
-                atomic_write_text(DATA_JS_FILE, render_data_js(publishable))
-                atomic_write_text(COMPACT_FILE, render_compact_json(publishable))
-            await asyncio.to_thread(rebuild_bundle)
+            try:
+                await asyncio.to_thread(
+                    lambda: publish_bundles(
+                        publishable_listings(store.all()),
+                        data_js_file=DATA_JS_FILE, compact_file=COMPACT_FILE))
+            except Exception as exc:
+                logger.exception("Failed to rebuild listing bundles after refresh")
+                scrape_job.log(f"Error rebuilding listing bundles: {exc}")
+                scrape_job.finish(f"Scraper error: could not rebuild listing bundles: {exc}")
+                return
             scrape_job.log(f"Merged {merged.total} listings ({merged.added} new, "
                            f"{merged.updated} updated). Total active: {len(store)}")
         scrape_job.finish(f"Scan complete! {len(collected)} properties processed.", len(collected))

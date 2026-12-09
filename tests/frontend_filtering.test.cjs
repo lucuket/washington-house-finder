@@ -40,7 +40,7 @@ test('all listing sorts preserve their order and all listings remain available',
         ['rating_desc', 'rating', -1], ['price_per_sqft_asc', '_ppsqft', 1]]) {
         ctx.filterState.sortBy = mode;
         ctx.applyFilters();
-        assert.equal(ctx.filteredProperties.length, 4225);
+        assert.equal(ctx.filteredProperties.length, listings.length);
         const values = ctx.filteredProperties.map(p => p[field] || 0);
         for (let i = 1; i < values.length; i++) assert.ok((values[i] - values[i - 1]) * direction >= 0, mode);
     }
@@ -76,7 +76,7 @@ test('search covers notes and descriptions and reset restores the dataset', () =
     assert.equal(ctx.filteredProperties.length, 0);
     ctx.filterState.search = '';
     ctx.applyFilters();
-    assert.equal(ctx.filteredProperties.length, 4225);
+    assert.equal(ctx.filteredProperties.length, listings.length);
 });
 
 test('filtering hidden listing views defers cards until they become visible', () => {

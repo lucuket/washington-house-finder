@@ -7,22 +7,22 @@ Checks properties.json structure and value sanity, the ``unknown_fields``
 convention, coordinates, data.js synchronization, the snapshot summary, and
 that index.html advertises the same snapshot date. Warnings never fail the run.
 """
+import argparse
 import json
 import os
 import re
 import sys
 from datetime import date
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from build_data_js import is_current
 from compact_data import is_compact_current
 from datastore import (
-    BASE_DIR, METRIC_FIELDS, PROPERTIES_FILE, WA_LAT_RANGE, WA_LNG_RANGE,
+    BASE_DIR, INDEX_FILE, METRIC_FIELDS, PROPERTIES_FILE, SNAPSHOT_FILE,
+    WA_LAT_RANGE, WA_LNG_RANGE,
 )
 
-SNAPSHOT_FILE = os.path.join(BASE_DIR, "data", "listing_snapshot.json")
 BROADBAND_FILE = os.path.join(BASE_DIR, "data", "fcc_wa_broadband_by_city.json")
-INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 REQUIRED_TYPES: Dict[str, tuple] = {
     "id": (str,), "address": (str,), "city": (str,), "state": (str,), "zip": (str,),
@@ -161,21 +161,54 @@ def check_repository(listings: List[Any]) -> Tuple[List[str], List[str]]:
     return errors, warnings
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--strict", action="store_true",
+                        help="exit 1 on warnings as well as errors")
+    parser.add_argument("--json", action="store_true",
+                        help="output a JSON summary instead of human-readable lines")
+    args = parser.parse_args(argv)
+
     try:
         with open(PROPERTIES_FILE, "r", encoding="utf-8") as handle:
             listings = json.load(handle)
     except (OSError, ValueError) as exc:
-        print(f"ERROR: cannot read properties.json: {exc}", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"listings": 0, "listing_count": 0, "checked": 0,
+                              "errors": [f"cannot read properties.json: {exc}"],
+                              "warnings": [], "error_count": 1, "warning_count": 0,
+                              "ok": False}))
+        else:
+            print(f"ERROR: cannot read properties.json: {exc}", file=sys.stderr)
         return 1
     if not isinstance(listings, list):
-        print("ERROR: properties.json must contain a JSON array", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"listings": 0, "listing_count": 0, "checked": 0,
+                              "errors": ["properties.json must contain a JSON array"],
+                              "warnings": [], "error_count": 1, "warning_count": 0,
+                              "ok": False}))
+        else:
+            print("ERROR: properties.json must contain a JSON array", file=sys.stderr)
         return 1
 
     errors, warnings = check_dataset(listings)
     repo_errors, repo_warnings = check_repository(listings)
     errors += repo_errors
     warnings += repo_warnings
+
+    failed = bool(errors) or (args.strict and bool(warnings))
+    if args.json:
+        print(json.dumps({
+            "listings": len(listings),
+            "listing_count": len(listings),
+            "checked": len(listings),
+            "errors": errors,
+            "warnings": warnings,
+            "error_count": len(errors),
+            "warning_count": len(warnings),
+            "ok": not failed,
+        }))
+        return 1 if failed else 0
 
     for line in warnings[:20]:
         print(f"warning: {line}")
@@ -187,7 +220,7 @@ def main() -> int:
         print(f"ERROR: ... and {len(errors) - 50} more", file=sys.stderr)
 
     print(f"Checked {len(listings)} listings: {len(errors)} errors, {len(warnings)} warnings")
-    return 1 if errors else 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

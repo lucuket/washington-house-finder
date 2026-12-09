@@ -34,6 +34,19 @@ def render_data_js(listings: list) -> str:
     return PREFIX + json.dumps(listings, ensure_ascii=False, separators=(",", ":")) + ";"
 
 
+def publish_bundles(listings: list, *, data_js_file: str = DATA_JS_FILE,
+                    compact_file: str = COMPACT_FILE) -> tuple:
+    """Atomically write data.js and properties.compact.json.
+
+    Returns ``(data_js_bytes, compact_bytes)`` as UTF-8 byte counts.
+    """
+    text = render_data_js(listings)
+    atomic_write_text(data_js_file, text)
+    compact = render_compact_json(listings)
+    atomic_write_text(compact_file, compact)
+    return (len(text.encode("utf-8")), len(compact.encode("utf-8")))
+
+
 def is_current(listings: list, path: str = DATA_JS_FILE) -> bool:
     try:
         with open(path, "r", encoding="utf-8", newline="") as handle:
@@ -58,12 +71,9 @@ def main(argv=None) -> int:
         print("Listing bundles are OUT OF DATE; run: python build_data_js.py", file=sys.stderr)
         return 1
 
-    text = render_data_js(listings)
-    atomic_write_text(DATA_JS_FILE, text)
-    print(f"Wrote data.js ({len(text.encode('utf-8')) / (1024 * 1024):.1f} MB)")
-    compact = render_compact_json(listings)
-    atomic_write_text(COMPACT_FILE, compact)
-    print(f"Wrote properties.compact.json ({len(compact.encode('utf-8')) / (1024 * 1024):.1f} MB)")
+    data_js_bytes, compact_bytes = publish_bundles(listings)
+    print(f"Wrote data.js ({data_js_bytes / (1024 * 1024):.1f} MB)")
+    print(f"Wrote properties.compact.json ({compact_bytes / (1024 * 1024):.1f} MB)")
     return 0
 
 

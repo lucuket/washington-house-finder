@@ -186,6 +186,40 @@ document.addEventListener('DOMContentLoaded', () => {
         return property[field] > 0;
     }
 
+    // Shared quickselect median helpers (in-place O(n); mutates the input array).
+    const quickselect = (arr, k) => {
+        let left = 0, right = arr.length - 1;
+        while (left < right) {
+            const pivot = arr[(left + right) >>> 1];
+            let i = left, j = right;
+            while (i <= j) {
+                while (arr[i] < pivot) i++;
+                while (arr[j] > pivot) j--;
+                if (i <= j) {
+                    const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+                    i++; j--;
+                }
+            }
+            if (j < k) left = i;
+            if (k < i) right = j;
+        }
+        return arr[k];
+    };
+
+    const medianOf = (values) => {
+        const n = values ? values.length : 0;
+        if (!n) return 0;
+        const mid = n >>> 1;
+        const hi = quickselect(values, mid);
+        if (n & 1) return hi;
+        let lo = values[0];
+        for (let i = 1; i < mid; i++) if (values[i] > lo) lo = values[i];
+        return (lo + hi) / 2;
+    };
+
+    // Price per sqft, or null when sqft is unknown / price is not positive (never fabricates via sqft=0 or 1).
+    const listingPpsqftValue = (p) => (!hasListingMetric(p, 'sqft') || !(p.price > 0)) ? null : p.price / p.sqft;
+
     function listingMetric(property, field, suffix = '') {
         if (!hasListingMetric(property, field)) return 'Unknown';
         const value = field === 'year_built' ? String(property[field]) : property[field].toLocaleString();
@@ -787,7 +821,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="mob-prev-price mono">$${p.price.toLocaleString()} <span class="mob-prev-mo">~$${estMonthly.total.toLocaleString()}/mo</span></div>
                 <strong class="mob-prev-addr" title="${safeAddr}">${safeAddr}</strong>
                 <span class="mob-prev-city">${safeCity}, WA • <strong style="color: ${bbSummary.isCableOnly ? 'var(--warning-ink)' : 'var(--info-ink)'}; font-size: 10px;">${bbSummary.badgeText}</strong></span>
-                <div class="mob-prev-specs mono">${listingMetric(p, 'beds')}b • ${listingMetric(p, 'baths')}ba • ${p.sqft.toLocaleString()} sf</div>
+                <div class="mob-prev-specs mono">${listingMetric(p, 'beds')}b • ${listingMetric(p, 'baths')}ba • ${listingMetric(p, 'sqft', ' sf')}</div>
                 <div style="display: flex; gap: 6px; margin-top: 6px;">
                     <button class="btn btn-primary btn-sm mob-prev-open-btn" data-id="${p.id}" style="flex: 1;">Details &rarr;</button>
                     <a href="${safeFcc}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="font-size: 10.5px; padding: 4px 8px; font-weight: 700; color: var(--info-ink);" onclick="event.stopPropagation();">FCC Map ↗</a>
@@ -921,37 +955,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // In-place O(n) quickselect avoids O(n log n) full sorts and array copies.
-        const quickselect = (arr, k) => {
-            let left = 0, right = arr.length - 1;
-            while (left < right) {
-                const pivot = arr[(left + right) >>> 1];
-                let i = left, j = right;
-                while (i <= j) {
-                    while (arr[i] < pivot) i++;
-                    while (arr[j] > pivot) j--;
-                    if (i <= j) {
-                        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
-                        i++; j--;
-                    }
-                }
-                if (j < k) left = i;
-                if (k < i) right = j;
-            }
-            return arr[k];
-        };
-
-        const medianOf = (arr) => {
-            const n = arr ? arr.length : 0;
-            if (!n) return 0;
-            const mid = n >>> 1;
-            const hi = quickselect(arr, mid);
-            if (n & 1) return hi;
-            let lo = arr[0];
-            for (let i = 1; i < mid; i++) if (arr[i] > lo) lo = arr[i];
-            return (lo + hi) / 2;
-        };
-
         for (const [city, data] of Object.entries(cityBuckets)) {
             cityMedians[city] = {
                 price: Math.round(medianOf(data.prices)),
@@ -977,7 +980,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (p._signalsKey === sigKey && p._valueSignals) return p._valueSignals;
 
         const signals = [];
-        const ppsqft = Math.round(p.price / Math.max(1, p.sqft));
+        const ppsqftValue = listingPpsqftValue(p);
+        const ppsqft = ppsqftValue === null ? 0 : Math.round(ppsqftValue);
 
         // $/sqft vs city median
         if (hasListingMetric(p, 'sqft') && p.sqft > 0 && cityMed.ppsqft > 0) {
@@ -1016,13 +1020,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function computeSmartScore(p) {
-        const ppsqft = p.price / Math.max(1, p.sqft);
+        const ppsqft = listingPpsqftValue(p);
         const cityMed = cityMedians[p.city] || marketMedians;
 
         // 1. PPSQFT score (0 - 100): Lower is better
         let scorePpsqft = 50;
         if (hasListingMetric(p, 'sqft') && p.sqft > 0 && cityMed.ppsqft > 0) {
-            const ratio = ppsqft / cityMed.ppsqft;
+            const ratio = (ppsqft || 0) / cityMed.ppsqft;
             scorePpsqft = Math.max(0, Math.min(100, Math.round(100 - (ratio - 0.7) * 100)));
         }
 
@@ -1466,7 +1470,8 @@ document.addEventListener('DOMContentLoaded', () => {
             allProperties.forEach(p => {
                 propertyById.set(p.id, p);
                 if (!(p.id in activePhotoIndices)) activePhotoIndices[p.id] = 0;
-                p._ppsqft = Math.round(p.price / Math.max(1, p.sqft));
+                const ppsqftValue = listingPpsqftValue(p);
+                p._ppsqft = ppsqftValue === null ? null : Math.round(ppsqftValue);
                 p._cityLower = (p.city || '').toLowerCase();
                 p._shortPrice = '$' + Math.round(p.price / 1000) + 'k';
             });
@@ -1574,7 +1579,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Max $/SqFt
             if (filterState.maxPpsqft < FILTER_DEFAULTS.maxPpsqft) {
-                const ppsqft = p._ppsqft || (p.price / Math.max(1, p.sqft));
+                const ppsqft = p._ppsqft || listingPpsqftValue(p);
                 if (!hasListingMetric(p, 'sqft') || p.sqft <= 0 || ppsqft > filterState.maxPpsqft) return false;
             }
 
@@ -2149,41 +2154,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (hasListingMetric(p, 'lot_sqft')) lots.push(p.lot_sqft);
         }
 
-        const quickselect = (arr, k) => {
-            let left = 0, right = arr.length - 1;
-            while (left < right) {
-                const pivot = arr[(left + right) >>> 1];
-                let i = left, j = right;
-                while (i <= j) {
-                    while (arr[i] < pivot) i++;
-                    while (arr[j] > pivot) j--;
-                    if (i <= j) {
-                        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
-                        i++; j--;
-                    }
-                }
-                if (j < k) left = i;
-                if (k < i) right = j;
-            }
-            return arr[k];
-        };
-
-        const median = (values) => {
-            const n = values.length;
-            if (!n) return 0;
-            const mid = n >>> 1;
-            const hi = quickselect(values, mid);
-            if (n & 1) return hi;
-            let lo = values[0];
-            for (let i = 1; i < mid; i++) if (values[i] > lo) lo = values[i];
-            return (lo + hi) / 2;
-        };
-
         return {
-            medPrice: Math.round(median(prices)),
-            medPpsqft: Math.round(median(ppsqfts)),
-            medSqft: Math.round(median(sqfts)),
-            medLot: Math.round(median(lots)),
+            medPrice: Math.round(medianOf(prices)),
+            medPpsqft: Math.round(medianOf(ppsqfts)),
+            medSqft: Math.round(medianOf(sqfts)),
+            medLot: Math.round(medianOf(lots)),
             prices,
             sqfts,
             ppsqfts
@@ -2560,7 +2535,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Specs Grid
-        const ppsqft = Math.round(prop.price / Math.max(1, prop.sqft));
+        const ppsqftValue = listingPpsqftValue(prop);
+        const ppsqft = ppsqftValue === null ? null : Math.round(ppsqftValue);
         dSpecBeds.textContent = listingMetric(prop, 'beds');
         dSpecBaths.textContent = listingMetric(prop, 'baths');
         dSpecSqft.textContent = listingMetric(prop, 'sqft', ' sqft');
@@ -2622,6 +2598,13 @@ document.addEventListener('DOMContentLoaded', () => {
         drawerRatingText.textContent = labels[currentRating] || "Not rated";
     }
 
+    function renderMortgageSegments(segments, total) {
+        if (!segments || !(total > 0)) return '';
+        return segments.map(seg =>
+            `<div class="${seg.className}" style="width: ${(seg.amount / total) * 100}%;" title="${seg.title}"></div>`
+        ).join('\n                ');
+    }
+
     function updateDrawerMortgageBreakdown(prop) {
         const est = calculateEstimatedMonthly(prop.price, prop.hoa);
         const hoaKnown = hasListingMetric(prop, 'hoa');
@@ -2632,17 +2615,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (dValHoa) dValHoa.textContent = hoaKnown ? `$${est.hoa.toLocaleString()}/mo` : 'Unknown ($0 assumed)';
 
         if (dMortgageBar && est.total > 0) {
-            const piPct = (est.pi / est.total) * 100;
-            const taxPct = (est.tax / est.total) * 100;
-            const insPct = (est.ins / est.total) * 100;
-            const hoaPct = (est.hoa / est.total) * 100;
-
-            dMortgageBar.innerHTML = `
-                <div class="d-seg d-seg-pi" style="width: ${piPct}%;" title="P&I: $${est.pi}"></div>
-                <div class="d-seg d-seg-tax" style="width: ${taxPct}%;" title="Tax: $${est.tax}"></div>
-                <div class="d-seg d-seg-ins" style="width: ${insPct}%;" title="Insurance: $${est.ins}"></div>
-                <div class="d-seg d-seg-hoa" style="width: ${hoaPct}%;" title="HOA: $${est.hoa}"></div>
-            `;
+            dMortgageBar.innerHTML = renderMortgageSegments([
+                { amount: est.pi, className: 'd-seg d-seg-pi', title: `P&I: $${est.pi}` },
+                { amount: est.tax, className: 'd-seg d-seg-tax', title: `Tax: $${est.tax}` },
+                { amount: est.ins, className: 'd-seg d-seg-ins', title: `Insurance: $${est.ins}` },
+                { amount: est.hoa, className: 'd-seg d-seg-hoa', title: `HOA: $${est.hoa}` }
+            ], est.total);
         }
     }
 
@@ -2960,17 +2938,12 @@ document.addEventListener('DOMContentLoaded', () => {
         calcValHoa.textContent = `$${Math.round(hoa).toLocaleString()}/mo`;
 
         if (totalMonthly > 0) {
-            const piPct = (monthlyPi / totalMonthly) * 100;
-            const taxPct = (monthlyTax / totalMonthly) * 100;
-            const insPct = (monthlyIns / totalMonthly) * 100;
-            const hoaPct = (hoa / totalMonthly) * 100;
-
-            calcVisualBar.innerHTML = `
-                <div class="bar-segment seg-principal" style="width: ${piPct}%;" title="Principal & Interest"></div>
-                <div class="bar-segment seg-tax" style="width: ${taxPct}%;" title="Property Taxes"></div>
-                <div class="bar-segment seg-ins" style="width: ${insPct}%;" title="Insurance"></div>
-                <div class="bar-segment seg-hoa" style="width: ${hoaPct}%;" title="HOA Dues"></div>
-            `;
+            calcVisualBar.innerHTML = renderMortgageSegments([
+                { amount: monthlyPi, className: 'bar-segment seg-principal', title: 'Principal & Interest' },
+                { amount: monthlyTax, className: 'bar-segment seg-tax', title: 'Property Taxes' },
+                { amount: monthlyIns, className: 'bar-segment seg-ins', title: 'Insurance' },
+                { amount: hoa, className: 'bar-segment seg-hoa', title: 'HOA Dues' }
+            ], totalMonthly);
         } else calcVisualBar.replaceChildren();
 
         // Persist user assumptions
@@ -4010,7 +3983,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const rows = [headers];
 
         filteredProperties.forEach(p => {
-            const ppsqft = Math.round(p.price / Math.max(1, p.sqft));
+            const ppsqftValue = listingPpsqftValue(p);
+            const ppsqft = ppsqftValue === null ? '' : Math.round(ppsqftValue);
             const acres = (p.lot_sqft / 43560).toFixed(3);
 
             rows.push([

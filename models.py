@@ -1,5 +1,5 @@
 """Pydantic request/response models for the Washington Home Search API."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -17,6 +17,17 @@ class SearchCriteria(BaseModel):
     lot_size_min: int = Field(default=6500, ge=0, description="Minimum lot size in sqft")
     garage_min: int = Field(default=2, ge=0, le=10, description="Minimum garage spaces")
     year_built_min: int = Field(default=1980, ge=0, le=2100, description="Minimum year built")
+    mode: Literal["strict", "snapshot"] = Field(
+        default="strict",
+        description="Collection mode: strict criteria filter or broad snapshot capture")
+
+    @classmethod
+    def snapshot_preset(cls) -> "SearchCriteria":
+        """Broad criteria for capturing a whole listing snapshot."""
+        return cls(
+            price_min=200000, price_max=750000, sqft_min=0, sqft_max=1000000,
+            beds_min=0, baths_min=0.0, hoa_max=1000000, lot_size_min=0,
+            garage_min=0, year_built_min=0, mode="snapshot")
 
     @model_validator(mode="after")
     def ordered_ranges(self):

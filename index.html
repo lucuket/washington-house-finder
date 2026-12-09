@@ -35,7 +35,7 @@
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
             if (typeof location === 'undefined' || !location.protocol.startsWith('http') || typeof fetch !== 'function') return;
-            const url = 'properties.compact.json?v=20261028';
+            const url = 'properties.compact.json?v=20261209';
             try {
                 const controller = typeof AbortController === 'function' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), 60000) : null;
@@ -502,7 +502,7 @@
                     </div>
                 </div>
 
-                <p class="dataset-notice">Listing snapshot refreshed October 28, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p>
+                <p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p>
 
                 <!-- Workspace Viewport Container -->
                 <div class="workspace-viewport view-grid" id="workspace-viewport">
@@ -1428,6 +1428,6 @@
     
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
-    <script defer src="app.js?v=20261120-overhaul2" data-listings-fallback="data.js?v=20261028"></script>
+    <script defer src="app.js?v=20261209" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>

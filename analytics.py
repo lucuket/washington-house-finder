@@ -40,11 +40,11 @@ class ListingFilter:
 
 
 def _at_least(listing: Listing, field: str, minimum: Optional[float]) -> bool:
-    return minimum is None or (minimum <= 0 or has_metric(listing, field)) and listing[field] >= minimum
+    return minimum is None or ((minimum <= 0 or has_metric(listing, field)) and listing[field] >= minimum)
 
 
 def _at_most(listing: Listing, field: str, maximum: Optional[float]) -> bool:
-    return maximum is None or (field == "price" or has_metric(listing, field)) and listing[field] <= maximum
+    return maximum is None or ((field == "price" or has_metric(listing, field)) and listing[field] <= maximum)
 
 
 def matches(listing: Listing, f: ListingFilter, *, city: Optional[str], query: Optional[str] = None,

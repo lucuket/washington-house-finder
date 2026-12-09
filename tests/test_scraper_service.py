@@ -1,6 +1,8 @@
 import asyncio
 import sys
 import types
+from collections import Counter
+from datetime import datetime, timezone
 
 import pytest
 
@@ -155,3 +157,169 @@ def test_scraper_stops_on_first_upstream_error(fake_homeharvest):
         run(svc.run_live_scraper(CRITERIA, lambda m: None, lambda p, m: None,
                                  markets=["Boom, WA", "A, WA"], delay_seconds=0))
     assert len(fake_homeharvest) == 1  # never moved on to the next market
+
+
+# -- evaluate_row(..., mode="snapshot") ------------------------------------------
+
+SNAPSHOT_CRITERIA = SearchCriteria.snapshot_preset().model_dump()
+
+
+def snapshot_row(**overrides):
+    row = good_row()
+    row.update(overrides)
+    return row
+
+
+def evaluate_snapshot(**overrides):
+    return svc.evaluate_row(snapshot_row(**overrides), SNAPSHOT_CRITERIA,
+                            snapshot_date="2026-10-28", mode="snapshot")
+
+
+def test_snapshot_accepts_unknown_specs_into_unknown_fields():
+    listing, reason = evaluate_snapshot(
+        beds=None, full_baths=None, half_baths=None, lot_sqft=None,
+        year_built=None, hoa_fee=None, parking_garage=None,
+        # Prose must not be guessed into a garage count in snapshot mode.
+        description="Attached 2-car garage.")
+    assert reason == "" and listing is not None
+    assert set(listing["unknown_fields"]) == {"garage", "hoa", "beds", "baths", "lot_sqft", "year_built"}
+    for field in ("garage", "hoa", "beds", "baths", "lot_sqft", "year_built"):
+        assert listing[field] == 0, field
+    # Core data is still populated.
+    assert listing["price"] == 400000 and listing["sqft"] == 1600
+
+
+def test_snapshot_keeps_reported_zero_as_known():
+    listing, reason = evaluate_snapshot(
+        beds=0, full_baths=0, half_baths=0, lot_sqft=0, hoa_fee=0, parking_garage=0)
+    assert reason == "" and listing is not None
+    assert listing["unknown_fields"] == []  # reported zeros are known, not unknown
+    for field in ("beds", "baths", "lot_sqft", "hoa", "garage"):
+        assert listing[field] == 0 and has_metric(listing, field), field
+    # year_built is the one exception: 0 means "not built / unreported", so it stays unknown.
+    listing, _ = evaluate_snapshot(year_built=0)
+    assert listing["year_built"] == 0 and "year_built" in listing["unknown_fields"]
+
+
+@pytest.mark.parametrize("overrides, reason", [
+    ({"status": "SOLD"}, "not_active"),
+    ({"mls_status": "Pending"}, "not_active"),
+    ({"list_price": None}, "missing_core_data"),
+    ({"list_price": 0}, "missing_core_data"),
+    ({"sqft": None}, "missing_core_data"),
+    ({"sqft": 0}, "missing_core_data"),
+    ({"property_url": ""}, "missing_core_data"),
+    ({"list_price": 900000}, "price"),   # above snapshot_preset max (750000)
+    ({"list_price": 100000}, "price"),   # below snapshot_preset min (200000)
+    ({"style": "CONDOS"}, "property_type"),
+    ({"style": "TOWNHOUSE"}, "property_type"),
+    ({"street": "55 Oak Ave Unit 4"}, "property_type"),
+])
+def test_snapshot_rejections(overrides, reason):
+    listing, got = evaluate_snapshot(**overrides)
+    assert listing is None and got == reason
+
+
+@pytest.mark.parametrize("value, expected", [
+    (datetime(2026, 10, 19, 7, 22, 9), "2026-10-19T07:22:09.000Z"),
+    (datetime(2026, 10, 19, 7, 22, 9, tzinfo=timezone.utc), "2026-10-19T07:22:09.000Z"),
+    ("2026-10-19T09:22:09+02:00", "2026-10-19T07:22:09.000Z"),  # normalised to UTC
+    ("2026-10-19T07:22:09Z", "2026-10-19T07:22:09.000Z"),
+])
+def test_snapshot_formats_last_update_date_into_source_updated_at(value, expected):
+    listing, reason = evaluate_snapshot(last_update_date=value)
+    assert reason == "" and listing["source_updated_at"] == expected
+
+
+def test_snapshot_unparseable_last_update_date_is_omitted_not_fatal():
+    listing, reason = evaluate_snapshot(last_update_date="not-a-date")
+    assert reason == "" and listing is not None
+    assert "source_updated_at" not in listing
+
+
+def test_resolve_markets_washington_snapshot_returns_all_snapshot_markets():
+    markets = svc.resolve_markets("washington", "snapshot")
+    assert markets == svc.SNAPSHOT_MARKETS
+    assert len(markets) == 20
+    assert markets is not svc.SNAPSHOT_MARKETS  # a copy, not the module constant
+    assert svc.resolve_markets("Tacoma, WA", "snapshot") == ["Tacoma, WA"]
+
+
+# -- run_live_scraper_detailed ---------------------------------------------------
+
+class _FakeFrame:
+    """Minimal DataFrame stand-in, used only when pandas is unavailable."""
+
+    def __init__(self, rows):
+        self._rows = [dict(r) for r in rows]
+        self.columns = list(self._rows[0]) if self._rows else []
+
+    @property
+    def empty(self):
+        return not self._rows
+
+    def __len__(self):
+        return len(self._rows)
+
+    def to_dict(self, orient):
+        return [dict(r) for r in self._rows]
+
+    def drop_duplicates(self, subset):
+        seen, out = set(), []
+        for row in self._rows:
+            key = tuple(row.get(c) for c in subset)
+            if key not in seen:
+                seen.add(key)
+                out.append(row)
+        return _FakeFrame(out)
+
+
+def test_run_live_scraper_detailed_returns_scrape_result(monkeypatch):
+    try:
+        import pandas as pd
+        frame = pd.DataFrame
+    except ImportError:
+        fake_pd = types.ModuleType("pandas")
+        fake_pd.DataFrame = _FakeFrame
+        fake_pd.concat = lambda frames, ignore_index=True: _FakeFrame(
+            [r for f in frames for r in f._rows])
+        monkeypatch.setitem(sys.modules, "pandas", fake_pd)
+        frame = _FakeFrame
+
+    monkeypatch.setenv(svc.AUTHORIZATION_ENV, "yes")
+    calls = []
+
+    def scrape_property(**kwargs):
+        calls.append(kwargs)
+        if kwargs["location"] == "Spokane, WA":
+            # One complete row + one row with unknown HOA (accepted in snapshot mode).
+            return frame([snapshot_row(),
+                          snapshot_row(property_url="https://r/2", hoa_fee=None)])
+        # Duplicate of the first Spokane URL (removed) + a core-data-less row (rejected).
+        return frame([snapshot_row(),
+                      snapshot_row(property_url="https://r/3", sqft=None)])
+
+    module = types.ModuleType("homeharvest")
+    module.scrape_property = scrape_property
+    module.__version__ = "0.0-test"
+    monkeypatch.setitem(sys.modules, "homeharvest", module)
+
+    logs, progress = [], []
+    result = run(svc.run_live_scraper_detailed(
+        SNAPSHOT_CRITERIA, logs.append, lambda p, m: progress.append((p, m)),
+        markets=["Spokane, WA", "Tacoma, WA"], delay_seconds=0, mode="snapshot"))
+
+    assert isinstance(result, svc.ScrapeResult)
+    assert result.market_source_counts == {"Spokane": 2, "Tacoma": 2}
+    assert result.source_record_count == 4
+    assert result.duplicates_removed == 1
+    assert result.rejected == Counter({"missing_core_data": 1})
+    assert result.source_version == "0.0-test"
+    assert len(result.listings) == 2
+    assert {p["url"] for p in result.listings} == {
+        "https://www.realtor.com/realestateandhomes-detail/abc", "https://r/2"}
+    accepted_unknown_hoa = next(p for p in result.listings if p["url"] == "https://r/2")
+    assert "hoa" in accepted_unknown_hoa["unknown_fields"]
+    # Snapshot queries are unbounded (no past_days, generous limit).
+    assert calls[0]["limit"] == svc.SNAPSHOT_RESULT_LIMIT and "past_days" not in calls[0]
+    assert calls[0]["property_type"] == ["single_family"]

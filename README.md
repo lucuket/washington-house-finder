@@ -16,7 +16,7 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 - **[`index.html`](index.html)**: Semantic workstation shell with split cards/map view, full-bleed GIS map, top value deals evaluation view, reactive analytics dashboard, side-by-side comparison matrix, and mortgage calculator.
 - **[`app.js`](app.js)**: Vanilla JavaScript client engine with O(1) property lookup (`Map`), lazy Leaflet popup binding, `unknown_fields`-aware filtering/scoring, FCC broadband city coverage integration, URL hash state sync, and local persistence (`localStorage`).
 - **[`styles.css`](styles.css)**: High-density workstation design system using CSS custom properties without external UI frameworks or glassmorphism.
-- **[`properties.json`](properties.json)** & **[`data.js`](data.js)**: Primary JSON dataset (4,225 Washington listings) and generated `window.WASHINGTON_PROPERTIES` fallback bundle for offline `file://` usage.
+- **[`properties.json`](properties.json)** & **[`data.js`](data.js)**: Primary JSON dataset (3,728 Washington listings, refreshed December 9, 2026) and generated `window.WASHINGTON_PROPERTIES` fallback bundle for offline `file://` usage.
 - **[`properties.compact.json`](properties.compact.json)**: Preferred lossless startup payload. Repeated photo URL text is packed; galleries expand in memory only when accessed. The original listing array and offline fallback remain available.
 - **[`vendor/`](vendor/README.md)**: The existing pinned Leaflet and marker-cluster assets served locally. System fonts remove the external font dependency.
 - **[`data/fcc_wa_broadband_by_city.json`](data/fcc_wa_broadband_by_city.json)**: Derived FCC Broadband Data Collection (BDC) city-level fiber and cable coverage summary.
@@ -26,7 +26,7 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 - **[`datastore.py`](datastore.py)**: Thread-safe `PropertyStore` separating publishable listing data (`properties.json`) from personal research state (`data/user_state.json`), with atomic file writes, WA coordinate bounds checking, and URL-based merge deduplication.
 - **[`analytics.py`](analytics.py)**: Pure filtering (`ListingFilter`, `apply_filters`), sorting (`sort_listings` with unknown-metric-last ordering), market statistics (`compute_stats`), and CSV export (`listings_to_csv` with spreadsheet formula-injection protection).
 - **[`models.py`](models.py)**: Pydantic v2 schemas for `PropertyListing`, `SearchCriteria`, `PropertyNoteUpdate`, and `ScrapeStatus`.
-- **[`scraper_service.py`](scraper_service.py)** & **[`scraper.py`](scraper.py)**: Permission-gated CLI and service (`REALTOR_SCRAPING_AUTHORIZED=yes`) that merges refreshed listings into `PropertyStore` without overwriting saved IDs or user notes/ratings.
+- **[`scraper_service.py`](scraper_service.py)**, **[`scraper.py`](scraper.py)** & **[`snapshot_sync.py`](snapshot_sync.py)**: Permission-gated CLI and service (`REALTOR_SCRAPING_AUTHORIZED=yes`) supporting both incremental criteria merges and full `--snapshot` refreshes that preserve saved IDs/research and sync `data/listing_snapshot.json`, `index.html`, and browser bundles.
 - **[`build_data_js.py`](build_data_js.py)** & **[`compact_data.py`](compact_data.py)**: Generate both browser bundles from the source JSON, with `--check` verification and lossless photo packing.
 - **[`validate_data.py`](validate_data.py)**: Dataset & static bundle integrity validator (`--strict`, `--json`).
 - **[`tests/`](tests/)**: 101 Python tests, 43 frontend tests, and an optional real-browser workflow runner covering datastore, analytics, API routes, scraper normalization, dataset integrity, startup formats, appearance, persistence, incremental rendering, and workstation controls.
@@ -68,9 +68,9 @@ browser binaries; see [tests/browser_qa.cjs](tests/browser_qa.cjs). Set
 ## Neighborhood broadband snapshot
 
 `data/ispmap_top_deals.json` contains ISPMap residential provider data for the
-24 default Top Deals and 532 North Sound listings in the October 28, 2026
+24 default Top Deals and 390 North Sound listings in the December 9, 2026
 snapshot: Everett, Marysville, Lake Stevens, Lynnwood, Snohomish, Bothell,
-Edmonds, and Hat Island. The data was retrieved October 28, 2026 with the
+Edmonds, and Hat Island. The data was refreshed December 9, 2026 with the
 user's stated permission; the source reported FCC data as of December 31,
 2025. Results describe an H3 resolution-8 cell around a listing: providers and
 speeds can be reported elsewhere in that cell. Confirm service at the address

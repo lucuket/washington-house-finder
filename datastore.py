@@ -37,6 +37,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROPERTIES_FILE = os.path.join(BASE_DIR, "properties.json")
 DATA_JS_FILE = os.path.join(BASE_DIR, "data.js")
 USER_STATE_FILE = os.path.join(BASE_DIR, "data", "user_state.json")
+SNAPSHOT_FILE = os.path.join(BASE_DIR, "data", "listing_snapshot.json")
+INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 USER_FIELDS = ("favorite", "rating", "user_notes")
 USER_DEFAULTS: Dict[str, Any] = {"favorite": False, "rating": 0, "user_notes": ""}
@@ -209,9 +211,14 @@ def atomic_write_text(path: str, text: str) -> None:
         raise
 
 
+def publishable_listings(listings: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Listings with personal research fields reset to defaults."""
+    return [{**p, **USER_DEFAULTS} for p in listings]
+
+
 def write_listings(listings: Iterable[Dict[str, Any]], path: str = PROPERTIES_FILE) -> None:
     """Persist publishable listing data (personal research fields reset)."""
-    publishable = [{**p, **USER_DEFAULTS} for p in listings]
+    publishable = publishable_listings(listings)
     atomic_write_text(path, json.dumps(publishable, indent=2, ensure_ascii=False))
 
 
@@ -227,6 +234,15 @@ class MergeResult:
     @property
     def total(self) -> int:
         return self.added + self.updated
+
+
+@dataclass
+class ReplaceResult:
+    total: int = 0
+    added: int = 0
+    updated: int = 0
+    previous_count: int = 0
+    previous_ids_preserved: int = 0
 
 
 class PropertyStore:
@@ -418,3 +434,69 @@ class PropertyStore:
                 self._reindex()
                 self.version += 1
         return result
+
+    def replace(self, scraped: Iterable[Dict[str, Any]]) -> ReplaceResult:
+        """Replace the dataset with ``scraped``, preserving identity/research.
+
+        A scraped listing matched by URL (or, when its URL changed, by a
+        unique ``source_property_id``) keeps the previous listing's ``id``
+        and ``USER_FIELDS``. Duplicates by URL are dropped (first wins),
+        the result is sorted by ``(city, address, price, url)``, and
+        ``properties.json`` is persisted atomically.
+        """
+        with self._lock:
+            previous = list(self._listings)
+            by_url = {p["url"]: p for p in previous if p.get("url")}
+            # Only a source_property_id held by exactly one previous listing
+            # can safely identify a listing whose URL changed.
+            by_source_id: Dict[str, Dict[str, Any]] = {}
+            seen_sources: set = set()
+            for p in previous:
+                src = str(p.get("source_property_id") or "")
+                if not src:
+                    continue
+                if src in seen_sources:
+                    by_source_id.pop(src, None)
+                else:
+                    seen_sources.add(src)
+                    by_source_id[src] = p
+
+            result = ReplaceResult(previous_count=len(previous))
+            replaced: List[Dict[str, Any]] = []
+            seen_urls: set = set()
+            claimed_ids: set = set()
+            for raw in scraped:
+                new = normalize_property(raw)
+                url = new.get("url") or ""
+                if not url or url in seen_urls:
+                    continue
+                seen_urls.add(url)
+                old = by_url.get(url)
+                if old is None:
+                    src = str(new.get("source_property_id") or "")
+                    candidate = by_source_id.get(src) if src else None
+                    if candidate is not None and candidate["id"] not in claimed_ids:
+                        old = candidate
+                if old is not None and old["id"] not in claimed_ids:
+                    claimed_ids.add(old["id"])
+                    new["id"] = old["id"]
+                    for field in USER_FIELDS:
+                        new[field] = old[field]
+                    result.updated += 1
+                    result.previous_ids_preserved += 1
+                    replaced.append(new)
+                else:
+                    if new["id"] in claimed_ids:
+                        new["id"] = stable_listing_id(
+                            f"{new['address']}|{url}", new["city"], new["price"])
+                    claimed_ids.add(new["id"])
+                    result.added += 1
+                    replaced.append(self._with_user_state(new))
+            replaced.sort(key=lambda p: (p.get("city", ""), p.get("address", ""),
+                                         p.get("price", 0), p.get("url", "")))
+            result.total = len(replaced)
+            write_listings(replaced, self.properties_file)
+            self._listings = replaced
+            self._reindex()
+            self.version += 1
+            return result
