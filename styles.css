@@ -3813,3 +3813,6 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
         transition-duration: 0.01ms !important;
     }
 }
+
+#monthly-help { display: block; margin-top: 5px; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+#monthly-limit { font-size: 16px; }

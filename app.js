@@ -129,6 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
         minLot: 0,
         minYear: 0,
         maxHoa: 300,
+        maxMonthly: 0,
         maxPpsqft: 500,
         minRating: 0,
         favoritesOnly: false,
@@ -329,6 +330,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sqftMinSlider = document.getElementById('sqft-min-slider');
     const sqftMaxSlider = document.getElementById('sqft-max-slider');
     const sqftRangeDisplay = document.getElementById('sqft-range-display');
+    const monthlyLimit = document.getElementById('monthly-limit');
     const hoaSlider = document.getElementById('hoa-slider');
     const hoaDisplay = document.getElementById('hoa-display');
     const btnToggleAdvanced = document.getElementById('btn-toggle-advanced');
@@ -1627,6 +1629,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (price === null || price < filterState.minPrice ||
                 (filterState.maxPrice < FILTER_DEFAULTS.maxPrice && price > filterState.maxPrice)) return false;
 
+            if (filterState.maxMonthly && calculateEstimatedMonthly(price, p.hoa).total > filterState.maxMonthly) return false;
+
             // Beds & Baths
             if (filterState.minBeds > 0 && (!hasListingMetric(p, 'beds') || p.beds < filterState.minBeds)) return false;
             if (filterState.minBaths > 0 && (!hasListingMetric(p, 'baths') || p.baths < filterState.minBaths)) return false;
@@ -2216,6 +2220,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 filterState.minSqft = FILTER_DEFAULTS.minSqft; filterState.maxSqft = FILTER_DEFAULTS.maxSqft;
                 sqftMinSlider.value = FILTER_DEFAULTS.minSqft; sqftMaxSlider.value = FILTER_DEFAULTS.maxSqft;
                 sqftRangeDisplay.textContent = '0 – 6,000+ sqft';
+            }});
+        }
+        if (filterState.maxMonthly) {
+            tags.push({ label: `Est. ≤ $${filterState.maxMonthly.toLocaleString()}/mo`, key: 'payment', reset: () => {
+                filterState.maxMonthly = 0;
+                monthlyLimit.value = '';
             }});
         }
         if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa) {
@@ -3205,6 +3215,7 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem(STORAGE_MORTGAGE_KEY, JSON.stringify(mortgageAssumptions));
         } catch (e) {}
         if (previousAssumptions !== JSON.stringify(mortgageAssumptions)) {
+            if (filterState.maxMonthly) applyFilters(false);
             if (activeView === 'grid' || activeView === 'split') {
                 renderGalleryCards(false);
                 galleryDirty = false;
@@ -3620,7 +3631,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ranges = {
             minPrice: [200000, 740000], maxPrice: [210000, 750000],
             minSqft: [0, 5900], maxSqft: [100, 6000], minBeds: [0, 5], minBaths: [0, 3],
-            minGarage: [0, 3], minLot: [0, 35000], minYear: [0, 2100], maxHoa: [0, 300],
+            minGarage: [0, 3], minLot: [0, 35000], minYear: [0, 2100], maxHoa: [0, 300], maxMonthly: [0, 99999],
             maxPpsqft: [150, 500], minRating: [0, 5]
         };
         for (const [key, [min, max]] of Object.entries(ranges)) {
@@ -3652,6 +3663,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sqftMinSlider.value = filterState.minSqft;
         sqftMaxSlider.value = filterState.maxSqft;
         sqftRangeDisplay.textContent = `${filterState.minSqft.toLocaleString()} – ${filterState.maxSqft >= FILTER_DEFAULTS.maxSqft ? '6,000+' : filterState.maxSqft.toLocaleString()} sqft`;
+        monthlyLimit.value = filterState.maxMonthly || '';
         hoaSlider.value = filterState.maxHoa;
         hoaDisplay.textContent = filterState.maxHoa >= FILTER_DEFAULTS.maxHoa ? 'No Limit' : (filterState.maxHoa === 0 ? '$0/mo (known dues only)' : `≤ $${filterState.maxHoa}/mo`);
         lotSlider.value = filterState.minLot;
@@ -3727,6 +3739,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.minGarage > 0) params.set('garage', filterState.minGarage);
         if (filterState.minSqft > FILTER_DEFAULTS.minSqft) params.set('minSqft', filterState.minSqft);
         if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft) params.set('maxSqft', filterState.maxSqft);
+        if (filterState.maxMonthly) params.set('maxMonthly', filterState.maxMonthly);
         if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa) params.set('maxHoa', filterState.maxHoa);
         if (filterState.minLot > FILTER_DEFAULTS.minLot) params.set('minLot', filterState.minLot);
         if (filterState.minYear > 0) params.set('minYear', filterState.minYear);
@@ -3749,7 +3762,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function loadStateFromUrl(applyView = true) {
         const params = new URLSearchParams(window.location.hash.replace('#', ''));
         const state = {};
-        for (const key of ['minPrice', 'maxPrice', 'minSqft', 'maxSqft', 'maxHoa', 'minLot', 'minYear', 'maxPpsqft', 'minRating']) {
+        for (const key of ['minPrice', 'maxPrice', 'minSqft', 'maxSqft', 'maxMonthly', 'maxHoa', 'minLot', 'minYear', 'maxPpsqft', 'minRating']) {
             if (params.has(key)) state[key] = params.get(key);
         }
         for (const [key, param] of Object.entries({ minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
@@ -4213,6 +4226,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sqftRangeDisplay.textContent = '0 – 6,000+ sqft';
         hoaSlider.value = FILTER_DEFAULTS.maxHoa;
         hoaDisplay.textContent = 'No Limit';
+        monthlyLimit.value = '';
         lotSlider.value = FILTER_DEFAULTS.minLot;
         lotDisplay.textContent = 'Any Lot';
         yearSelect.value = '0';
@@ -4682,6 +4696,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // HOA Slider
+        monthlyLimit.addEventListener('input', () => {
+            filterState.maxMonthly = Math.max(0, Math.min(99999, Math.floor(monthlyLimit.valueAsNumber || 0)));
+            applyFilters();
+        });
+        monthlyLimit.addEventListener('change', () => { monthlyLimit.value = filterState.maxMonthly || ''; });
         if (hoaSlider) {
             hoaSlider.addEventListener('input', () => {
                 const val = parseInt(hoaSlider.value, 10);
