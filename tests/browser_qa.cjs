@@ -10,7 +10,7 @@ const http = require('node:http');
 const { chromium, firefox, webkit } = require(process.env.WHS_PLAYWRIGHT || 'playwright');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'qa-artifacts', 'performance-review');
-const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2' };
+const mime = { '.webmanifest':'application/manifest+json', '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2' };
 const errors = [], failedLocalRequests = [], checks = [];
 let server, browser;
 let listingCount;
@@ -370,6 +370,77 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(await target.locator('.card-favorite-btn').getAttribute('aria-pressed'),'true');
     assert.equal(await target.locator('.star[aria-pressed=true]').getAttribute('data-rate'),'4');
     await research.close();
+  });
+  await check('monthly limits, change filters and recently viewed survive reload', async () => {
+    const t=await openPage(context,'research filters');
+    await t.goto(base); await ready(t);
+    await t.fill('#monthly-limit','2500');
+    const count=Number(await t.textContent('#matched-count-badge'));
+    assert.ok(count>0 && count<listingCount);
+    for(const payment of await t.locator('.card-mortgage-badge').allTextContents())
+      assert.ok(Number(payment.replace(/[^0-9]/g,''))<=2500);
+    await t.reload(); await ready(t);
+    assert.equal(await t.inputValue('#monthly-limit'),'2500');
+    assert.equal(Number(await t.textContent('#matched-count-badge')),count);
+    await t.click('#btn-reset-filters');
+    assert.equal(await t.inputValue('#monthly-limit'),'');
+    const previous=await t.evaluate(()=>window.WHS_PREVIOUS.prices);
+    for(const mode of ['new','drop']){
+      await t.selectOption('#change-filter',mode);
+      const expected=listings.filter(p=>mode==='new'?previous[p.id]===undefined:previous[p.id]>p.price);
+      assert.equal(Number(await t.textContent('#matched-count-badge')),expected.length);
+      if(expected.length) assert.ok((await t.locator('.listing-change').first().textContent()).includes(mode==='new'?'New':'was'));
+    }
+    await t.click('#btn-reset-filters');
+    await t.locator('.card-view-drawer-btn').first().click();
+    const address=await t.textContent('#drawer-address');
+    await t.click('#btn-close-drawer');
+    await t.reload(); await ready(t);
+    await t.click('#recent-homes summary');
+    await t.locator('#recent-list button').first().click();
+    assert.equal(await t.textContent('#drawer-address'),address);
+    await t.close();
+  });
+  await check('private research backup rejects invalid files and restores across browsers', async () => {
+    await page.evaluate(()=>localStorage.setItem('wa_home_search_presets_v1',JSON.stringify([
+      {name:'Budget',state:{maxMonthly:2400,change:'drop'}}
+    ])));
+    await page.click('#research-backup summary');
+    const event=page.waitForEvent('download');
+    await page.click('#save-backup');
+    const file=await (await event).path();
+    const data=JSON.parse(await fs.readFile(file,'utf8'));
+    assert.equal(data.homes[id].user_notes,'qa-performance-private-note');
+    const fresh=await browser.newContext({viewport:{width:1280,height:900}});
+    await fresh.route(/^https:/,r=>r.abort());
+    const t=await openPage(fresh,'restore');
+    await t.goto(base); await ready(t);
+    await t.click('#research-backup summary');
+    await t.setInputFiles('#backup-file',{name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+    await t.waitForFunction(()=>document.querySelector('#backup-message').textContent.includes('valid'));
+    t.once('dialog',d=>d.dismiss());
+    await t.setInputFiles('#backup-file',file);
+    await t.waitForFunction(()=>document.querySelector('#backup-message').textContent.includes('cancelled'));
+    assert.equal(await t.evaluate(()=>localStorage.getItem('wa_home_search_userdata_v1')),null);
+    t.once('dialog',d=>d.accept());
+    await Promise.all([t.waitForEvent('load'),t.setInputFiles('#backup-file',file)]);
+    await ready(t);
+    assert.deepEqual(await t.evaluate(()=>JSON.parse(localStorage.getItem('wa_home_search_userdata_v1'))),data.homes);
+    await t.click('#btn-presets-menu');
+    await t.locator('.saved-preset-load').filter({hasText:'Budget'}).click();
+    assert.equal(await t.inputValue('#monthly-limit'),'2400');
+    assert.equal(await t.inputValue('#change-filter'),'drop');
+    await fresh.close();
+    await page.click('#research-backup summary');
+  });
+  await check('install manifest and icons resolve under the site root', async () => {
+    const result=await page.evaluate(async()=>{
+      const manifest=await (await fetch(document.querySelector('link[rel=manifest]').href)).json();
+      const icons=[...manifest.icons.map(i=>i.src),document.querySelector('link[rel=apple-touch-icon]').href];
+      const sizes=await Promise.all(icons.map(async src=>{const img=new Image();img.src=src;await img.decode();return img.naturalWidth;}));
+      return [manifest.display,manifest.start_url,manifest.scope,...sizes];
+    });
+    assert.deepEqual(result,['standalone','./','./',192,512,180]);
   });
   await check('saved searches, command palette, keyboard focus and CSV export', async () => {
     await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
