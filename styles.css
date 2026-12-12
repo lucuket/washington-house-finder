@@ -3844,3 +3844,13 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .home-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
     .home-actions label { grid-column: 1 / -1; }
 }
+
+#draw-area { flex: none; pointer-events: auto; background: var(--bg-surface); box-shadow: var(--shadow-sm); min-height: 40px; padding: 0 10px; }
+#area-tools { gap: 4px; padding: 4px; }
+#area-instructions { padding: 0 6px; font-size: 12px; font-weight: 700; color: var(--text-primary); }
+#area-tools button:disabled { opacity: .5; cursor: default; }
+#apply-area:enabled { background: var(--brand-primary); color: var(--bg-surface); }
+#leaflet-map.drawing-area { cursor: crosshair; }
+.drawing-area .leaflet-marker-pane .leaflet-interactive { pointer-events: none; opacity: .4; }
+.drawing-area:focus-visible::after { content: '+'; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 500; font-size: 28px; color: #103e3d; pointer-events: none; }
+@media (max-width: 768px) { #draw-area { min-height: 44px; } }

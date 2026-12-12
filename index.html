@@ -621,6 +621,15 @@
 
                             <!-- Slim Floating Region Quick-Jump Bar -->
                             <div class="map-overlay-bar">
+                                <button class="btn-map-action" id="draw-area" aria-label="Draw a custom area" title="Draw a custom area">
+                                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M4 7 15 3l6 11-10 7-8-5Z" stroke-dasharray="4 2"/></svg>Draw
+                                </button>
+                                <div class="map-region-pills hidden" id="area-tools">
+                                    <span id="area-instructions" role="status">Tap corners</span>
+                                    <button class="btn-map-action" id="undo-corner">Undo</button>
+                                    <button class="btn-map-action" id="cancel-area">Cancel</button>
+                                    <button class="btn-map-action" id="apply-area">Apply</button>
+                                </div>
                                 <div class="map-region-pills" id="map-region-pills" role="toolbar" aria-label="Washington Regions">
                                     <button class="map-region-pill active" data-region="all" title="View Full Washington State">All WA</button>
                                     <button class="map-region-pill" data-region="everett" title="Zoom to Everett / Snohomish County">Everett</button>

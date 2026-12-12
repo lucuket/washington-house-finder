@@ -20,7 +20,7 @@ function context(names, values = {}) {
 
 function filterStateContext() {
     const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
-    const ctx = context(['finiteNumberOrNull', 'normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {
+    const ctx = context(['validBoundary', 'projectedY', 'insideBoundary', 'finiteNumberOrNull', 'normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {
         applyFilters() { ctx.syncStateToUrl(); },
         window: { location: { hash: '', pathname: '/' } }, activeView: 'grid',
         allProperties: [{ _cityLower: 'everett' }],
@@ -390,4 +390,20 @@ test('comparison matrix excludes unknown sqft from best-metric highlights and di
     assert.ok(wrapper.innerHTML.includes('<td class="">Unknown</td>'), 'unknown sqft must render as Unknown without best-metric highlight');
     assert.ok(wrapper.innerHTML.includes('$250/sqft ★ (Lowest)'), 'known sqft listing receives the lowest $/sqft highlight');
     assert.ok(wrapper.innerHTML.includes('2,000 sqft ★ (Largest)'), 'known sqft listing receives the largest area highlight');
+});
+
+test('drawn areas round-trip, include edges and exclude unmapped or outside homes', () => {
+    const ctx = filterStateContext();
+    const area = [[46,-123],[48,-123],[48,-121],[46,-121]];
+    ctx.applyPresetState({area});
+    ctx.loadStateFromUrl();
+    assert.equal(JSON.stringify(ctx.filterState.area),JSON.stringify(area));
+    const shape = area.map(([y,x]) => [ctx.projectedY(y),x]);
+    assert.equal(ctx.insideBoundary(shape,47,-122),true);
+    assert.equal(ctx.insideBoundary(shape,47,-123),true);
+    assert.equal(ctx.insideBoundary(shape,47,-120),false);
+    assert.equal(ctx.insideBoundary(shape,null,null),false);
+    for (const invalid of [[],[null,1,2],area.slice(0,2),[area[0],area[2],area[1],area[3]]]) {
+        assert.equal(ctx.normalizeFilterState({area:invalid}).area,null);
+    }
 });

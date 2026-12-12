@@ -138,6 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fiberOnly: false,
         broadbandType: 'all',
         sortBy: 'smart_score',
+        area: null,
         mapBoundsOnly: false
     });
 
@@ -579,6 +580,111 @@ document.addEventListener('DOMContentLoaded', () => {
         'vancouver': { center: [45.64, -122.66], zoom: 11 }
     };
 
+    let draftArea = null;
+    let boundaryLayer;
+    let paintedArea;
+
+    function validBoundary(points) {
+        if (!Array.isArray(points) || points.length < 3 || points.length > 64) return false;
+        if (!points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+            && Math.abs(p[0]) <= 85 && Math.abs(p[1]) <= 180)) return false;
+        points = points.map(([lat,lng]) => [projectedY(lat),lng]);
+        const side = (a, b, c) => (b[1]-a[1])*(c[0]-a[0]) - (b[0]-a[0])*(c[1]-a[1]);
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+            const a = points[i], b = points[(i + 1) % points.length];
+            if (a[0] === b[0] && a[1] === b[1]) return false;
+            area += side(points[0], a, b);
+            for (let j = i + 2; j < points.length; j++) {
+                if (i === 0 && j === points.length - 1) continue;
+                const c = points[j], d = points[(j + 1) % points.length];
+                if (side(a,b,c)*side(a,b,d) <= 0 && side(c,d,a)*side(c,d,b) <= 0 &&
+                    [0,1].every(k => Math.max(a[k],b[k]) >= Math.min(c[k],d[k]) &&
+                        Math.max(c[k],d[k]) >= Math.min(a[k],b[k]))) return false;
+            }
+        }
+        return Math.abs(area) > 1e-12;
+    }
+
+    // Leaflet draws straight edges in Web Mercator. Project latitude once per
+    // vertex so the search follows diagonal edges even at statewide zoom.
+    function projectedY(latitude) {
+        return Math.asinh(Math.tan(latitude * Math.PI / 180));
+    }
+
+    function insideBoundary(points, latitude, lng) {
+        if (!Number.isFinite(latitude) || !Number.isFinite(lng)) return false;
+        const lat = projectedY(latitude);
+        let inside = false;
+        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+            const [y, x] = points[i], [y2, x2] = points[j];
+            if (lat >= Math.min(y,y2) && lat <= Math.max(y,y2) && lng >= Math.min(x,x2) && lng <= Math.max(x,x2)
+                && Math.abs((lat-y)*(x2-x) - (lng-x)*(y2-y)) < 1e-14) return true;
+            if ((y > lat) !== (y2 > lat) && lng < x + (lat-y)*(x2-x)/(y2-y)) inside = !inside;
+        }
+        return inside;
+    }
+
+    function paintBoundary() {
+        if (!map || (!draftArea && paintedArea === filterState.area)) return;
+        if (boundaryLayer) boundaryLayer.remove();
+        const points = draftArea || filterState.area;
+        paintedArea = draftArea ? undefined : points;
+        if (!points) return;
+        boundaryLayer = L.layerGroup().addTo(map);
+        const options = { color: '#116658', fillOpacity: 0.14, interactive: false, weight: 3 };
+        if (points.length >= 3) L.polygon(points, options).addTo(boundaryLayer);
+        else if (points.length === 2) L.polyline(points, options).addTo(boundaryLayer);
+        if (draftArea) {
+            for (const p of points) L.circleMarker(p, { ...options, radius: 5, fillColor: '#fff', fillOpacity: 1 }).addTo(boundaryLayer);
+            document.getElementById('area-instructions').textContent = points.length < 3 ? 'Tap corners' :
+                validBoundary(points) ? `${points.length} corners` : 'Check edges';
+            document.getElementById('undo-corner').disabled = !points.length;
+            document.getElementById('apply-area').disabled = !validBoundary(points);
+        }
+    }
+
+    function toggleDrawing(active) {
+        draftArea = active ? [] : null;
+        map.getContainer().classList.toggle('drawing-area', active);
+        document.getElementById('area-tools').classList.toggle('hidden', !active);
+        document.getElementById('map-region-pills').classList.toggle('hidden', active);
+        document.getElementById('draw-area').classList.toggle('hidden', active);
+        mapBoundsFilterToggle.parentElement.classList.toggle('hidden', active);
+        paintBoundary();
+    }
+
+    function setupBoundaryDrawing() {
+        const addCorner = point => {
+            if (!draftArea) return;
+            if (draftArea.length >= 64) return showToast('Use up to 64 corners.');
+            draftArea.push([Number(point.lat.toFixed(6)), Number(point.lng.toFixed(6))]);
+            paintBoundary();
+        };
+        map.on('click', event => addCorner(event.latlng));
+        map.getContainer().addEventListener('keydown', event => {
+            if (!draftArea || event.target !== map.getContainer()) return;
+            if (event.key === 'Enter') addCorner(map.getCenter());
+            if (event.key === 'Escape') toggleDrawing(false);
+        });
+        document.getElementById('draw-area').onclick = () => {
+            hideMobileMapPreview();
+            map.closePopup();
+            toggleDrawing(true);
+            map.getContainer().focus({ preventScroll: true });
+        };
+        document.getElementById('undo-corner').onclick = () => { draftArea.pop(); paintBoundary(); };
+        document.getElementById('cancel-area').onclick = () => toggleDrawing(false);
+        document.getElementById('apply-area').onclick = () => {
+            if (!validBoundary(draftArea)) return;
+            filterState.area = draftArea;
+            filterState.mapBoundsOnly = mapBoundsFilterToggle.checked = false;
+            toggleDrawing(false);
+            applyFilters();
+        };
+        paintBoundary();
+    }
+
     function initMap() {
         if (map) return;
         if (!HAS_LEAFLET) {
@@ -681,6 +787,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         map.addLayer(markersLayer);
+        setupBoundaryDrawing();
 
         // Map movement trigger for bounds search
         map.on('moveend', () => {
@@ -1672,6 +1779,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.change && document.getElementById('change-block').hidden) filterState.change = '';
         updateDualRangeTracks();
         const searchTerms = filterState.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const boundary = filterState.area && filterState.area.map(([lat,lng]) => [projectedY(lat),lng]);
         const mapBounds = (map && filterState.mapBoundsOnly) ? map.getBounds() : null;
 
         filteredProperties = allProperties.filter(p => {
@@ -1728,6 +1836,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const regional = getRegionalBroadbandDetails(p);
                 if (!regional.hasGigabit) return false;
             }
+
+            if (boundary && !insideBoundary(boundary, p.latitude, p.longitude)) return false;
 
             // Map Bounds Filter
             if (mapBounds && (!p.latitude || !p.longitude || !mapBounds.contains([p.latitude, p.longitude]))) return false;
@@ -2315,6 +2425,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 filterState.maxPpsqft = FILTER_DEFAULTS.maxPpsqft; maxPpsqftSlider.value = FILTER_DEFAULTS.maxPpsqft; maxPpsqftDisplay.textContent = 'No Limit';
             }});
         }
+        if (!draftArea) paintBoundary();
+        if (filterState.area) tags.push({ label: 'Drawn area', key: 'area', reset: () => { filterState.area = null; } });
         if (filterState.mapBoundsOnly) {
             tags.push({ label: 'Visible map area', key: 'map', reset: () => {
                 filterState.mapBoundsOnly = false;
@@ -3741,6 +3853,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         normalized.maxPrice = Math.max(normalized.maxPrice, normalized.minPrice + 10000);
         normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
+        if (state.area && validBoundary(state.area)) normalized.area = state.area;
         if (state.stage && validStage(state.stage)) normalized.stage = state.stage;
         if (['new', 'drop'].includes(state.change)) normalized.change = state.change;
         normalized.city = typeof state.city === 'string' && (state.city === 'all' || allProperties.some(p => p._cityLower === state.city.toLowerCase())) ? state.city.toLowerCase() : 'all';
@@ -3842,6 +3955,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.minGarage > 0) params.set('garage', filterState.minGarage);
         if (filterState.minSqft > FILTER_DEFAULTS.minSqft) params.set('minSqft', filterState.minSqft);
         if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft) params.set('maxSqft', filterState.maxSqft);
+        if (filterState.area) params.set('area', JSON.stringify(filterState.area));
         if (filterState.stage) params.set('stage', filterState.stage);
         if (filterState.change) params.set('change', filterState.change);
         if (filterState.maxMonthly) params.set('maxMonthly', filterState.maxMonthly);
@@ -3872,6 +3986,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         for (const [key, param] of Object.entries({ stage: 'stage', change: 'change', minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
             if (params.has(param)) state[key] = params.get(param);
+        }
+        if (params.has('area')) {
+            try { state.area = JSON.parse(params.get('area')); } catch (_) {}
         }
         state.favoritesOnly = params.get('favorites') === '1';
         state.hiddenOnly = params.get('hidden') === '1';
@@ -4229,6 +4346,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setViewMode(mode, shouldRenderView = true) {
         if (!viewControls.some(control => control.mode === mode)) return;
+        if (draftArea) toggleDrawing(false);
         activeView = mode;
         workspaceTitle.textContent = ({
             deals: 'Top deals', analytics: 'Market analytics', odd: 'Odd finds'
@@ -4340,6 +4458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Reset Filters
     // -------------------------------------------------------------------------
     function resetAllFilters() {
+        if (draftArea) toggleDrawing(false);
         Object.assign(filterState, FILTER_DEFAULTS);
 
         searchInput.value = '';
