@@ -61,7 +61,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let galleryDirty = false;
     let galleryNeedsReset = false;
     let selectedPropId = null; // currently selected property in drawer
-    let currentDrawerIndex = 0;
     let recentPropertyIds = [];
 
     function getPropertyById(propId) {
@@ -391,6 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const oddFindsEmpty = document.getElementById('odd-finds-empty');
     const btnOddSurprise = document.getElementById('btn-odd-surprise');
     let currentOddFinds = [];
+    let currentDeals = [];
     const oddFindsCache = new Map();
 
     // Top Deals View Elements
@@ -2677,8 +2677,6 @@ document.addEventListener('DOMContentLoaded', () => {
         selectedPropId = propId;
         homeStage.value = prop._stage;
         drawerHideHome.textContent = prop._hidden ? 'Restore home' : 'Hide home';
-        currentDrawerIndex = filteredProperties.findIndex(p => p.id === propId);
-        if (currentDrawerIndex === -1) currentDrawerIndex = 0;
 
         recordRecentlyViewed(propId);
 
@@ -2864,7 +2862,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const point = event.touches[0];
             if (point.clientX <= 40) mode = 'back';
             else if (event.target === drawerActiveImg) mode = 'photo';
-            else if (event.target.closest('.drawer-header') && !event.target.closest('button, a')) mode = 'down';
+            else if (event.target.closest('button, a, .similar-homes-list, [contenteditable]')) return;
+            else if (event.target.closest('.drawer-header')) mode = 'header';
+            else if (event.target.closest('.drawer-body')) mode = 'home';
             else return;
             start = point;
         }, { passive: true });
@@ -2873,7 +2873,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (event.touches.length !== 1) return cancel();
             const dx = event.touches[0].clientX - start.clientX;
             const dy = event.touches[0].clientY - start.clientY;
-            const along = mode === 'down' ? dy : mode === 'photo' ? Math.abs(dx) : dx;
+            if (mode === 'header') {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+                mode = Math.abs(dx) > Math.abs(dy) ? 'home' : 'down';
+            }
+            const along = mode === 'down' ? dy : mode === 'back' ? dx : Math.abs(dx);
             const across = Math.abs(mode === 'down' ? dx : dy);
             if (along < -10 || (across > 10 && across > along)) return cancel();
             if (along <= 8 || along < across * 1.5) return;
@@ -2886,23 +2890,25 @@ document.addEventListener('DOMContentLoaded', () => {
             const dx = event.changedTouches[0].clientX - start.clientX;
             const dy = event.changedTouches[0].clientY - start.clientY;
             cancel();
-            if (event.touches.length) return;
+            if (event.touches.length || mode === 'header') return;
             if (mode === 'down') {
                 if (dy < 80 || dy < Math.abs(dx) * 1.5) return;
             } else if (Math.abs(dx) < Math.abs(dy) * 1.5 ||
-                (mode === 'photo' ? Math.abs(dx) < 42 : dx < 72)) return;
+                (mode === 'back' ? dx < 72 : Math.abs(dx) < (mode === 'photo' ? 42 : 72))) return;
             if (event.cancelable) event.preventDefault();
             if (mode === 'photo') stepPhoto(dx < 0 ? 1 : -1);
+            else if (mode === 'home') stepDrawerProperty(dx < 0 ? 1 : -1);
             else closePropertyDrawer();
         }, { passive: false });
     }
 
     function stepDrawerProperty(direction) {
-        if (!filteredProperties.length) return;
-        const selectedIndex = filteredProperties.findIndex(property => property.id === selectedPropId);
-        currentDrawerIndex = selectedIndex >= 0 ? selectedIndex : direction > 0 ? -1 : 0;
-        currentDrawerIndex = (currentDrawerIndex + direction + filteredProperties.length) % filteredProperties.length;
-        const nextProp = filteredProperties[currentDrawerIndex];
+        const homes = activeView === 'deals' ? currentDeals :
+            activeView === 'odd' ? currentOddFinds.map(item => item.property) : filteredProperties;
+        if (!homes.length) return;
+        const selectedIndex = homes.findIndex(property => property.id === selectedPropId);
+        const index = selectedIndex >= 0 ? selectedIndex : direction > 0 ? -1 : 0;
+        const nextProp = homes[(index + direction + homes.length) % homes.length];
         if (nextProp) {
             openPropertyDrawer(nextProp.id);
             highlightCard(nextProp.id);
@@ -3927,6 +3933,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Limit to top 24 best deals
         const topDeals = evaluated.slice(0, 24);
+        currentDeals = topDeals.map(item => item.property);
 
         // Calculate Summary Stats
         if (dealsTotalCount) dealsTotalCount.textContent = topDeals.length;

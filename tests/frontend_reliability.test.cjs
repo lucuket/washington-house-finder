@@ -291,7 +291,7 @@ test('Top Deals respects zero matches instead of falling back to all listings', 
     let evaluated = 0;
     const grid = { appendChild(node) { this.child = node; } };
     const ctx = context(['renderDealsView'], {
-        currentDealCityFilter: 'all', filteredProperties: [], allProperties: [{ id: 'unmatched' }],
+        currentDeals: [], currentDealCityFilter: 'all', filteredProperties: [], allProperties: [{ id: 'unmatched' }],
         dealsEvaluationGrid: grid, dealsTotalCount: {}, dealsAvgDiscount: {}, dealsAvgDollarSavings: {}, dealsTopCity: {},
         computeExecutiveDealEvaluation() { evaluated++; return { dealScore: 99 }; },
         document: { createElement: () => ({}) }
@@ -352,13 +352,21 @@ test('drawer navigation follows the current sort after a rating moves the select
     const opened = [];
     const ctx = context(['stepDrawerProperty'], {
         filteredProperties: [{ id: 'c' }, { id: 'a' }, { id: 'b' }], selectedPropId: 'a',
-        currentDrawerIndex: 0, openPropertyDrawer: id => opened.push(id), highlightCard() {}
+        activeView: 'grid', openPropertyDrawer: id => opened.push(id), highlightCard() {}
     });
     ctx.stepDrawerProperty(1);
     assert.deepEqual(opened, ['b']);
     ctx.selectedPropId = 'excluded';
     ctx.stepDrawerProperty(1);
     assert.deepEqual(opened, ['b', 'c']);
+    ctx.activeView = 'deals';
+    ctx.currentDeals = [{id:'a'}, {id:'c'}];
+    ctx.selectedPropId = 'a';
+    ctx.stepDrawerProperty(1);
+    ctx.activeView = 'odd';
+    ctx.currentOddFinds = [{property:{id:'a'}}, {property:{id:'b'}}];
+    ctx.stepDrawerProperty(-1);
+    assert.deepEqual(opened, ['b', 'c', 'c', 'b']);
 });
 
 test('comparison matrix excludes unknown sqft from best-metric highlights and displays Unknown', () => {
