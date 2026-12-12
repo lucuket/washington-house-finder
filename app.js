@@ -1512,6 +1512,12 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             try {
+                const recent = JSON.parse(localStorage.getItem(STORAGE_RECENT_KEY) || '[]');
+                if (Array.isArray(recent)) recentPropertyIds = [...new Set(recent.filter(id => propertyById.has(id)))].slice(0, 12);
+            } catch (_) {}
+            renderRecentHomes();
+
+            try {
                 const savedComparison = JSON.parse(localStorage.getItem(STORAGE_COMPARE_KEY) || '[]');
                 if (Array.isArray(savedComparison)) comparisonSet = new Set(savedComparison.filter(id => propertyById.has(id)).slice(0, 4));
             } catch (_) {}
@@ -2762,6 +2768,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setHomeHidden(prop, hidden) {
         prop._hidden = hidden;
+        renderRecentHomes();
         persistUserData(prop.id, { hidden });
         if (selectedPropId === prop.id) closePropertyDrawer();
         applyFilters(false);
@@ -3782,10 +3789,31 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Recently Viewed Tracking
     // -------------------------------------------------------------------------
+    function renderRecentHomes() {
+        const list = document.getElementById('recent-list');
+        const homes = recentPropertyIds.map(id => propertyById.get(id)).filter(p => p && !p._hidden);
+        document.getElementById('recent-count').textContent = homes.length || '';
+        list.replaceChildren();
+        if (!homes.length) list.textContent = 'Open a listing to find it here later.';
+        for (const home of homes) {
+            const item = document.createElement('button');
+            const address = document.createElement('strong');
+            address.textContent = home.address;
+            item.append(address, `${home.city} · $${home.price.toLocaleString()}`);
+            item.addEventListener('click', () => {
+                closeMobileSidebar();
+                openPropertyDrawer(home.id);
+            });
+            list.append(item);
+        }
+    }
+
     function recordRecentlyViewed(propId) {
+        if (propertyById.get(propId)?._hidden) return;
         recentPropertyIds = recentPropertyIds.filter(id => id !== propId);
         recentPropertyIds.unshift(propId);
         if (recentPropertyIds.length > 12) recentPropertyIds.pop();
+        renderRecentHomes();
         try {
             localStorage.setItem(STORAGE_RECENT_KEY, JSON.stringify(recentPropertyIds));
         } catch (e) {}
@@ -5347,6 +5375,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof data.user_notes === 'string') property.user_notes = data.user_notes;
                 delete property._searchCorpus;
             });
+            renderRecentHomes();
             applyFilters(false);
         }
         if (event.key === STORAGE_THEME_KEY) applyTheme(event.newValue === 'light' || event.newValue === 'dark'

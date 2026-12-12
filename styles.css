@@ -3816,3 +3816,11 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 
 #monthly-help { display: block; margin-top: 5px; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
 #monthly-limit { font-size: 16px; }
+
+.research-tools { color: var(--text-muted); font-size: 13px; line-height: 1.5; border-block: 1px solid var(--border-subtle); }
+.research-tools summary { padding: 12px 0; color: var(--text-primary); font-weight: 700; cursor: pointer; }
+#recent-count { float: right; color: var(--text-muted); }
+#recent-list { max-height: 255px; overflow-y: auto; }
+#recent-list button { display: block; text-align: left; background: transparent; border: 0; width: 100%; padding: 8px; font: inherit; color: inherit; cursor: pointer; }
+#recent-list button:hover { background: var(--bg-surface-secondary); }
+#recent-list strong { display: block; color: var(--text-primary); }
