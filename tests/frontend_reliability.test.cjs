@@ -272,6 +272,7 @@ test('existing cards are reused without rebuilding or moving unchanged DOM', () 
     const cards = [a, b].map(p => ({ id: `card-${p.id}`, _listing: p, _renderKey: 'false:0:false:undefined:{}:0' }));
     let patched = 0;
     const ctx = context(['renderGalleryCards'], {
+        filterState: { favoritesOnly: false },
         cardsGrid: { dataset: {}, children: cards, querySelectorAll: () => cards, querySelector: () => null,
             classList: { remove() {} }, insertBefore() { throw new Error('unchanged card moved'); } },
         emptyStateNotice: { classList: { add() {} } }, mortgageAssumptions: {}, broadbandVersion: 0,

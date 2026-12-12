@@ -2001,7 +2001,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     previous._photoIndex = index;
                 }
             }
-            const renderKey = `${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
+            const researchKey = filterState.favoritesOnly ? JSON.stringify([p._stage, p.user_notes]) : '';
+            const renderKey = `${researchKey}${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
             if (previous?._listing === p) {
                 if (previous._renderKey !== renderKey) updateExistingCard(previous, p);
                 previous._renderKey = renderKey;
@@ -2162,6 +2163,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </details>
 
+                <div class="saved-research">${filterState.favoritesOnly ? savedResearchHtml(p) : ''}</div>
                 <div class="card-actions">
                     <div class="card-star-rating" data-id="${p.id}" title="Set rating">
                         ${starsHtml}
@@ -2198,7 +2200,15 @@ document.addEventListener('DOMContentLoaded', () => {
         return card;
     }
 
+    function savedResearchHtml(p) {
+        const notes = p.user_notes?.trim();
+        return `<strong>${escapeHtml(p._stage || 'Not tracked')}</strong>${notes ? `<p>${escapeHtml(notes)}</p>` : ''}`;
+    }
+
     function updateExistingCard(card, p) {
+        const research = card.querySelector('.saved-research');
+        if (filterState.favoritesOnly) research.innerHTML = savedResearchHtml(p);
+        else research.replaceChildren();
         if (card._broadbandVersion !== broadbandVersion) {
             const bbEl = card.querySelector('.card-broadband-block');
             if (bbEl) bbEl.outerHTML = renderCardBroadbandHtml(p);
@@ -2535,6 +2545,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         hiddenCount.textContent = hidden.toLocaleString();
         if (favoritesCountBadge) favoritesCountBadge.textContent = favCount.toLocaleString();
+        const summary = document.getElementById('shortlist-summary');
+        summary.classList.toggle('hidden', !filterState.favoritesOnly);
+        if (filterState.favoritesOnly) {
+            const count = predicate => filteredProperties.filter(predicate).length.toLocaleString();
+            document.getElementById('saved-matches').textContent = filteredProperties.length.toLocaleString();
+            document.getElementById('saved-drops').textContent = count(p => p._change === 'drop');
+            document.getElementById('saved-tours').textContent = count(p => p._stage === 'Tour scheduled');
+            document.getElementById('saved-notes').textContent = count(p => p.user_notes?.trim());
+        }
+        const emptyShortlist = filterState.favoritesOnly && !filterState.hiddenOnly && !favCount;
+        emptyStateNotice.querySelector('h3').textContent = emptyShortlist ? 'Your shortlist is empty' : 'No Matching Washington Homes';
+        emptyStateNotice.querySelector('p').textContent = emptyShortlist
+            ? 'Tap the heart on a home to save it here with your notes and tour progress.'
+            : 'No listings match your active filter combination. Try adjusting your price range, reducing minimum square footage, or clearing city filters.';
         favoritesBadgeBtn?.setAttribute('aria-label', `Shortlist ${favCount.toLocaleString()} homes`);
         favoritesBadgeBtn?.setAttribute('aria-pressed', String(filterState.favoritesOnly));
         if (resultsCountLabel) resultsCountLabel.textContent = `${filteredProperties.length.toLocaleString()} ${filteredProperties.length === 1 ? "home" : "homes"}`;
@@ -5109,6 +5133,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 filterFavoritesToggle.checked = !filterFavoritesToggle.checked;
                 filterState.hiddenOnly = false;
                 filterState.favoritesOnly = filterFavoritesToggle.checked;
+                if (filterState.favoritesOnly && activeView !== 'grid') setViewMode('grid', false);
                 applyFilters();
             });
         }
