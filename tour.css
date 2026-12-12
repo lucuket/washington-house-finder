@@ -21,8 +21,8 @@
 
 #home-tour {
     --gold: #ffd598;
-    --ink: #0c302f;
-    --paper: #faf8f0;
+    --ink: var(--text-primary);
+    --paper: var(--bg-page);
     width: 100%;
     height: 100dvh;
     max-height: none;
@@ -48,7 +48,7 @@
     transition: background-color .14s, border-color .14s;
 }
 #home-tour button:hover { background: #ffffff19; border-color: var(--gold); }
-#home-tour button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+#home-tour button[aria-pressed="true"] { background: var(--gold); color: #0c302f; }
 #home-tour :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .tour-top, .tour-reel { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 22px; }
 #home-tour #tour-exit { margin-right: 8px; color: #dfebdf; border: none; padding-left: 0; }
@@ -56,6 +56,22 @@
 #tour-position { margin-right: auto; color: #c7dcd6; font-variant-numeric: tabular-nums; }
 .tour-photo { position: relative; overflow: hidden; background: #173633; }
 #tour-image { width: 100%; height: 100%; object-fit: cover; touch-action: pan-y pinch-zoom; }
+#home-tour #tour-fit {
+    top: 12px;
+    right: 12px;
+    transform: none;
+    width: auto;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font: 700 12px var(--font-sans);
+    background: #071a1cbf;
+}
+#home-tour #tour-fit[aria-pressed="true"] { color: #103532; background: var(--gold); }
+#home-tour.fit-photo #tour-image { object-fit: contain; }
+#home-tour.fit-photo .tour-caption { position: static; background: none; padding: 12px 22px; }
+#home-tour.fit-photo .tour-photo { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#home-tour.fit-photo #tour-address { font-size: 20px; margin-block: 3px; }
 #tour-count {
     position: absolute;
     top: 22px;
@@ -78,7 +94,7 @@
     padding: 0 0 5px;
     font: 32px/1 Georgia, serif;
 }
-#home-tour .tour-photo button:hover { background: var(--ink); }
+#home-tour .tour-photo button:hover { background: var(--masthead); }
 #tour-left { left: 20px; }
 #tour-right { right: 20px; }
 .tour-caption {
@@ -104,7 +120,7 @@
 }
 .tour-price, .tour-legend { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #tour-price { font: 550 clamp(32px,3vw,48px) Fraunces, Georgia, serif; letter-spacing: -.04em; }
-#tour-payment, #tour-sample, .tour-hint { font-size: 12px; color: #48635b; }
+#tour-payment, #tour-sample, .tour-hint { font-size: 12px; color: var(--text-muted); }
 .tour-score {
     position: relative;
     display: grid;
@@ -131,9 +147,9 @@
     grid-template-columns: 1fr 1fr 1.3fr;
     gap: 20px 8px;
     padding: 22px 0;
-    border-block: 1px solid #c7d5c9;
+    border-block: 1px solid var(--border-medium);
 }
-#tour-specs dt { font-size: 12px; color: #47625c; }
+#tour-specs dt { font-size: 12px; color: var(--text-secondary); }
 #tour-specs dd { font-size: 16px; font-weight: 800; }
 #tour-delta { font: 550 22px/1.2 Fraunces, Georgia, serif; letter-spacing: -.02em; }
 #tour-chart {
@@ -145,21 +161,21 @@
     border-bottom: 1px solid #a0b7ad;
 }
 #tour-chart:not([hidden]) { display: flex; }
-#tour-chart span { background: #92b9ac; border-radius: 3px 3px 0 0; flex: 1; }
+#tour-chart span { background: color-mix(in srgb, var(--brand-primary) 45%, var(--bg-surface)); border-radius: 3px 3px 0 0; flex: 1; }
 #tour-chart::before, #tour-chart::after {
     content: '';
     position: absolute;
     top: -6px;
     bottom: 0;
     left: var(--median);
-    border-left: 3px dashed #aa5616;
+    border-left: 3px dashed var(--copper);
 }
-#tour-chart::after { left: var(--home); border-left: 3px solid #005849; }
-.tour-legend { font-weight: 800; font-size: 12px; color: #005849; }
-#tour-median { color: #954600; }
+#tour-chart::after { left: var(--home); border-left: 3px solid var(--brand-primary); }
+.tour-legend { font-weight: 800; font-size: 12px; color: var(--brand-primary); }
+#tour-median { color: var(--copper); }
 #tour-sample { margin-top: 10px; }
 #tour-feedback:empty { display: none; }
-#home-tour #tour-details { background: var(--ink); color: white; display: flex; justify-content: space-between; padding: 14px 18px; margin-top: auto; }
+#home-tour #tour-details { background: var(--masthead); color: white; display: flex; justify-content: space-between; padding: 14px 18px; margin-top: auto; }
 #home-tour #tour-details:hover { background: #116457; }
 .tour-hint { text-align: center; }
 .tour-reel { padding-block: 15px; }
@@ -182,6 +198,8 @@
     #home-tour #tour-exit { padding: 0; margin: 0; font-size: 20px; }
     #tour-position { font-size: 11px; }
     .tour-caption { padding: 45px 15px 12px; }
+    #home-tour.fit-photo .tour-caption { padding: 4px 12px; }
+    #home-tour.fit-photo #tour-address { font-size: 15px; }
     #tour-address { font-size: 22px; margin: 2px 0 8px; }
     #tour-city { font-size: 10px; }
     #tour-left { left: 8px; }

@@ -85,12 +85,28 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.match(await page.textContent('#tour-count'),/^2 /);
     await page.setViewportSize({width:375,height:812});
     assert.ok(await page.evaluate(()=>document.querySelector('#home-tour').scrollWidth<=innerWidth));
-    assert.equal(await page.locator('#tour-homes button').count(),2);
+    // The resize event can run after setViewportSize resolves in WebKit.
+    await page.waitForFunction(() => document.querySelectorAll('#tour-homes button').length === 2);
     await page.click('#tour-details');
     await hidden(page,'#home-tour');
     await visible(page,'#property-detail-drawer');
     await page.keyboard.press('Escape');
     await page.setViewportSize({width:1280,height:900});
+  });
+  await check('tour fit shows the whole image and toggles back without changing homes', async () => {
+    await page.click('#start-tour');
+    const photo = page.locator('#tour-image');
+    const src = await photo.getAttribute('src');
+    const delta = await page.locator('.card-value-signals').first().innerText();
+    const tourDelta = await page.textContent('#tour-delta');
+    assert.equal(tourDelta.match(/\d+% (?:above|below)/)?.[0],delta.match(/\d+% (?:above|below)/)?.[0]);
+    await page.click('#tour-fit');
+    assert.equal(await photo.evaluate(img => getComputedStyle(img).objectFit),'contain');
+    assert.equal(await page.getAttribute('#tour-fit','aria-pressed'),'true');
+    await page.keyboard.press('i');
+    assert.equal(await photo.evaluate(img => getComputedStyle(img).objectFit),'cover');
+    assert.equal(await photo.getAttribute('src'),src);
+    await page.keyboard.press('Escape');
   });
   await check('filter panel, keyboard navigation, coverage disclosure and snapshot context', async () => {
     await page.click('#toggle-filter-panel');
@@ -128,6 +144,18 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     const selected=await page.inputValue('#city-select');
     assert.equal(Number(await page.textContent('#matched-count-badge')),listings.filter(p=>p.city.toLowerCase()===selected&&p.beds>=3).length);
     await page.click('#btn-reset-filters');
+  });
+  await check('city order follows numeric medians and filters without changing the results', async () => {
+    await page.click('#view-tab-analytics');
+    for(const [key,column,direction] of [['price',3,1],['unit',4,1],['area',5,-1],['count',1,-1]]) {
+      await page.selectOption('#city-order',key);
+      const values = await page.locator('#city-distribution-list tr').evaluateAll((rows,i) =>
+        rows.map(row => row.cells[i].textContent).filter(text => text !== 'Unknown')
+          .map(text => Number(text.replace(/[^0-9]/g,''))),column);
+      assert.deepEqual(values,[...values].sort((a,b) => (a-b)*direction));
+    }
+    assert.equal(Number(await page.textContent('#matched-count-badge')),listingCount);
+    await page.click('#view-tab-grid');
   });
   await check('city filters, all sort controls, keyword search and reset', async () => {
     await page.selectOption('#city-select','everett');
@@ -172,6 +200,19 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await visible(page,'#property-detail-drawer');
     await page.keyboard.press('Escape');await hidden(page,'#property-detail-drawer');
   });
+  await check('drawer section shortcuts reveal the section and notes accept focus', async () => {
+    await page.locator('.card-view-drawer-btn').first().click();
+    for (const section of ['specs','payment','internet-card','deal-eval-card','photos','notes']) {
+      await page.click(`.drawer-jumps [data-section="${section}"]`);
+      assert.ok(await page.locator('#drawer-'+section).evaluate(el => {
+        const panel = el.parentElement.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        return rect.top >= panel.top - 1 && rect.top < panel.bottom - 25;
+      }),section);
+    }
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'drawer-notes-textarea');
+    await page.keyboard.press('Escape');
+  });
   await check('compare matrix, clearing comparison and global mortgage assumptions', async () => {
     await page.locator('.compare-check').nth(0).check();await page.locator('.compare-check').nth(1).check();
     await page.click('#btn-open-comparison-matrix');await visible(page,'#comparison-modal');
@@ -196,6 +237,10 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await page.locator('.property-card').first().hover();
     assert.ok(await page.locator('.leaflet-marker-icon').count()>0);
     await page.click('#view-tab-map');
+    await page.click('[data-basemap=topo]');
+    assert.equal(await page.getAttribute('[data-basemap=topo]','aria-pressed'),'true');
+    await page.click('[data-basemap=streets]');
+    assert.equal(await page.getAttribute('[data-basemap=topo]','aria-pressed'),'false');
     const before=await page.locator('#cards-grid').getAttribute('data-render-ms');
     await page.selectOption('#city-select','spokane');
     assert.equal(await page.locator('#cards-grid').getAttribute('data-render-ms'),before);
@@ -261,6 +306,38 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     if ((await summary.textContent()).includes('Recorded')) {
       assert.ok(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'date should fit the phone header');
     }
+    const photo = mobile.locator('.card-img').first();
+    const counter = mobile.locator('.card-photo-counter span').first();
+    const before = await counter.textContent();
+    if (engine === 'chromium') {
+      const touch = await phone.newCDPSession(mobile);
+      const box = await photo.boundingBox();
+      const send = (type, x) => touch.send('Input.dispatchTouchEvent', {
+        type, touchPoints: x ? [{x:box.x + box.width*x, y:box.y + box.height/2}] : []
+      });
+      await send('touchStart',.7);
+      await send('touchMove',.5);
+      await send('touchMove',.3);
+      await send('touchEnd');
+      await touch.detach();
+    } else {
+      // WebKit on Windows lacks a constructible Touch. Exercise the same delegated handler.
+      await photo.evaluate(img => {
+        const fire = (type,x) => {
+          const point = {clientX:x,clientY:280};
+          img.dispatchEvent(Object.assign(new Event(type,{bubbles:true,cancelable:true}), {
+            touches:type === 'touchstart' ? [point] : [],changedTouches:[point]}));
+        };
+        fire('touchstart',212);
+        fire('touchend',62);
+      });
+    }
+    assert.notEqual(await counter.textContent(),before);
+    await hidden(mobile,'#property-detail-drawer');
+    await mobile.tap('#mob-nav-split');
+    await visible(mobile,'#leaflet-map');
+    assert.ok(await mobile.locator('#leaflet-map').evaluate(el=>el.clientHeight>=120),'a usable map remains below the listings');
+    await mobile.tap('#mob-nav-grid');
     await mobile.tap('#mob-nav-filters');
     await visible(mobile,'#app-sidebar.mobile-open');
     await mobile.selectOption('#city-select','everett');
@@ -278,7 +355,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(Number(await mobile.textContent('#matched-count-badge')),listingCount);
     await phone.close();
   });
-  for(const width of [375,768,769,1024,1280,1920]) await check(`responsive light/dark layout at ${width}px`, async () => {
+  for(const width of [320,360,375,768,769,1024,1280,1360,1920]) await check(`responsive light/dark layout at ${width}px`, async () => {
     await page.setViewportSize({width,height:900});
     for(const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
@@ -339,15 +416,27 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
       assert.equal(await row.locator('.best-metric-cell').count(),0);
       assert.deepEqual(await row.locator('td').allTextContents(),['Unknown','Unknown']);
     }
+    await unknown.check('#differences-only');
+    assert.equal(await unknown.locator('.comparison-table tbody tr.shared-fact:visible').count(),0);
+    assert.ok(await unknown.locator('.comparison-table tbody tr.shared-fact').count()>=2);
+    assert.ok(await unknown.locator('.comparison-table tbody button').first().isVisible());
+    await unknown.uncheck('#differences-only');
     await unknown.setViewportSize({width:375,height:900});
+    const matrix = unknown.locator('#comparison-table-wrapper');
+    assert.ok(await matrix.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'two columns fit at 375px');
+    await unknown.setViewportSize({width:320,height:640});
     const position=await unknown.locator('#comparison-table-wrapper').evaluate(wrapper=>{
       wrapper.scrollLeft=200;
-      return {scroll:wrapper.scrollLeft, wrapper:wrapper.getBoundingClientRect().left,
+      wrapper.scrollTop=220;
+      return {vertical:wrapper.scrollTop,top:wrapper.getBoundingClientRect().top,
+        heading:wrapper.querySelector('thead th:nth-child(2)').getBoundingClientRect().top,
+        scroll:wrapper.scrollLeft, wrapper:wrapper.getBoundingClientRect().left,
         label:wrapper.querySelector('tbody th').getBoundingClientRect().left};
     });
+    assert.ok(position.vertical>0 && Math.abs(position.heading-position.top)<2,'home headings stay pinned');
     assert.ok(position.scroll>0,'comparison should scroll horizontally on mobile');
     assert.ok(Math.abs(position.label-position.wrapper)<=25,'row label stays pinned inside the padded wrapper');
-    await unknown.screenshot({path:path.join(out,`${engine}-375-comparison-unknown.png`),animations:'disabled'});
+    await unknown.screenshot({path:path.join(out,`${engine}-320-comparison-unknown.png`),animations:'disabled'});
     await unknown.keyboard.press('Escape');
     await unknown.setViewportSize({width:1280,height:900});
     await unknown.locator('.card-view-drawer-btn').first().click();

@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = document.getElementById('btn-theme-toggle');
         button?.setAttribute('aria-pressed', String(dark));
         button?.setAttribute('title', `Switch to ${dark ? 'light' : 'dark'} mode`);
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#17212b' : '#ffffff');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#102225' : '#fffefa');
     }
 
     function toggleTheme() {
@@ -479,6 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnCompareClear = document.getElementById('btn-compare-clear');
     const comparisonModal = document.getElementById('comparison-modal');
     const btnCloseComparison = document.getElementById('btn-close-comparison');
+    const differencesOnly = document.getElementById('differences-only');
     const comparisonTableWrapper = document.getElementById('comparison-table-wrapper');
 
     const mortgageModal = document.getElementById('mortgage-modal');
@@ -577,7 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
         map = L.map('leaflet-map', {
             center: [47.45, -120.5],
             zoom: 7.2,
-            minZoom: 6.5,
+            minZoom: 5,
             maxZoom: 18,
             maxBounds: L.latLngBounds([44.8, -126.0], [49.8, -116.0]),
             maxBoundsViscosity: 0.85,
@@ -625,7 +626,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const btns = document.querySelectorAll('.map-basemap-btn');
             btns.forEach(b => {
-                b.classList.toggle('active', b.getAttribute('data-basemap') === key);
+                const active = b.getAttribute('data-basemap') === key;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-pressed', String(active));
             });
         }
 
@@ -1830,7 +1833,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const estMonthly = calculateEstimatedMonthly(p.price, p.hoa);
         const isCompared = comparisonSet.has(p.id);
         const scoreVal = p._score?.total ?? '—';
-        const signals = calculateValueSignals(p);
         const dealEval = computeExecutiveDealEvaluation(p);
         const isTopDeal = dealEval && dealEval.dealScore >= 85;
 
@@ -1840,10 +1842,9 @@ document.addEventListener('DOMContentLoaded', () => {
             starsHtml += `<button class="star ${filledClass}" data-rate="${i}" title="Rate ${i} stars" aria-label="Rate ${i} stars" aria-pressed="${i === (p.rating || 0)}">★</button>`;
         }
 
-        let signalsHtml = '';
-        signals.filter(s => s.label.includes('median')).forEach(s => {
-            signalsHtml += `<span class="chip chip-signal-${s.type}">${s.label}</span>`;
-        });
+        const comparison = dealEval?.hasBenchmark
+            ? `<span class="benchmark-delta">${benchmarkLabel(dealEval)}</span><span>${escapeHtml(p.city)} · $${fmt(dealEval.cityMedPpsqft)}/sqft</span>`
+            : 'No price comparison';
 
         const acres = hasLot ? (p.lot_sqft / 43560).toFixed(2) : '';
         const safeAddr = escapeHtml(p.address);
@@ -1858,7 +1859,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="card-media">
                 <img src="${currentPhoto}" alt="${safeAddr}" class="card-img" id="img-${p.id}" loading="lazy" decoding="async" width="600" height="375" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
                 <div class="card-media-tags-top">
-                    ${isTopDeal ? `<span class="card-deal-badge" title="${escapeHtml(dealEval.gradeLabel)}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9Z M2 9h20M9 9l3 12 3-12-3-6Z"/></svg>Top deal</span>` : ''}
+                    ${isTopDeal ? `<span class="card-deal-badge" aria-label="Top deal" title="${escapeHtml(dealEval.gradeLabel)}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9Z M2 9h20M9 9l3 12 3-12-3-6Z"/></svg><span>Top deal</span></span>` : ''}
                 </div>
 
                 <button class="card-favorite-btn ${p.favorite ? 'favorited' : ''}" data-id="${p.id}" title="${p.favorite ? 'Remove from shortlist' : 'Save to shortlist'}" aria-label="Toggle favorite" aria-pressed="${!!p.favorite}">
@@ -1870,17 +1871,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${totalPhotos > 1 ? `
                     <button class="card-nav-arrow prev" data-id="${p.id}" data-dir="-1" title="Previous photo" aria-label="Previous photo">‹</button>
                     <button class="card-nav-arrow next" data-id="${p.id}" data-dir="1" title="Next photo" aria-label="Next photo">›</button>
-                    <button type="button" class="card-photo-counter" aria-label="Tour ${safeAddr}" title="Start tour here" id="counter-${p.id}">
-                        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5l2-3h4l2 3h5v14H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>${photoIdx + 1}/${totalPhotos}</span>
+                    <button type="button" class="card-photo-counter" title="Start tour here" id="counter-${p.id}">
+                        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5l2-3h4l2 3h5v14H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>${photoIdx + 1}/${totalPhotos}</span><span class="visually-hidden"> · Tour ${safeAddr}</span>
                     </button>
                 ` : ''}
+            </div>
+            <div class="card-body">
                 <div class="card-price-row">
                     <span class="card-price mono">$${fmt(p.price)}</span>
                     <button type="button" class="card-mortgage-badge mono" data-id="${p.id}" title="${hasHoa ? 'View payment assumptions and breakdown' : 'Estimate assumes $0 HOA because dues are unknown'}">Est. $${fmt(estMonthly.total)}/mo${hasHoa ? '' : '*'}</button>
                 </div>
-
-            </div>
-            <div class="card-body">
                 <div class="card-address-block">
                     <span class="score-dial mono" style="--score:${p._score?.total ?? 0}%">
                         <span class="card-score-badge" title="Smart score: ${scoreVal}/100" aria-label="Smart score ${scoreVal}">${scoreVal}</span>
@@ -1922,7 +1922,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div><dt>Year built</dt><dd class="mono${hasYear ? '' : ' is-unknown'}">${listingMetric(p, 'year_built')}</dd></div>
                     <div><dt>HOA / mo</dt><dd class="mono${hasHoa ? '' : ' is-unknown'}">${hasHoa ? `$${fmt(p.hoa)}` : 'Unknown'}</dd></div>
                 </dl>
-                ${signalsHtml ? `<div class="card-value-signals">${signalsHtml}</div>` : ''}
+                <div class="card-value-signals ${dealEval?.ppsqftPct > 0 ? 'below' : dealEval?.ppsqftPct < 0 ? 'above' : ''}" title="Price per square foot compared with the full city snapshot">${comparison}</div>
 
                 <details class="listing-research">
                     <summary>${renderCardBroadbandHtml(p)}</summary>
@@ -1932,7 +1932,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </details>
 
-                <div class="card-user-meta">
+                <div class="card-actions">
                     <div class="card-star-rating" data-id="${p.id}" title="Set rating">
                         ${starsHtml}
                     </div>
@@ -1942,14 +1942,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             <span>Note</span>
                         </button>
                     </div>
-                </div>
-
-                <div class="card-actions">
                     <label class="compare-checkbox-label">
                         <input type="checkbox" class="compare-check" data-id="${p.id}" ${isCompared ? 'checked' : ''}>
                         <span>Compare</span>
                     </label>
-                    <button class="btn btn-primary btn-sm card-view-drawer-btn" data-id="${p.id}">
+                    <button class="btn btn-sm card-view-drawer-btn" data-id="${p.id}">
                         Details →
                     </button>
                 </div>
@@ -2027,7 +2024,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function attachCardDelegatedEvents() {
-        // One set of listeners serves every current and future card.
+        // Only consume a deliberate horizontal photo swipe. Leave scroll and pinch to the browser.
+        let swipe;
+        cardsGrid.addEventListener('touchstart', event => {
+            const card = event.target.closest('.card-img')?.closest('.property-card');
+            swipe = card && event.touches.length === 1 && card._listing.photos.length > 1
+                ? { id: card._listing.id, start: event.touches[0] } : null;
+        }, { passive: true });
+        cardsGrid.addEventListener('touchcancel', () => { swipe = null; });
+        cardsGrid.addEventListener('touchend', event => {
+            if (!swipe) return;
+            const { id, start } = swipe;
+            swipe = null;
+            const end = event.changedTouches[0];
+            const dx = end.clientX - start.clientX;
+            if (event.touches.length || Math.abs(dx) < Math.max(42, 1.4 * Math.abs(end.clientY - start.clientY))) return;
+            if (event.cancelable) event.preventDefault();
+            cycleCardPhoto(id, dx < 0 ? 1 : -1);
+        }, { passive: false });
+
         cardsGrid.addEventListener('click', event => {
             const target = event.target;
             if (target.closest('#btn-load-more-cards')) {
@@ -2264,6 +2279,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (allProperties[i].favorite) favCount++;
         }
         if (favoritesCountBadge) favoritesCountBadge.textContent = favCount.toLocaleString();
+        favoritesBadgeBtn?.setAttribute('aria-label', `Shortlist ${favCount.toLocaleString()} homes`);
+        favoritesBadgeBtn?.setAttribute('aria-pressed', String(filterState.favoritesOnly));
         if (resultsCountLabel) resultsCountLabel.textContent = `${filteredProperties.length.toLocaleString()} ${filteredProperties.length === 1 ? "home" : "homes"}`;
 
         const stats = computeMarketStats(filteredProperties);
@@ -2654,6 +2671,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Reveal Drawer
         propertyDetailDrawer.classList.remove('hidden');
+        propertyDetailDrawer.querySelector('.drawer-body').scrollTop = 0;
         propertyDetailDrawer.setAttribute('aria-hidden', 'false');
     }
 
@@ -2877,7 +2895,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <caption class="comparison-assumptions">Payment assumptions: ${mortgageAssumptions.downPct}% down, ${mortgageAssumptions.rate}% interest, ${mortgageAssumptions.termYears} years. Tax and insurance are assumed. *Unknown HOA uses $0. PMI, maintenance, utilities, and closing costs are excluded.</caption>
                 <thead>
                     <tr>
-                        <th>Property Details</th>
+                        <th scope="col">Property</th>
                         ${props.map(p => {
                             const safeAddr = escapeHtml(p.address);
                             const safeCity = escapeHtml(p.city);
@@ -2885,12 +2903,12 @@ document.addEventListener('DOMContentLoaded', () => {
                             const cleanPhoto = safeUrl(thumbUrl(p.photos?.[0] || '', 600));
                             const safePhoto = cleanPhoto !== '#' ? cleanPhoto : PHOTO_PLACEHOLDER;
                             return `
-                            <td>
+                            <th scope="col">
                                 <img src="${safePhoto}" class="comp-img-header" alt="${safeAddr}" decoding="async" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
                                 <div class="comp-price">$${p.price.toLocaleString()}</div>
                                 <strong>${safeAddr}</strong><br>
                                 <span style="font-size: 11px; color: var(--text-secondary);">${safeCity}, WA ${safeZip}</span>
-                            </td>
+                            </th>
                         `}).join('')}
                     </tr>
                 </thead>
@@ -2969,7 +2987,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${props.map(p => `
                             <td>
                                 <button class="btn btn-secondary btn-sm" onclick="window.HouseFinderApp.openDrawerById('${escapeHtml(p.id)}'); document.getElementById('comparison-modal').classList.add('hidden');">
-                                    Open Workstation
+                                    View home
                                 </button>
                             </td>
                         `).join('')}
@@ -2979,6 +2997,12 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
 
         comparisonTableWrapper.innerHTML = tableHtml;
+        // Compare the displayed values. Always retain property actions and source links.
+        for (const row of comparisonTableWrapper.querySelectorAll('tbody tr')) {
+            if (row.querySelector('button, a')) continue;
+            const values = Array.from(row.querySelectorAll('td'), cell => cell.textContent.trim());
+            row.classList.toggle('shared-fact', new Set(values).size === 1);
+        }
         comparisonModal.classList.remove('hidden');
     }
 
@@ -3148,11 +3172,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // Analytics View Renderer (Reactive to active filters)
     // -------------------------------------------------------------------------
     function renderCityComparison(body, byCity, total) {
-        const groups = [...byCity].sort(([a, left], [b, right]) =>
-            right.length - left.length || a.localeCompare(b));
-        const maxCount = groups[0]?.[1].length || 1;
-        body.innerHTML = groups.map(([city, homes]) => {
-            const median = formatMarketMedians(computeMarketStats(homes));
+        const order = document.getElementById('city-order').value;
+        const groups = Array.from(byCity, ([city, homes]) => {
+            const stats = computeMarketStats(homes);
+            const rank = {
+                count: -homes.length,
+                price: stats.prices.length ? stats.medPrice : Infinity,
+                unit: stats.ppsqfts.length ? stats.medPpsqft : Infinity,
+                area: stats.sqfts.length ? -stats.medSqft : Infinity,
+                name: 0
+            }[order];
+            return { city, homes, rank, median: formatMarketMedians(stats) };
+        });
+        groups.sort((a, b) => a.rank - b.rank || a.city.localeCompare(b.city));
+        const maxCount = Math.max(1, ...groups.map(group => group.homes.length));
+        body.innerHTML = groups.map(({ city, homes, median }) => {
             const share = (100 * homes.length / total).toFixed(1);
             const label = escapeHtml(city);
             return `<tr>
@@ -3707,7 +3741,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                         <span class="deal-card-addr" title="${safeAddr}">${safeAddr}</span>
                         <span class="deal-card-sub">${safeCity}, WA ${safeZip}</span>
-                        <a class="listing-source-link" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${safeAddr} on Realtor.com (opens in a new tab)">View home on Realtor.com ↗</a>
+                        <a class="listing-source-link" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="View home on Realtor.com ↗ · ${safeAddr} (opens in a new tab)">View home on Realtor.com ↗</a>
                         <div class="deal-card-specs-row mono">
                             <span>${listingMetric(p, 'beds')}b / ${listingMetric(p, 'baths')}ba</span>
                             <span>•</span>
@@ -3871,7 +3905,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="odd-price mono">$${p.price.toLocaleString()} <span>${listingPpsqft(p)}</span></div>
                     <p class="odd-monthly mono">Est. $${monthly.total.toLocaleString()}/mo${hasListingMetric(p, 'hoa') ? '' : '*'}</p>
                     <p class="odd-address"><strong>${address}</strong><br>${escapeHtml(p.city)}, WA ${escapeHtml(p.zip || '')}</p>
-                    <a class="listing-source-link" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${address} on Realtor.com (opens in a new tab)">View home on Realtor.com ↗</a>
+                    <a class="listing-source-link" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="View home on Realtor.com ↗ · ${address} (opens in a new tab)">View home on Realtor.com ↗</a>
                     <p class="odd-specs">${listingMetric(p, 'beds')} beds · ${listingMetric(p, 'baths')} baths · ${listingMetric(p, 'sqft')} sqft · Built ${listingMetric(p, 'year_built')}<br>${hasListingMetric(p, 'lot_sqft') ? `${(p.lot_sqft / 43560).toFixed(2)} ac lot` : 'Lot unknown'} · ${hasListingMetric(p, 'garage') ? listingMetric(p, 'garage', '-car garage') : 'Garage unknown'} · ${listingHoa(p)}</p>
                     <div class="odd-evidence"><span>From the listing</span><blockquote>“${feature.leadingTrim ? '…' : ''}${escapeHtml(feature.evidence)}${feature.trailingTrim ? '…' : ''}”</blockquote></div>
                     ${feature.note ? `<p class="odd-feature-note">${escapeHtml(feature.note)}</p>` : ''}
@@ -3944,7 +3978,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isMapVisible()) {
             initMap();
-            if (map) requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+            if (map) requestAnimationFrame(() => map.invalidateSize({ debounceMoveend: true }));
             // Flush marker updates that were skipped while the map was hidden.
             if (mapMarkersDirty) {
                 mapMarkersDirty = false;
@@ -3962,14 +3996,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const stacked = window.matchMedia('(max-width: 768px)');
         let dragPointer = null;
         let resizeFrame = null;
-        let listingShare = 60;
-        const updateShare = (value) => {
+        let listingShare;
+        let resized = false;
+        const updateShare = (value, manual = true) => {
+            resized = manual;
             listingShare = Math.max(30, Math.min(75, value));
             workspaceViewport.style.setProperty('--listing-share', `${listingShare}%`);
             divider.setAttribute('aria-valuenow', String(Math.round(listingShare)));
             divider.setAttribute('aria-valuetext', `Listings ${Math.round(listingShare)}%, map ${100 - Math.round(listingShare)}%`);
         };
-        const updateOrientation = () => divider.setAttribute('aria-orientation', stacked.matches ? 'horizontal' : 'vertical');
+        const updateOrientation = () => {
+            divider.setAttribute('aria-orientation', stacked.matches ? 'horizontal' : 'vertical');
+            if (!resized) updateShare(stacked.matches ? 46 : 58, false);
+        };
         updateOrientation();
         listenMedia(stacked, updateOrientation);
         divider.addEventListener('pointerdown', (event) => {
@@ -4006,7 +4045,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!map || !isMapVisible() || resizeFrame !== null) return;
             resizeFrame = requestAnimationFrame(() => {
                 resizeFrame = null;
-                map.invalidateSize({ pan: false });
+                map.invalidateSize({ debounceMoveend: true });
             });
         };
         if (typeof ResizeObserver === 'function') new ResizeObserver(resizeMap).observe(mapPanel);
@@ -4311,7 +4350,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const openTour = createHomeTour({
         results: () => filteredProperties,
         snapshot: () => allProperties,
-        median: city => cityMedians[city]?.ppsqft,
+        evaluateDeal: computeExecutiveDealEvaluation,
         payment: p => calculateEstimatedMonthly(p.price, p.hoa).total,
         currentPhoto: id => activePhotoIndices[id] || 0,
         isCompared: id => comparisonSet.has(id),
@@ -4348,6 +4387,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (property) openMortgageEstimator(property.id);
         });
 
+        document.getElementById('city-order').addEventListener('change', renderAnalytics);
+        document.querySelector('.drawer-jumps').addEventListener('click', event => {
+            const section = event.target.closest('[data-section]')?.dataset.section;
+            if (!section) return;
+            const target = document.getElementById('drawer-' + section);
+            target.scrollIntoView({ block: 'start' });
+            if (section === 'notes') drawerNotesTextarea.focus({ preventScroll: true });
+            else {
+                target.tabIndex = -1;
+                target.focus({ preventScroll: true });
+            }
+        });
         document.getElementById('city-distribution-list').addEventListener('click', event => {
             const city = event.target.closest('button[data-city]')?.dataset.city;
             if (!city) return;
@@ -4749,7 +4800,7 @@ document.addEventListener('DOMContentLoaded', () => {
             appSidebar.classList.toggle('collapsed', !expanded);
             panelToggle.setAttribute('aria-expanded', String(expanded));
             panelToggle.title = expanded ? 'Hide filters' : 'Show filters';
-            if (map && isMapVisible()) requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+            if (map && isMapVisible()) requestAnimationFrame(() => map.invalidateSize({ debounceMoveend: true }));
         }
         panelToggle.addEventListener('click', () => showFilterPanel(appSidebar.classList.contains('collapsed')));
 
@@ -4904,7 +4955,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Comparison Dock & Matrix
-        if (btnOpenComparisonMatrix) btnOpenComparisonMatrix.addEventListener('click', openComparisonMatrix);
+        differencesOnly.addEventListener('change', () => {
+            comparisonTableWrapper.classList.toggle('differences-only', differencesOnly.checked);
+        });
+        if (btnOpenComparisonMatrix) btnOpenComparisonMatrix.addEventListener('click', () => {
+            openComparisonMatrix();
+            comparisonTableWrapper.scrollTo(0, 0);
+            differencesOnly.focus();
+        });
         if (btnCloseComparison) btnCloseComparison.addEventListener('click', () => comparisonModal && comparisonModal.classList.add('hidden'));
         if (btnCompareClear) {
             btnCompareClear.addEventListener('click', () => {

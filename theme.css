@@ -19,35 +19,37 @@
 
 :root {
     color-scheme: light;
-    --masthead: #0a3434;
-    --nav-accent: #ffcd82;
+    --copper: #aa4828;
+    --font-display: Fraunces, Georgia, serif;
+    --masthead: #123e3a;
+    --nav-accent: #ffb269;
 
     /* Primary Brand & Interactive Accent (Evergreen) */
-    --action-primary: #086954;
-    --brand-primary: #086954;
-    --brand-primary-hover: #064d3c;
+    --action-primary: #126252;
+    --brand-primary: #126252;
+    --brand-primary-hover: #0b4b40;
     --brand-primary-light: #c6e7da;
     --brand-primary-subtle: #e8f6f0;
     --brand-zillow-blue: #006aff;
 
     /* Canvas & Surfaces */
-    --bg-page: #f4f4ef;
-    --bg-surface: #ffffff;
-    --bg-surface-secondary: #f1f5f3;
-    --bg-surface-tertiary: #e0e9e5;
+    --bg-page: #fbfaf6;
+    --bg-surface: #fffefa;
+    --bg-surface-secondary: #f0f2eb;
+    --bg-surface-tertiary: #e1e9df;
     --bg-elevated: #ffffff;
     --bg-backdrop: rgba(12, 18, 28, 0.52);
 
     /* Hairline Borders */
-    --border-subtle: #dce4e1;
-    --border-medium: #c9d5d0;
+    --border-subtle: #dfdfd4;
+    --border-medium: #c9cec3;
     --border-strong: #8ba49a;
-    --border-focus: #086954;
+    --border-focus: #126252;
 
     /* Typography Ink */
-    --text-primary: #132c29;
-    --text-secondary: #314741;
-    --text-muted: #536963;
+    --text-primary: #142f2d;
+    --text-secondary: #354945;
+    --text-muted: #536560;
     --text-inverse: #ffffff;
 
     /* Semantic Status Pairs (All ink/bg pairs verified >= 4.5:1 WCAG AA) */
@@ -106,7 +108,7 @@
     /* Radii Scale */
     --radius-sm: 6px;
     --radius-md: 8px;
-    --radius-lg: 12px;
+    --radius-lg: 10px;
     --radius-xl: 16px;
     --radius-full: 9999px;
 
@@ -115,39 +117,40 @@
     --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
     /* Layout Dimensions */
-    --topbar-height: 62px;
-    --toolbar-height: 54px;
-    --sidebar-width: 282px;
+    --topbar-height: 64px;
+    --toolbar-height: 56px;
+    --sidebar-width: 268px;
     --drawer-width: 540px;
 }
 
 :root[data-theme="dark"] {
     color-scheme: dark;
+    --copper: #ffac7b;
 
     /* Canvas & Surfaces (Modern Charcoal Slate) */
-    --bg-page: #0d1117;
-    --bg-surface: #141a22;
-    --bg-surface-secondary: #1b232e;
-    --bg-surface-tertiary: #25303f;
-    --bg-elevated: #19212c;
+    --bg-page: #0b191c;
+    --bg-surface: #102225;
+    --bg-surface-secondary: #192f31;
+    --bg-surface-tertiary: #264042;
+    --bg-elevated: #14292c;
     --bg-backdrop: rgba(3, 6, 12, 0.74);
 
     /* Hairline Borders */
-    --border-subtle: #242e3c;
-    --border-medium: #314741;
+    --border-subtle: #294043;
+    --border-medium: #354945;
     --border-strong: #64748b;
     --border-focus: #86d8bb;
 
     /* Typography Ink */
     --text-primary: #f0f4f8;
-    --text-secondary: #c5d1de;
-    --text-muted: #98a9bc;
-    --text-inverse: #0d1117;
+    --text-secondary: #c5d7d6;
+    --text-muted: #a1b6b6;
+    --text-inverse: #0b191c;
 
     /* Primary Brand & Interactive Accent */
     --action-primary: #126c57;
     --brand-primary: #86d8bb;
-    --brand-primary-hover: #086954;
+    --brand-primary-hover: #126252;
     --brand-primary-light: #1f443e;
     --brand-primary-subtle: #142e2a;
     --brand-zillow-blue: #88bdff;
@@ -194,7 +197,7 @@
 
     /* Photo Overlay Controls */
     --photo-control-bg: rgba(15, 22, 33, 0.88);
-    --photo-control-ink: #e0e9e5;
+    --photo-control-ink: #e1e9df;
     --photo-scrim: rgba(7, 10, 16, 0.84);
 
     /* Subtle Dark Elevations */

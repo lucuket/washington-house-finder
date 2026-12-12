@@ -30,10 +30,11 @@ test('theme toggles immediately, sets native chrome and survives unavailable sto
     ctx.toggleTheme();
     assert.equal(root.dataset.theme, 'dark');
     assert.equal(attrs['aria-pressed'], 'true');
-    assert.equal(meta.content, '#17212b');
+    assert.equal(meta.content, '#102225');
     ctx.toggleTheme();
     assert.equal(root.dataset.theme, 'light');
     assert.equal(attrs['aria-pressed'], 'false');
+    assert.equal(meta.content, '#fffefa');
 });
 
 test('first paint uses saved appearance or system preference, including restricted storage', () => {

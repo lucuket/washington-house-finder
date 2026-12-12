@@ -1,5 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 900 128" width="900" height="128">
+  <!-- Two shores of the same inlet. URL fragments select the coast and twilight palettes. -->
+  <style>
+    #west, .stars { display:none }
+    #coast:target ~ #west, #coast-night:target ~ #west, #night:target ~ .stars, #coast-night:target ~ .stars { display:inline }
+    #coast:target ~ #east, #coast-night:target ~ #east { display:none }
+    #night:target ~ #east .sun { fill:#ffedbc }
+    #night:target ~ #east .clouds { opacity:.12 }
+    #night:target ~ .sky, #coast-night:target ~ .sky { fill:url(#twilight) }
+    #night:target ~ #east .ferry, #coast-night:target ~ #west .beacon { fill:#ffdf91 }
+  </style>
+  <g id="coast"/><g id="night"/><g id="coast-night"/>
   <defs>
+    <linearGradient id="twilight" x2="0" y2="1">
+      <stop stop-color="#10273c"/><stop offset=".65" stop-color="#667e92"/><stop offset="1" stop-color="#ddb49a"/>
+    </linearGradient>
     <linearGradient id="sky" x2="0" y2="1">
       <stop stop-color="#b9d8db"/><stop offset=".58" stop-color="#ffebc9"/><stop offset="1" stop-color="#fff2da"/>
     </linearGradient>
@@ -21,9 +35,11 @@
       <use xlink:href="#fir" fill="#245c60" transform="translate(26 4) scale(.22)"/>
     </pattern>
   </defs>
-  <path fill="url(#sky)" d="M0 0h900v128H0z"/>
-  <circle cx="366" cy="52" r="35" fill="#ffb258"/>
-  <path fill="#fff4de" opacity=".82" d="M90 38q52-6 93-5l36 3 60-1 54 4-101 2zm167 11 60-3 24 2 45 1-68 2zm312-26 74-4 13-4 44-3 36 6 64 4-90 2zm57 10 84-5 68 4-96 2zM340 62l61-3 38 2-44 3z"/>
+  <path class="sky" fill="url(#sky)" d="M0 0h900v128H0z"/>
+  <path class="stars" fill="#fff2c9" d="m210 26 1-4 1 4 4 1-4 1-1 4-1-4-4-1zM270 9h2v2h-2zM292 41h2v2h-2zM390 9h2v2h-2zM441 28h2v2h-2zM606 21h2v2h-2zM658 33l1-4 1 4 4 1-4 1-1 4-1-4-4-1zM711 14h2v2h-2zM175 6h2v2h-2zM124 33h2v2h-2z"/>
+  <g id="east">
+  <circle class="sun" cx="366" cy="52" r="35" fill="#ffa052"/>
+  <path class="clouds" fill="#fff4de" opacity=".82" d="M90 38q52-6 93-5l36 3 60-1 54 4-101 2zm167 11 60-3 24 2 45 1-68 2zm312-26 74-4 13-4 44-3 36 6 64 4-90 2zm57 10 84-5 68 4-96 2zM340 62l61-3 38 2-44 3z"/>
   <path fill="#a6c1bc" d="m0 58 60-23 79 20 42-9 34 9 41-8 28 7 19-4 61 26 126-10 100-19 61 12 33-12 27 6 31-16 14 5 14-4 19 9 24-8 18 6 53-21 36 19v55H0z"/>
   <!-- Glaciers and the broken volcanic ridgeline -->
   <path fill="#668e99" d="m297 86 73-17 45-17 17-3 16-10 16-4 20-14 10-2 11-8 17 1 4 3 12 1 8 8 14 4 21 16 18 6 13 9 35 9 64 22z"/>
@@ -41,7 +57,7 @@
   <g transform="translate(455 88)">
     <path d="m0 17 52 1-13 1z" fill="#fff5d8"/>
     <path fill="#18474a" d="M33 13h58l-6 5H39zM46 6h30v2H46zM54 3h14v3H54zm6-5h1v6h-1z"/>
-    <path fill="#fffae9" d="M39 12h45v2H39zm4-4h37v4H43zm5-4h6v3h-6zm20 0h6v3h-6z"/>
+    <path class="ferry" fill="#fffae9" d="M39 12h45v2H39zm4-4h37v4H43zm5-4h6v3h-6zm20 0h6v3h-6z"/>
     <path stroke="#174445" stroke-width="2" stroke-dasharray="3 2" d="M45 10h34"/>
     <path stroke="#386869" d="M40 20h42m-32 2h18"/>
   </g>
@@ -62,4 +78,46 @@
     <path d="M900 87 786 99l-87 29h201z"/>
   </g>
   <path fill="none" stroke="#345b5e" stroke-width="1.4" stroke-linecap="round" d="M288 22q6 0 8 4 1-5 8-6m-30 12q4 0 6 3 1-4 6-5m23-17q4 0 5 2 2-3 5-3"/>
+  </g>
+  <g id="west">
+    <path fill="#fff6dd" opacity=".66" d="M47 30l102-8 48 5 37-1 50 6-142 1zm289 9 73-6 38 3 50 5-108 1zm129-26 53-5 60 6-42 2z"/>
+    <path fill="#9cbdbd" d="M0 50l190 11 61-11 19 7 21-1 51 12 40-14 31 4 40-12 55 14 41 1 41-12 80 11 120 0v50H0Z"/>
+    <path fill="#698f92" d="M0 66l193-12 20 9 21-3 45 9 46 2 41 8 58-12 24 1 72-8 48 11 37-3 68 4 92 3v26H0Z"/>
+    <path fill="#437677" d="M0 71l144-15 42 6 45 6 42 7 51 2 35 6 60-3 28-4 47 4 48-7 64 4 135 1v15H0Z"/>
+    <path fill="url(#sound)" d="M0 88h900v40H0Z"/>
+    <path fill="#e7ebd8" d="m275 92 111-1-18 2zm29 7 38-2 36 2zm131-5 67 1-54 1zm-62 11 74-2-7 3zm-95 3 69-2-17 3zm58 9 85-2-70 4zm74-6 118-3-46 4zm-145 13 80-3 29 2zm171-3 82-2 24 2Z"/>
+    <!-- Keeper's cottage and lantern room -->
+    <path fill="#24585a" d="M0 36l156 15 40 20 28 6 25 9 57 5-15 8-42-2-32 16H0Z"/>
+    <path fill="url(#woods)" d="M0 21l132 7 48 21 34 18-15 9L0 86Z"/>
+    <g transform="translate(268 19)">
+      <path fill="#fff3d4" d="M-9 18H8l6 55h-29Z"/>
+      <path fill="#b6cac0" d="M2 18h6l6 55H1Z"/>
+      <path fill="#163f42" d="M-12 16h24l-3 5H-9ZM-7 6H7v10H-7zM-1-5h2V5h-2ZM-6 71V59h7v12zm2-37h4v6h-4zm0 12h4v6h-4z"/>
+      <path fill="#b3492d" d="M-10 7 0-1 10 7ZM-10 25h19l1 6h-21Z"/>
+      <path class="beacon" fill="#ffc15c" d="M-5 8h3v6h-3zm5 0h4v6H0Z"/>
+      <path fill="none" stroke="#163f42" d="M-11 16v-5h22v5"/>
+      <path fill="#fff1d3" d="M-68 51h34l13-8 11 10v17h-58Z"/>
+      <path fill="#c35638" d="m-74 54 12-14h42l-13 14zm40-1 14-13 13 14h-5l-8-8-10 8Z"/>
+      <path fill="#204449" d="M-57 37h5v6h-5zm-5 20h5v6h-5zm13 0h5v6h-5zm25-4h5v5h-5zm0 8h6v9h-6Z"/>
+    </g>
+    <path fill="#173f40" d="M0 48l128 15 79 15 32 7 41 2 11 3 13 1 10 6 21 3-9 2-81-1-72 27H0Z"/>
+    <path fill="#be9570" d="m202 83 34 4 42 2 18 4 16 5-18-2-14-4-30-1-8 4 2-5z"/>
+    <path fill="#173f40" d="m315 111 8-4 15 2 5 3zm38-7 8-2 6 3z"/>
+    <g fill="#113f41">
+      <use xlink:href="#grove" transform="translate(107 24) scale(1.2)"/>
+      <use xlink:href="#grove" transform="translate(169 46) scale(.8)"/>
+      <use xlink:href="#fir" transform="translate(215 52) scale(.47)"/>
+      <use xlink:href="#fir" transform="translate(235 66) scale(.26)"/>
+    </g>
+    <path fill="#0b3335" d="M0 60l151 21 54 24 40 2 25 7-43 5-20 9H0Z"/>
+    <g fill="#092d30">
+      <use xlink:href="#grove" transform="translate(26 -28) scale(2.7)"/>
+      <use xlink:href="#fir" transform="translate(106 -3) scale(1.47)"/>
+      <use xlink:href="#fir" transform="translate(143 33) scale(1.14)"/>
+      <use xlink:href="#grove" transform="translate(162 70) scale(.72)"/>
+    </g>
+    <path fill="none" stroke="#30585b" stroke-width="1.4" stroke-linecap="round" d="M334 38q6-2 10 3 2-6 10-7m13-10q4-1 8 3 2-5 7-5m-8 22q4-1 6 2 2-4 6-4"/>
+    <path fill="#18474a" d="m412 99 27-1-6 4h-16zm14-26h1v26h-1z"/>
+    <path fill="#fff9e9" d="m424 77-12 20 12-2zm5 4v14l8 1z"/>
+  </g>
 </svg>

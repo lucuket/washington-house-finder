@@ -23,7 +23,7 @@ function createHomeTour(app) {
 
     function showBenchmark(p) {
         const unit = app.listingPpsqftValue(p);
-        const median = app.median(p.city);
+        const { cityMedPpsqft: median, ppsqftPct } = app.evaluateDeal(p);
         const chart = el('chart');
         chart.replaceChildren();
         chart.hidden = el('unit').parentElement.hidden = !unit || !median;
@@ -38,7 +38,8 @@ function createHomeTour(app) {
             pricesByCity.set(p.city, values);
         }
         const values = pricesByCity.get(p.city);
-        const pct = Math.round((unit / median - 1) * 100);
+        // Use the same rounded price per square foot as the listing and detail views.
+        const pct = -ppsqftPct;
         text('delta', pct ? `${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} city median` : 'Near the city median');
         text('unit', `Home ${money(unit)}/ft²`);
         text('median', `Median ${money(median)}/ft²`);
@@ -127,6 +128,10 @@ function createHomeTour(app) {
         dialog.querySelector('.tour-sheet').scrollTop = 0;
     }
 
+    el('fit').onclick = () => {
+        const fit = dialog.classList.toggle('fit-photo');
+        el('fit').setAttribute('aria-pressed', String(fit));
+    };
     el('exit').onclick = () => dialog.close();
     el('prev').onclick = () => showHome(index - 1);
     el('next').onclick = () => showHome(index + 1);
@@ -151,12 +156,12 @@ function createHomeTour(app) {
         dialog.close();
         app.openPropertyDrawer(p.id);
     };
-    const shortcuts = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'prev', ArrowDown: 'next', f: 'save', c: 'compare' };
+    const shortcuts = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'prev', ArrowDown: 'next', f: 'save', c: 'compare', i: 'fit' };
     dialog.addEventListener('keydown', event => {
         event.stopPropagation();
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const target = shortcuts[event.key];
-        if (typeof target !== 'string' || event.repeat && ['save', 'compare'].includes(target)) return;
+        if (typeof target !== 'string' || event.repeat && ['save', 'compare', 'fit'].includes(target)) return;
         event.preventDefault();
         el(target).click();
     });

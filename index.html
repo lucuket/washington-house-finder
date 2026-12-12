@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#fffefa">
     <meta name="color-scheme" content="light dark">
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261212">
     <script>
         // Apply the saved appearance before the first paint, including offline use.
         (() => {
@@ -31,9 +31,9 @@
     <link rel="preload" href="vendor/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
-    <link rel="stylesheet" href="theme.css?v=20261211b">
-    <link rel="stylesheet" href="styles.css?v=20261211c">
-    <link rel="stylesheet" href="tour.css?v=20261211">
+    <link rel="stylesheet" href="theme.css?v=20261212">
+    <link rel="stylesheet" href="styles.css?v=20261212">
+    <link rel="stylesheet" href="tour.css?v=20261212">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
@@ -58,12 +58,9 @@
         <header class="app-topbar" id="app-topbar">
             <div class="topbar-left">
                 <div class="topbar-brand">
-                    <div class="brand-badge"><svg viewBox="0 0 40 36" fill="none" aria-hidden="true"><path d="M2 26 16 5l7 11 5-7 10 17H2Z" stroke="#a1ebc4" stroke-width="2.6" stroke-linejoin="round"/><path d="m9 26 11-11 11 11v6H9Z" fill="#fff"/><path d="M18 32v-7h4v7" fill="#123d36"/></svg></div>
+                    <img class="brand-badge" src="favicon.svg?v=20261212" width="40" height="40" alt="">
                     <div class="brand-text">
-                        <h1 class="app-title">
-                            <span class="brand-title-full">Washington Home Search</span>
-                            <span class="brand-title-mobile">WA Home Search</span>
-                        </h1>
+                        <h1 class="app-title">Washington <small>Home Search</small></h1>
                     </div>
                 </div>
 
@@ -178,17 +175,26 @@
                     <svg class="theme-icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
                 </button>
                 <!-- Command Palette Shortcut Button -->
-                <button class="btn btn-secondary btn-sm cmd-palette-trigger" id="btn-open-cmd-palette" aria-label="Open commands" title="Open Command Palette (Ctrl+K or /)">
+                <button class="btn btn-secondary btn-sm cmd-palette-trigger" id="btn-open-cmd-palette" aria-keyshortcuts="Control+k" title="Open Command Palette (Ctrl+K or /)">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <span class="cmd-text">Commands</span>
+                    <span class="visually-hidden">Open commands</span>
                     <kbd class="kbd-badge">Ctrl K</kbd>
                 </button>
 
             </div>
         </header>
+
+        <section class="market-heading" aria-labelledby="workspace-title">
+            <h2 id="workspace-title">Washington homes</h2>
+            <div class="snapshot-line">
+                <span id="snapshot-summary">Loading snapshot…</span><span class="snapshot-qualifier"> · Partial snapshot</span>
+                <button popovertarget="snapshot-info" aria-label="About the listing snapshot and payment estimates"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.5"/></svg></button>
+                <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
+            </div>
+        </section>
 
         <!-- Main Body Area -->
         <div class="app-body">
@@ -424,16 +430,7 @@
             </aside>
 
             <!-- Main Interactive Workspace Area -->
-            <main class="app-workspace" id="app-workspace" role="main">
-                <header class="market-heading">
-                    <h2 id="workspace-title">Washington homes</h2>
-                    <div class="snapshot-line">
-                        <span id="snapshot-summary">Loading snapshot…</span><span class="snapshot-qualifier"> · Partial snapshot</span>
-                        <button popovertarget="snapshot-info" aria-label="About the listing snapshot and payment estimates"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.5"/></svg></button>
-                        <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
-                    </div>
-                </header>
-
+            <main class="app-workspace" id="app-workspace" role="main" aria-labelledby="workspace-title">
                 <!-- Workspace Control Toolbar -->
                 <div class="workspace-toolbar">
                     <button class="btn btn-secondary btn-icon-only" id="toggle-filter-panel" aria-label="Toggle filter panel" aria-expanded="true" aria-controls="app-sidebar" title="Hide filters">
@@ -447,7 +444,7 @@
                         </div>
 
                         <!-- Active Filters Removable Tags Container -->
-                        <div class="active-filter-tags-row" id="active-filter-tags" aria-label="Active Filter Tags">
+                        <div class="active-filter-tags-row" id="active-filter-tags" role="group" aria-label="Active filters">
                             <!-- Injected dynamically -->
                         </div>
                     </div>
@@ -548,10 +545,10 @@
                         <div class="map-panel-header">
                             <span class="map-header-title">Map <span id="map-marker-count" class="map-marker-count"></span></span>
                             <div class="map-header-controls">
-                                <div class="map-basemap-segmented" id="map-basemap-segmented" role="radiogroup" aria-label="Map Style">
-                                    <button class="map-basemap-btn active" data-basemap="streets" title="Street Map">Streets</button>
-                                    <button class="map-basemap-btn" data-basemap="satellite" title="Satellite Imagery">Satellite</button>
-                                    <button class="map-basemap-btn" data-basemap="topo" title="Topographic Elevation">Topo</button>
+                                <div class="map-basemap-segmented" id="map-basemap-segmented" role="group" aria-label="Map style">
+                                    <button class="map-basemap-btn active" data-basemap="streets" aria-pressed="true" title="Street Map">Streets</button>
+                                    <button class="map-basemap-btn" data-basemap="satellite" aria-pressed="false" title="Satellite Imagery">Satellite</button>
+                                    <button class="map-basemap-btn" data-basemap="topo" aria-pressed="false" title="Topographic Elevation">Topo</button>
                                 </div>
                                 <label class="map-search-area-toggle" title="Filter listings to visible map boundary">
                                     <input type="checkbox" id="map-bounds-filter-toggle">
@@ -593,40 +590,35 @@
                     <div class="deals-view-wrapper" id="deals-view-wrapper">
                         <div class="deals-header-hero">
                             <div class="deals-hero-content">
-                                <div class="deals-hero-badge">
-                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 2 18 2 22 8 12 22 2 8 6 2"></polygon></svg>
-                                    <span>EXECUTIVE VALUE REPORT</span>
-                                </div>
-                                <h2>Top value candidates</h2>
-                                <p>Ranked from matching listings using city $/sqft medians, lot size, reported HOA, and living area. Benchmark gaps are comparisons, not appraisals.</p>
+                                <p>Ranked by local price per square foot, lot size, HOA and living area. Price gaps compare listings with their city median and are not appraisals.</p>
                             </div>
 
                             <!-- Deals Metric Summary Bar -->
                             <div class="deals-metric-summary-bar">
                                 <div class="deal-stat-block">
-                                    <span class="d-stat-label">Top Deals Evaluated</span>
+                                    <span class="d-stat-label">Ranked homes</span>
                                     <strong class="d-stat-val mono" id="deals-total-count">0</strong>
                                 </div>
                                 <div class="deal-stat-block">
-                                    <span class="d-stat-label">Avg $/SqFt Below Median</span>
+                                    <span class="d-stat-label">Avg. below median / sqft</span>
                                     <strong class="d-stat-val highlight mono" id="deals-avg-discount">0%</strong>
                                 </div>
                                 <div class="deal-stat-block">
-                                    <span class="d-stat-label">Avg Gap at City Median</span>
+                                    <span class="d-stat-label">Avg. price gap</span>
                                     <strong class="d-stat-val emerald mono" id="deals-avg-dollar-savings">-$0</strong>
                                 </div>
                                 <div class="deal-stat-block">
-                                    <span class="d-stat-label">Top Deal Metros</span>
-                                    <strong class="d-stat-val mono" id="deals-top-city">Everett / Marysville</strong>
+                                    <span class="d-stat-label">Most represented</span>
+                                    <strong class="d-stat-val mono" id="deals-top-city">—</strong>
                                 </div>
                             </div>
                         </div>
 
                         <!-- City Filter Bar for Deals -->
                         <div class="deals-region-filter-bar">
-                            <span class="deals-filter-label">Filter Deals by Area:</span>
+                            <span class="deals-filter-label">Area</span>
                             <div class="deals-filter-pills" id="deals-filter-pills">
-                                <button class="deal-pill active" data-city="all">All WA Deals</button>
+                                <button class="deal-pill active" data-city="all">All areas</button>
                                 <button class="deal-pill" data-city="Everett">Everett</button>
                                 <button class="deal-pill" data-city="Marysville">Marysville</button>
                                 <button class="deal-pill" data-city="Lynnwood">Lynnwood</button>
@@ -646,7 +638,7 @@
                     <!-- Analytics Dashboard Tab (Hidden by default) -->
                     <section class="odd-finds-view" id="odd-finds-view" role="tabpanel" aria-labelledby="view-tab-odd">
                         <header class="odd-finds-header">
-                            <div><p class="odd-eyebrow">✦ A little off the beaten floor plan</p><h2>Odd Finds</h2><p>For when “three beds, two baths” leaves out the bomb shelter.</p></div>
+                            <div><h2>Off the beaten floor plan</h2><p>For when “three beds, two baths” leaves out the bomb shelter.</p></div>
                             <button class="btn btn-secondary" id="btn-odd-surprise">Surprise me <span aria-hidden="true">↝</span></button>
                         </header>
                         <div class="odd-finds-intro"><p id="odd-finds-count" role="status" aria-live="polite">Finding the unexpected…</p><span>Your filters and sort apply.</span></div>
@@ -660,7 +652,7 @@
                         <div class="analytics-grid">
                             <!-- Metric Summary Cards -->
                             <div class="analytics-card metric-card">
-                                <h4>Price Summary</h4>
+                                <h4>Asking prices</h4>
                                 <div class="metric-row">
                                     <span class="m-label">Median Price:</span>
                                     <strong class="m-val mono" id="an-median-price">$0</strong>
@@ -680,7 +672,7 @@
                             </div>
 
                             <div class="analytics-card metric-card">
-                                <h4>Size &amp; Property Specs</h4>
+                                <h4>Home details</h4>
                                 <div class="metric-row">
                                     <span class="m-label">Median Living Area:</span>
                                     <strong class="m-val mono" id="an-median-sqft">0 sqft</strong>
@@ -702,29 +694,37 @@
                         </div>
                         <div class="analytics-grid distributions">
                             <div class="analytics-card chart-card">
-                                <h4>Price Distribution</h4>
+                                <h4>Price distribution</h4>
                                 <div class="distribution-bars" id="price-distribution-bars">
                                     <!-- Dynamic bars -->
                                 </div>
                             </div>
 
                             <div class="analytics-card chart-card">
-                                <h4>Garage Capacity Distribution</h4>
+                                <h4>Garage spaces</h4>
                                 <div class="garage-distribution-list" id="garage-distribution-list">
                                     <!-- Dynamic list -->
                                 </div>
                             </div>
 
                             <div class="analytics-card chart-card">
-                                <h4>Year Built Distribution</h4>
+                                <h4>Year built</h4>
                                 <div class="year-distribution-list" id="year-distribution-list">
                                     <!-- Dynamic list -->
                                 </div>
                             </div>
                         </div>
                         <div class="analytics-card city-comparison">
-                            <h4>Compare cities</h4>
-                            <p>Select a city to browse its matching homes.</p>
+                            <div class="city-comparison-heading">
+                                <div><h4>Compare cities</h4><p>Choose a city to see matching homes.</p></div>
+                                <select id="city-order" class="form-select-sm" aria-label="Order cities by">
+                                    <option value="count">Most homes</option>
+                                    <option value="price">Lowest median price</option>
+                                    <option value="unit">Lowest median $/sqft</option>
+                                    <option value="area">Largest median area</option>
+                                    <option value="name">City name</option>
+                                </select>
+                            </div>
                             <table>
                                 <thead><tr><th scope="col">City</th><th scope="col">Homes</th><th scope="col">Share</th><th scope="col">Median price</th><th scope="col">Median $/sqft</th><th scope="col">Median area</th></tr></thead>
                                 <tbody id="city-distribution-list"></tbody>
@@ -809,9 +809,17 @@
             </div>
 
             <!-- Drawer Content Body -->
+            <nav class="drawer-jumps" aria-label="Home sections">
+                <button data-section="photos">Photos</button>
+                <button data-section="specs">Facts</button>
+                <button data-section="notes">Notes</button>
+                <button data-section="deal-eval-card">Value</button>
+                <button data-section="internet-card">Internet</button>
+                <button data-section="payment">Payment</button>
+            </nav>
             <div class="drawer-body">
                 <!-- Gallery Carousel -->
-                <div class="drawer-gallery-stage">
+                <div class="drawer-gallery-stage" id="drawer-photos">
                     <div class="gallery-image-wrapper">
                         <img src="" alt="Property" id="drawer-active-img" class="drawer-main-img">
                         <button class="gallery-arrow-btn prev" id="btn-drawer-img-prev" title="Previous Image (Left Arrow)">‹</button>
@@ -840,8 +848,8 @@
                 </div>
 
                 <!-- Core Specs Grid (Immediate above-the-fold priority) -->
-                <div class="drawer-section-card specs-card">
-                    <h4>Property Specifications</h4>
+                <div class="drawer-section-card specs-card" id="drawer-specs">
+                    <h4>Property facts</h4>
                     <div class="drawer-specs-grid">
                         <div class="spec-cell">
                             <span class="sc-label">Bedrooms</span>
@@ -879,7 +887,7 @@
                 </div>
 
                 <!-- Personal Notes & Rating Section -->
-                <div class="drawer-section-card research-notes-card">
+                <div class="drawer-section-card research-notes-card" id="drawer-notes">
                     <div class="research-notes-header">
                         <h4>Personal Research &amp; Notes</h4>
                         <span class="save-indicator mono" id="drawer-note-status">Auto-saved</span>
@@ -1021,7 +1029,7 @@
                 </div>
 
                 <!-- Integrated Mortgage Breakdown -->
-                <div class="drawer-section-card mortgage-drawer-card">
+                <div class="drawer-section-card mortgage-drawer-card" id="drawer-payment">
                     <div class="mortgage-card-header">
                         <h4>Estimated Monthly Cost</h4>
                         <button class="btn-text-link" id="btn-drawer-customize-mortgage">Customize Assumptions</button>
@@ -1223,10 +1231,10 @@
         <div class="modal-box modal-xl">
             <div class="modal-header">
                 <div class="modal-header-info">
-                    <h3>Side-by-Side Property Comparison</h3>
-                    <p>Comparing specs, estimated monthly costs, lot sizes, and value indicators across selected homes.</p>
+                    <h3>Compare homes</h3>
+                    <label class="comparison-filter"><input id="differences-only" type="checkbox"> Differences only</label>
                 </div>
-                <button class="modal-close-icon" id="btn-close-comparison">&times;</button>
+                <button class="modal-close-icon" id="btn-close-comparison" aria-label="Close comparison">&times;</button>
             </div>
             <div class="modal-body comparison-table-wrapper" id="comparison-table-wrapper">
                 <!-- Dynamically generated comparison table -->
@@ -1429,7 +1437,7 @@
     <!-- Leaflet.js and MarkerCluster Scripts -->
     <dialog id="home-tour" aria-label="Home tour">
         <header class="tour-top">
-            <button id="tour-exit" aria-label="Exit home tour" autofocus>← <span>Back to results</span></button>
+            <button id="tour-exit" aria-label="Back to results" autofocus>← <span>Back to results</span></button>
             <strong>Home tour</strong>
             <span id="tour-position"></span>
             <button id="tour-save" aria-pressed="false" title="Save to shortlist (F)">♡ Save</button>
@@ -1438,6 +1446,7 @@
         <div class="tour-photo">
             <img id="tour-image" alt="">
             <span id="tour-count"></span>
+            <button id="tour-fit" aria-pressed="false" title="Toggle full photo (I)">Fit photo</button>
             <button id="tour-left" aria-label="Previous photo">‹</button>
             <button id="tour-right" aria-label="Next photo">›</button>
             <div class="tour-caption" aria-live="polite">
@@ -1468,12 +1477,12 @@
             <button id="tour-next" aria-label="Next home">→</button>
         </footer>
     </dialog>
-    <script defer src="tour.js?v=20261211"></script>
+    <script defer src="tour.js?v=20261212"></script>
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="vendor/markercluster/leaflet.markercluster.js"></script>
 
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
-    <script defer src="app.js?v=20261211c" data-listings-fallback="data.js?v=20261209"></script>
+    <script defer src="app.js?v=20261212" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>
