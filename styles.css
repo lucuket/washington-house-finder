@@ -3835,3 +3835,6 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 
 #research-backup .btn { width: 100%; margin-top: 8px; min-height: 44px; }
 #research-backup p { margin-bottom: 8px; }
+
+.home-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; font-weight: 700; }
+.home-actions select { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }

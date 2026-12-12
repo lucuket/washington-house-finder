@@ -131,6 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
         maxHoa: 300,
         maxMonthly: 0,
         change: '',
+        stage: '',
         maxPpsqft: 500,
         minRating: 0,
         favoritesOnly: false,
@@ -347,6 +348,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterFavoritesToggle = document.getElementById('filter-favorites-toggle');
     const filterHiddenToggle = document.getElementById('filter-hidden-toggle');
     const hiddenCount = document.getElementById('hidden-count');
+    const homeStage = document.getElementById('home-stage');
+    const stageFilter = document.getElementById('stage-filter');
+    for (const option of [...homeStage.options].slice(1)) stageFilter.add(option.cloneNode(true));
+    const validStage = value => [...homeStage.options].some(option => option.value === value);
     const drawerHideHome = document.getElementById('drawer-hide-home');
     const filterFiberToggle = document.getElementById('filter-fiber-toggle');
     const btnResetFilters = document.getElementById('btn-reset-filters');
@@ -1506,6 +1511,7 @@ document.addEventListener('DOMContentLoaded', () => {
             allProperties.forEach(p => {
                 propertyById.set(p.id, p);
                 // Hiding is a local preference, independent of the public snapshot and API.
+                p._stage = localUserData[p.id]?.stage || '';
                 p._hidden = localUserData[p.id]?.hidden === true;
                 if (!(p.id in activePhotoIndices)) activePhotoIndices[p.id] = 0;
                 const ppsqftValue = listingPpsqftValue(p);
@@ -1665,6 +1671,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const mapBounds = (map && filterState.mapBoundsOnly) ? map.getBounds() : null;
 
         filteredProperties = allProperties.filter(p => {
+            if (filterState.stage && p._stage !== filterState.stage) return false;
             if (!!p._hidden !== !!filterState.hiddenOnly) return false;
             if (filterState.change && filterState.change !== p._change) return false;
             // City check
@@ -2230,6 +2237,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const tags = [];
 
+        stageFilter.value = filterState.stage;
+        if (filterState.stage) tags.push({
+            label: filterState.stage, key: 'stage', reset: () => { filterState.stage = ''; }
+        });
         changeFilter.value = filterState.change;
         if (filterState.change) tags.push({
             label: filterState.change === 'new' ? 'New to snapshot' : 'Price dropped',
@@ -2664,6 +2675,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!prop) return;
 
         selectedPropId = propId;
+        homeStage.value = prop._stage;
         drawerHideHome.textContent = prop._hidden ? 'Restore home' : 'Hide home';
         currentDrawerIndex = filteredProperties.findIndex(p => p.id === propId);
         if (currentDrawerIndex === -1) currentDrawerIndex = 0;
@@ -3695,6 +3707,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         normalized.maxPrice = Math.max(normalized.maxPrice, normalized.minPrice + 10000);
         normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
+        if (state.stage && validStage(state.stage)) normalized.stage = state.stage;
         if (['new', 'drop'].includes(state.change)) normalized.change = state.change;
         normalized.city = typeof state.city === 'string' && (state.city === 'all' || allProperties.some(p => p._cityLower === state.city.toLowerCase())) ? state.city.toLowerCase() : 'all';
         normalized.search = typeof state.search === 'string' ? state.search.slice(0, 1000) : '';
@@ -3795,6 +3808,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.minGarage > 0) params.set('garage', filterState.minGarage);
         if (filterState.minSqft > FILTER_DEFAULTS.minSqft) params.set('minSqft', filterState.minSqft);
         if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft) params.set('maxSqft', filterState.maxSqft);
+        if (filterState.stage) params.set('stage', filterState.stage);
         if (filterState.change) params.set('change', filterState.change);
         if (filterState.maxMonthly) params.set('maxMonthly', filterState.maxMonthly);
         if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa) params.set('maxHoa', filterState.maxHoa);
@@ -3822,7 +3836,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (const key of ['minPrice', 'maxPrice', 'minSqft', 'maxSqft', 'maxMonthly', 'maxHoa', 'minLot', 'minYear', 'maxPpsqft', 'minRating']) {
             if (params.has(key)) state[key] = params.get(key);
         }
-        for (const [key, param] of Object.entries({ change: 'change', minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
+        for (const [key, param] of Object.entries({ stage: 'stage', change: 'change', minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
             if (params.has(param)) state[key] = params.get(param);
         }
         state.favoritesOnly = params.get('favorites') === '1';
@@ -4342,6 +4356,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data?.format !== 'whs-research-v1' || !record(data.homes) || !Array.isArray(data.searches)) throw Error();
         const fields = {
             favorite: v => typeof v === 'boolean',
+            stage: validStage,
             hidden: v => typeof v === 'boolean',
             rating: v => Number.isInteger(v) && v >= 0 && v <= 5,
             user_notes: v => typeof v === 'string'
@@ -5197,6 +5212,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnMapResetView) btnMapResetView.addEventListener('click', resetWashingtonView);
 
         // Drawer Controls
+        stageFilter.addEventListener('change', () => {
+            filterState.stage = stageFilter.value;
+            applyFilters();
+        });
+        homeStage.addEventListener('change', () => {
+            const home = getPropertyById(selectedPropId);
+            if (!home) return;
+            home._stage = homeStage.value;
+            persistUserData(home.id, { stage: home._stage });
+            applyFilters(false);
+        });
         drawerHideHome.addEventListener('click', () => {
             const prop = getPropertyById(selectedPropId);
             if (prop) setHomeHidden(prop, !prop._hidden);
@@ -5519,6 +5545,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const registry = getUserDataRegistry();
             allProperties.forEach(property => {
                 const data = registry[property.id];
+                property._stage = data?.stage || '';
+                if (selectedPropId === property.id) homeStage.value = property._stage;
                 property._hidden = data?.hidden === true;
                 if (selectedPropId === property.id) drawerHideHome.textContent = property._hidden ? 'Restore home' : 'Hide home';
                 if (!data) return;

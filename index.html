@@ -36,7 +36,7 @@
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
     <link rel="stylesheet" href="theme.css?v=20261212">
-    <link rel="stylesheet" href="styles.css?v=20261212-7">
+    <link rel="stylesheet" href="styles.css?v=20261212-8">
     <link rel="stylesheet" href="tour.css?v=20261212">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
@@ -403,6 +403,11 @@
                         </div>
                     </div>
 
+                    <div class="filter-block">
+                        <label class="filter-label" for="stage-filter">My progress</label>
+                        <select class="form-select" id="stage-filter"><option value="">Any stage</option></select>
+                    </div>
+
                     <!-- Favorites Only Switch -->
                     <div class="filter-block toggle-block">
                         <label class="switch-control" for="filter-favorites-toggle">
@@ -431,7 +436,7 @@
 
                     <details class="research-tools" id="research-backup" hidden>
                         <summary>Backup &amp; restore</summary>
-                        <p>Save favorites, ratings, private notes, hidden homes and saved searches to a file. Keep it private.</p>
+                        <p>Save favorites, progress, ratings, private notes, hidden homes and saved searches to a file. Keep it private.</p>
                         <button class="btn btn-secondary" id="save-backup">Download backup</button>
                         <button class="btn btn-secondary" id="load-backup">Restore from file</button>
                         <input type="file" id="backup-file" accept=".json,application/json" hidden>
@@ -893,6 +898,17 @@
                         <button type="button" class="btn btn-secondary btn-sm" id="drawer-hide-home" title="Hidden homes are saved in this browser">Hide home</button>
                     </div>
                     <div class="listing-change" id="drawer-change"></div>
+                    <div class="home-actions">
+                        <label for="home-stage">My progress</label>
+                        <select id="home-stage" class="form-select" title="Saved in this browser">
+                            <option value="">Not tracked</option>
+                            <option>Interested</option>
+                            <option>Contacted</option>
+                            <option>Tour scheduled</option>
+                            <option>Toured</option>
+                            <option>Rejected</option>
+                        </select>
+                    </div>
                     <div class="drawer-signals-list" id="drawer-signals-list">
                         <!-- Value signal tags injected here -->
                     </div>
@@ -1535,6 +1551,6 @@
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261028"></script>
-    <script defer src="app.js?v=20261212-7" data-listings-fallback="data.js?v=20261209"></script>
+    <script defer src="app.js?v=20261212-8" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>
