@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="home-180.png">
+    <meta name="apple-mobile-web-app-title" content="WA Homes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#fffefa">
@@ -432,6 +436,12 @@
                         <button class="btn btn-secondary" id="load-backup">Restore from file</button>
                         <input type="file" id="backup-file" accept=".json,application/json" hidden>
                         <p id="backup-message" role="status"></p>
+                    </details>
+
+                    <details class="research-tools" id="install-tools">
+                        <summary>Add to Home Screen</summary>
+                        <p>On iPhone, open this site in Safari, tap Share, then Add to Home Screen. On Android, use Install app in the browser menu.</p>
+                        <button class="btn btn-secondary hidden" id="install-app">Install WA Homes</button>
                     </details>
 
                     <!-- Market Context Widget -->

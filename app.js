@@ -5484,6 +5484,20 @@ document.addEventListener('DOMContentLoaded', () => {
     attachCardDelegatedEvents();
     setupEventListeners();
     setupResearchBackup();
+
+    const installTools = document.getElementById('install-tools');
+    const installButton = document.getElementById('install-app');
+    installTools.hidden = !window.isSecureContext || location.protocol === 'file:' ||
+        navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        installButton.classList.remove('hidden');
+        installButton.onclick = async () => {
+            installButton.classList.add('hidden');
+            await event.prompt();
+        };
+    });
+    window.addEventListener('appinstalled', () => { installTools.hidden = true; });
     setupDialogFocus();
     const mobileLayout = matchMedia('(max-width: 768px)');
     const syncSidebarAccess = () => {

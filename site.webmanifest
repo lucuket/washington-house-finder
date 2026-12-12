@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Washington Home Search",
+  "short_name": "WA Homes",
+  "description": "Search, shortlist and compare Washington homes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#103e3d",
+  "background_color": "#fffefa",
+  "icons": [
+    { "src": "home-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "home-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
