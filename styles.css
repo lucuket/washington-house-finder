@@ -3838,3 +3838,9 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 
 .home-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; font-weight: 700; }
 .home-actions select { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }
+
+#share-home { min-height: 44px; gap: 6px; }
+@media (max-width: 480px) {
+    .home-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+    .home-actions label { grid-column: 1 / -1; }
+}

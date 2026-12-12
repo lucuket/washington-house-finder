@@ -1534,13 +1534,17 @@ document.addEventListener('DOMContentLoaded', () => {
             updatePaymentAssumptionsLabel();
             computeMarketMedians();
             populateCityDropdown();
+            // Consume the shared ID once. Closing a shared home returns to clean results.
+            const sharedId = new URLSearchParams(location.search).get('home');
+            if (sharedId) history.replaceState(history.state, '', location.pathname + location.hash);
             const initialView = loadStateFromUrl(false);
             if (filterState.fiberOnly || filterState.broadbandType !== 'all') await coverageRequest;
             if (generation !== loadGeneration) return;
             if (initialView !== 'grid') activeView = initialView;
             applyFilters();
             if (initialView !== 'grid') setViewMode(initialView, false);
-            if (history.state?.whsListing) openPropertyDrawer(history.state.whsListing);
+            if (sharedId && !propertyById.has(sharedId)) showToast('This home is no longer in the current snapshot.');
+            else if (sharedId || history.state?.whsListing) openPropertyDrawer(sharedId || history.state.whsListing);
             initialized = true;
             document.getElementById('research-backup').hidden = API_WRITES_ENABLED;
             loadSavedPresets();
@@ -2834,6 +2838,30 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast(`Hidden on this device: ${prop.address}`, 'info', () => setHomeHidden(prop, false));
         } else {
             showToast(`Restored ${prop.address}`);
+        }
+    }
+
+    async function shareHome() {
+        const home = getPropertyById(selectedPropId);
+        if (!home) return;
+        // Only public listing data belongs in a share. Never include the search hash.
+        const link = new URL(location.pathname, location.origin === 'null' ? location.href : location.origin);
+        link.searchParams.set('home', home.id);
+        const url = location.protocol === 'file:' ? safeUrl(home.url) : link.href;
+        const title = `${home.address}, ${home.city}, WA`;
+        if (navigator.share) {
+            try {
+                await navigator.share({ title, url });
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            showToast('Listing link copied.');
+        } catch (_) {
+            window.prompt('Copy this listing link', url);
         }
     }
 
@@ -5223,6 +5251,7 @@ document.addEventListener('DOMContentLoaded', () => {
             filterState.stage = stageFilter.value;
             applyFilters();
         });
+        document.getElementById('share-home').addEventListener('click', shareHome);
         homeStage.addEventListener('change', () => {
             const home = getPropertyById(selectedPropId);
             if (!home) return;
