@@ -671,6 +671,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Map movement trigger for bounds search
         map.on('moveend', () => {
+            const previewId = mobileMapPreviewCard?.dataset.listingId;
+            if (previewId) {
+                const pin = markerInstances[previewId];
+                if (!pin || !map.getBounds().contains(pin.getLatLng())) hideMobileMapPreview();
+            }
             if (filterState.mapBoundsOnly) {
                 clearTimeout(mapBoundsDebounceTimer);
                 mapBoundsDebounceTimer = setTimeout(() => {
@@ -766,15 +771,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 const marker = L.marker([p.latitude, p.longitude], { icon: customIcon, title });
                 marker._listingKey = markerKey;
-                marker.bindPopup(() => buildMarkerPopupHtml(getPropertyById(p.id) || p), { maxWidth: 240, className: 'realtor-map-popup' });
-
                 marker.on('click', () => {
                     highlightCard(p.id);
                     if (window.innerWidth <= 768) {
+                        // A phone uses the bottom preview instead of a second popup over the pin.
+                        if (marker.getPopup()) marker.unbindPopup();
                         showMobileMapPreview(getPropertyById(p.id) || p);
-                    } else if (!propertyDetailDrawer.classList.contains('hidden')) {
-                        openPropertyDrawer(p.id);
+                        return;
                     }
+                    if (!marker.getPopup()) {
+                        marker.bindPopup(() => buildMarkerPopupHtml(getPropertyById(p.id) || p), { maxWidth: 240, className: 'realtor-map-popup' });
+                        marker.openPopup();
+                    }
+                    if (!propertyDetailDrawer.classList.contains('hidden')) openPropertyDrawer(p.id);
                 });
 
                 newMarkers.push(marker);
@@ -785,6 +794,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const removed = [];
         for (const id of Object.keys(markerInstances)) {
             if (!wanted.has(id)) {
+                if (mobileMapPreviewCard?.dataset.listingId === id) hideMobileMapPreview();
                 removed.push(markerInstances[id]);
                 delete markerInstances[id];
             }
@@ -839,11 +849,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         mobilePreviewContent.onclick = () => openPropertyDrawer(p.id);
 
+        mobileMapPreviewCard.dataset.listingId = p.id;
         mobileMapPreviewCard.classList.remove('hidden');
     }
 
     function hideMobileMapPreview() {
-        if (mobileMapPreviewCard) mobileMapPreviewCard.classList.add('hidden');
+        if (!mobileMapPreviewCard) return;
+        delete mobileMapPreviewCard.dataset.listingId;
+        mobileMapPreviewCard.classList.add('hidden');
     }
 
     function fitMapToResults() {
@@ -1514,8 +1527,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const dateLabel = dates.length ? dates.length === 1 ? `Recorded ${formatDate(dates[0])}`
             : `Mixed snapshots: ${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : 'Snapshot date unavailable';
         const cities = new Set(allProperties.map(p => p.city)).size;
-        const summary = document.getElementById('snapshot-summary');
-        if (summary) summary.textContent = `${cities} cities · ${dateLabel}`;
         notice.textContent = `${allProperties.length.toLocaleString()} saved listings · ${cities} cities · ${dateLabel}. Partial snapshot; verify price and availability at the source. Unreported specs are Unknown. *Est. payments assume $0 for unknown HOA and exclude PMI.`;
     }
 

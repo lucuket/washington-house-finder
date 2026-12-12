@@ -286,6 +286,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await page.click('#btn-map-fit-results');
     await page.locator('.realtor-price-pin').first().click();
     await visible(page,'.property-card.active-highlight');
+    await visible(page,'.realtor-map-popup');
     await page.check('#map-bounds-filter-toggle');
     await page.fill('#search-input','');
     await page.waitForFunction(()=>Number(document.querySelector('#matched-count-badge').textContent)>1);
@@ -342,7 +343,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
           // Landmark positions come from the 900-unit panorama (sun center 366, radius 35).
           const sunLeft = left + renderedWidth * (366 - 35) / 900;
           const peak = left + renderedWidth * 514 / 900;
-          const textRight = Math.max(...['h2','.snapshot-line button'].map(s => el.querySelector(s).getBoundingClientRect().right));
+          const textRight = el.querySelector('h2').getBoundingClientRect().right;
           return {size:layer.backgroundSize, ratio:art.naturalWidth / art.naturalHeight,
             fits:w <= renderedWidth + 1 && Math.abs(h - box.height) < 1,
             visible:sunLeft > el.querySelector('h2').getBoundingClientRect().right && peak > textRight && peak < box.right - 12 && peak > box.right - w,
@@ -363,10 +364,12 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await mobile.goto(base);
     await ready(mobile);
     await mobile.evaluate(() => document.fonts.ready);
-    const summary = mobile.locator('#snapshot-summary');
-    if ((await summary.textContent()).includes('Recorded')) {
-      assert.ok(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'date should fit the phone header');
-    }
+    assert.ok(await mobile.locator('#results-count-label').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await mobile.tap('.snapshot-button');
+    await visible(mobile,'#snapshot-info');
+    assert.match(await mobile.textContent('#snapshot-info'),/cities .*Partial snapshot/);
+    await mobile.keyboard.press('Escape');
+    await hidden(mobile,'#snapshot-info');
     const photo = mobile.locator('.card-img').first();
     const counter = mobile.locator('.card-photo-counter span').first();
     const before = await counter.textContent();
@@ -399,6 +402,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await hidden(mobile,'#property-detail-drawer');
     await mobile.tap('#mob-nav-split');
     await visible(mobile,'#leaflet-map');
+    await hidden(mobile,'.market-heading');
     assert.ok(await mobile.locator('#leaflet-map').evaluate(el=>el.clientHeight>=120),'a usable map remains below the listings');
     await mobile.tap('#mob-nav-grid');
     await mobile.tap('#mob-nav-filters');
@@ -416,6 +420,29 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await mobile.tap('#btn-mobile-filters');
     await mobile.tap('#btn-reset-filters');
     assert.equal(Number(await mobile.textContent('#matched-count-badge')),listingCount);
+    await phone.close();
+  });
+  await check('430px phone map uses the full height and clears previews outside the region', async () => {
+    const phone=await openPage(context,'phone map');
+    await phone.setViewportSize({width:430,height:932});
+    // Isolate one real pin so clustering and keyword matches cannot affect the pan test.
+    const home=listings.find(p=>p.city==='Everett' && p.latitude && p.longitude);
+    assert.ok(home);
+    await phone.route('**/properties.compact.json*',route=>route.fulfill({json:[home]}));
+    await phone.goto(base);
+    await visible(phone,'.property-card');
+    await phone.click('#mob-nav-map');
+    await hidden(phone,'.market-heading');
+    await hidden(phone,'#snapshot-info');
+    const bar=await phone.locator('.app-topbar').boundingBox();
+    const toolbar=await phone.locator('.workspace-toolbar').boundingBox();
+    assert.ok(Math.abs(toolbar.y-bar.y-bar.height)<2);
+    await phone.locator('.realtor-price-pin').click();
+    await visible(phone,'#mobile-map-preview-card');
+    await hidden(phone,'.realtor-map-popup');
+    await phone.click('[data-region="spokane"]');
+    await hidden(phone,'#mobile-map-preview-card');
+    await phone.screenshot({path:path.join(out,`${engine}-430-map.png`)});
     await phone.close();
   });
   for(const width of [320,360,375,768,769,1024,1280,1360,1440,1920,2560]) await check(`responsive light/dark layout at ${width}px`, async () => {

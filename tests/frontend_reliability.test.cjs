@@ -183,7 +183,7 @@ test('unchanged map markers survive sorting and only changed pins are updated', 
     let created = 0, added = 0, removed = 0, iconUpdates = 0;
     let drawerHidden = false, openedId = null, previewId = null;
     const ctx = context(['updateMapMarkers'], {
-        map: {}, markerInstances: {}, mapMarkerCount: { dataset: {} },
+        map: {}, mobileMapPreviewCard: null, markerInstances: {}, mapMarkerCount: { dataset: {} },
         document: { getElementById: () => ({ dataset: {} }) },
         markersLayer: { addLayers: markers => { added += markers.length; }, removeLayers: markers => { removed += markers.length; } },
         escapeHtml: value => value, highlightCard() {}, buildMarkerPopupHtml() {},
@@ -192,7 +192,9 @@ test('unchanged map markers survive sorting and only changed pins are updated', 
         getPropertyById: id => ({ id }),
         L: { divIcon: data => data, marker: () => {
             created++;
-            return { bindPopup() {}, on(event, handler) { this[event] = handler; }, setLatLng() {}, setIcon() { iconUpdates++; } };
+            return { bindPopup(content) { this.popup = content; }, getPopup() { return this.popup; },
+                openPopup() {}, unbindPopup() { this.popup = null; },
+                on(event, handler) { this[event] = handler; }, setLatLng() {}, setIcon() { iconUpdates++; } };
         } }
     });
     const a = { id: 'a', address: 'A', price: 400000, latitude: 47, longitude: -122 }, b = { ...a, id: 'b' };

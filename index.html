@@ -32,7 +32,7 @@
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
     <link rel="stylesheet" href="theme.css?v=20261212">
-    <link rel="stylesheet" href="styles.css?v=20261212-2">
+    <link rel="stylesheet" href="styles.css?v=20261212-3">
     <link rel="stylesheet" href="tour.css?v=20261212">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
@@ -189,11 +189,6 @@
 
         <section class="market-heading" aria-labelledby="workspace-title">
             <h2 id="workspace-title">Washington homes</h2>
-            <div class="snapshot-line">
-                <span id="snapshot-summary">Loading snapshot…</span><span class="snapshot-qualifier"> · Partial snapshot</span>
-                <button popovertarget="snapshot-info" aria-label="About the listing snapshot and payment estimates"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.5"/></svg></button>
-                <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
-            </div>
         </section>
 
         <!-- Main Body Area -->
@@ -438,7 +433,12 @@
                     </button>
                     <div class="toolbar-left">
                         <div class="workspace-title-row">
-                            <span class="results-chip mono" id="results-count-label" role="status" aria-live="polite" aria-atomic="true">Loading homes...</span>
+                            <button class="snapshot-button" type="button" popovertarget="snapshot-info" aria-labelledby="results-count-label snapshot-label">
+                                <span class="results-chip mono" id="results-count-label" role="status" aria-live="polite" aria-atomic="true">Loading homes...</span>
+                                <span class="visually-hidden" id="snapshot-label">About these listings and payment estimates</span>
+                                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.5"/></svg>
+                            </button>
+                            <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
                             <span class="median-summary">Median <strong id="toolbar-median"></strong></span>
                             <span id="toolbar-unit-price" class="median-summary"></span>
                         </div>
@@ -1483,6 +1483,6 @@
 
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
-    <script defer src="app.js?v=20261212-2" data-listings-fallback="data.js?v=20261209"></script>
+    <script defer src="app.js?v=20261212-3" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>

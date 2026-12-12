@@ -1018,8 +1018,19 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     gap: 7px;
 }
 
-.snapshot-line { display: flex; align-items: center; gap: 4px; color: inherit; font-size: 12px; font-weight: 550; }
-.snapshot-line button { display: grid; place-items: center; color: inherit; border: 0; background: none; cursor: pointer; padding: 3px; }
+.snapshot-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+.snapshot-button svg { flex: none; color: var(--text-muted); }
+.snapshot-button:hover svg { color: var(--brand-primary); }
 #snapshot-info {
     margin: auto;
     width: min(390px, 90vw);
@@ -3435,7 +3446,6 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .view-tab-btn { font-size: 12px; padding: 0 6px; }
     .workspace-toolbar { gap: 6px; padding: 10px; }
     .market-heading { height: 88px; }
-    .snapshot-qualifier { display: none; }
     .toolbar-right { gap: 3px; }
     .toolbar-right .btn { padding: 0 7px; }
     .sort-wrapper select { max-width: 132px; }
@@ -3467,22 +3477,18 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
         max-width: min(60%, 100% - 174px);
         background-position: center;
     }
-    .market-heading .snapshot-line { max-width: max(55%, 174px); }
-    .market-heading .snapshot-line button { min-width: 24px; }
     .card-photo-counter { min-height: 32px; }
     .app-topbar #btn-open-cmd-palette, .app-topbar #btn-theme-toggle, .app-topbar #btn-presets-menu { width: 44px; height: 44px; }
     .app-topbar #btn-presets-menu { border-color: transparent; }
     .app-topbar #btn-presets-menu svg:first-child { display: block; }
-    .snapshot-line { font-size: 10px; gap: 1px; }
     .listing-research summary { padding-block: 13px; }
     .card-star-rating .star { min-width: clamp(32px, 12cqw, 44px); min-height: 44px; }
     .card-actions .compare-checkbox-label { min-height: 44px; }
     .card-actions { display: grid; grid-template-columns: 1fr auto; }
     .card-actions .card-utility-links, .card-actions .card-view-drawer-btn { justify-self: end; }
     .card-utility-links .card-note-trigger, .research-links a { min-height: 44px; }
-    .snapshot-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .snapshot-line button { flex: none; }
-    .workspace-title-row, .snapshot-line { max-width: 100%; }
+    .workspace-title-row { max-width: 100%; }
+    .snapshot-button { min-height: 44px; max-width: 100%; }
     .app-topbar { height: 54px; padding: 0 8px; gap: 4px; }
     .app-topbar .topbar-actions > button, .app-topbar #btn-theme-toggle, .app-topbar #btn-open-cmd-palette,
     .app-topbar #btn-presets-menu { min-width: 40px; width: 40px; }
@@ -3550,8 +3556,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .results-chip { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sort-wrapper { margin-right: 0; gap: 4px; }
     .sort-wrapper label { display: none; }
-    .sort-wrapper .form-select-sm { max-width: 162px; height: 44px; }
-    .snapshot-line button { min-width: 22px; min-height: 22px; }
+    .sort-wrapper .form-select-sm { max-width: min(162px, 44vw); height: 44px; }
 
     /* Mobile Viewports */
     .workspace-viewport.view-grid .cards-container-wrapper,
@@ -3564,14 +3569,11 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .card-fcc-action-btn, .card-note-trigger { min-height: 36px; padding: 0 9px; }
 
     /* Give the map its own usable area, even with the keyboard or filters open. */
-    .app-layout-wrapper:has(.view-split, .view-map) .market-heading { height: 32px; place-content: center; justify-items: center; }
-    .app-layout-wrapper:has(.view-split, .view-map) .market-heading :is(h2, .snapshot-qualifier),
-    .app-layout-wrapper:has(.view-split, .view-map) .market-heading::before { display: none; }
-    .app-layout-wrapper:has(.view-split, .view-map) .snapshot-line { max-width: 100%; font-size: 11.5px; }
+    .app-layout-wrapper:has(.view-split, .view-map) .market-heading { display: none; }
     .view-split .map-header-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
     .view-split .map-panel-header, .view-map .map-panel-header { padding: 4px; gap: 2px; }
     .map-header-controls { gap: 3px; flex: 1 1 310px; justify-content: space-between; }
-    .view-map .map-header-title { margin-inline: 6px; }
+    .view-map .map-header-title { flex-basis: 100%; margin-inline: 6px; }
     .view-map .map-panel-header { padding-block: 6px; }
     .map-basemap-btn, .map-search-area-toggle, .btn-map-action, #btn-close-map { padding-inline: 5px; min-width: 26px; justify-content: center; }
     .view-split .map-region-pill { padding: 4px 7px; }
