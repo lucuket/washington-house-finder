@@ -34,6 +34,12 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 
 ## Working with listings
 
+- On a phone, swipe across the address or listing facts to switch homes. Swipe across the main photo to change pictures. Swipe down from the header or right from the left edge to return to results.
+- Set **My progress** on a listing, then filter by stage. **Rejected** records your decision. Use **Hide home** separately to remove it from results. Browser backups include your stages.
+- Select the header heart to see **My shortlist**. Counts and private note previews reflect saved homes matching your active filters. Clear filters to broaden the search.
+- Use **Share** on a listing to send a direct link without your notes, search terms, progress or map boundary. The recipient needs access to the same site and the home must still be in its snapshot.
+- In **Map** or **Split**, select **Draw**, tap at least three corners, then select **Apply**. You can pan or zoom between taps. With the map focused, use the arrow keys to pan and Enter to place a corner at the center. Drawn areas persist in saved searches and search URLs. Remove the **Drawn area** filter to include homes outside the boundary and homes without coordinates.
+
 - Choose **Tour homes** or press **T** to step through results in their current sort order. The camera counter on a photo starts at that home. Use **← / →** or swipe to change photos, **↑ / ↓** to switch homes, **F** to save, **C** to compare, and **Esc** to return. The chart shows the snapshot's city distribution of price per square foot. The solid line marks this home and the dashed line marks the city median.
 - The price histogram covers the entire snapshot. Moving either slider highlights the selected range. The summary above the grid updates for the current filters.
 

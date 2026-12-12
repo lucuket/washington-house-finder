@@ -378,6 +378,58 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(await target.locator('.star[aria-pressed=true]').getAttribute('data-rate'),'4');
     await research.close();
   });
+  await check('dashboard reflects private progress and shared links contain only the listing ID', async () => {
+    const t=await openPage(context,'shortlist',()=>{
+      Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data;}});
+    });
+    await t.goto(base);await ready(t);
+    await t.click('#favorites-badge-btn');
+    await visible(t,'#shortlist-summary');
+    const saved=t.locator('#card-'+id);
+    await saved.locator('.card-view-drawer-btn').click();
+    await t.selectOption('#home-stage','Tour scheduled');
+    const address=await t.textContent('#drawer-address');
+    await t.click('#share-home');
+    const link=await t.evaluate(()=>window.shared.url);
+    assert.equal(link,base+'/?home='+id);
+    await t.click('#btn-close-drawer');
+    await t.selectOption('#stage-filter','Tour scheduled');
+    await t.reload();await ready(t);
+    assert.equal(await t.textContent('#saved-tours'),'1');
+    assert.equal(await t.textContent('#saved-notes'),'1');
+    assert.equal(await saved.locator('.saved-research strong').textContent(),'Tour scheduled');
+    assert.equal(await saved.locator('.saved-research p').textContent(),'qa-performance-private-note');
+    await t.goto(link);await visible(t,'#property-detail-drawer');
+    assert.equal(await t.textContent('#drawer-address'),address);
+    assert.equal(await t.inputValue('#home-stage'),'Tour scheduled');
+    await t.click('#btn-close-drawer');
+    assert.equal(await t.locator('.saved-research').first().textContent(),'');
+    await t.close();
+  });
+  await check('drawn areas support undo, cancel, reload, list filtering and removal', async () => {
+    const t=await openPage(context,'boundary');
+    await t.goto(base);await ready(t);
+    await t.click('#view-tab-map');await t.locator('.leaflet-marker-icon').first().waitFor();
+    await t.click('#draw-area');
+    const box=await t.locator('#leaflet-map').boundingBox();
+    for(const [x,y] of [[.05,.2],[.5,.2],[.5,.83],[.05,.83]]) {
+      await t.mouse.click(box.x+x*box.width,box.y+y*box.height);
+    }
+    assert.equal(await t.textContent('#area-instructions'),'4 corners');
+    await t.click('#undo-corner');
+    assert.equal(await t.textContent('#area-instructions'),'3 corners');
+    await t.mouse.click(box.x+.05*box.width,box.y+.83*box.height);
+    await t.click('#apply-area');
+    const count=Number(await t.textContent('#matched-count-badge'));
+    assert.ok(count>0 && count<listingCount);
+    await t.click('#draw-area');await t.click('#cancel-area');
+    await t.click('#view-tab-grid');
+    await t.reload();await ready(t);
+    assert.equal(Number(await t.textContent('#matched-count-badge')),count);
+    await t.click('[aria-label="Remove filter Drawn area"]');
+    assert.equal(Number(await t.textContent('#matched-count-badge')),listingCount);
+    await t.close();
+  });
   await check('monthly limits, change filters and recently viewed survive reload', async () => {
     const t=await openPage(context,'research filters');
     await t.goto(base); await ready(t);
@@ -602,6 +654,10 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
         },[x,y,dx,dy]);
       }
     };
+    await swipe(265,8,-155,2);
+    assert.equal(await phone.textContent('#drawer-address'),await phone.locator('.odd-find-card').nth(3).locator('.odd-address strong').textContent());
+    await swipe(110,8,155,2);
+    assert.equal(await phone.textContent('#drawer-address'),await card.locator('.odd-address strong').textContent());
     const imageBox=await phone.locator('#drawer-active-img').boundingBox();
     const y=imageBox.y+imageBox.height/2;
     const initial=await phone.textContent('#drawer-img-cur');
