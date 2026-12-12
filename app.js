@@ -1536,6 +1536,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (initialView !== 'grid') setViewMode(initialView, false);
             if (history.state?.whsListing) openPropertyDrawer(history.state.whsListing);
             initialized = true;
+            document.getElementById('research-backup').hidden = API_WRITES_ENABLED;
             loadSavedPresets();
         } catch (err) {
             if (generation !== loadGeneration) return;
@@ -4336,6 +4337,89 @@ document.addEventListener('DOMContentLoaded', () => {
         return `"${s}"`;
     }
 
+    function validateBackup(data) {
+        const record = value => value && typeof value === 'object' && !Array.isArray(value);
+        if (data?.format !== 'whs-research-v1' || !record(data.homes) || !Array.isArray(data.searches)) throw Error();
+        const fields = {
+            favorite: v => typeof v === 'boolean',
+            hidden: v => typeof v === 'boolean',
+            rating: v => Number.isInteger(v) && v >= 0 && v <= 5,
+            user_notes: v => typeof v === 'string'
+        };
+        for (const [id, values] of Object.entries(data.homes)) {
+            if (!/^prop_[a-zA-Z0-9_-]+$/.test(id) || !record(values)) throw Error();
+            for (const [key, value] of Object.entries(values)) {
+                if (!Object.prototype.hasOwnProperty.call(fields, key) || !fields[key](value)) throw Error();
+            }
+        }
+        const searches = data.searches.map(item => {
+            if (typeof item?.name !== 'string' || !item.name.trim() || item.name.length > 80 || !record(item.state)) throw Error();
+            return { name: item.name, state: normalizeFilterState(item.state) };
+        });
+        return { homes: data.homes, searches };
+    }
+
+    function setupResearchBackup() {
+        const input = document.getElementById('backup-file');
+        const message = document.getElementById('backup-message');
+        const readSearches = () => JSON.parse(localStorage.getItem(STORAGE_PRESETS_KEY) || '[]');
+        document.getElementById('save-backup').addEventListener('click', () => {
+            try {
+                const data = { format: 'whs-research-v1', homes: getUserDataRegistry(), searches: readSearches() };
+                validateBackup(data);
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+                link.download = `washington-research-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                message.textContent = 'Backup prepared. Keep the downloaded file private.';
+            } catch (_) { message.textContent = 'Unable to read your browser research.'; }
+        });
+        document.getElementById('load-backup').addEventListener('click', () => input.click());
+        input.addEventListener('change', async () => {
+            const file = input.files[0];
+            input.value = '';
+            if (!file || API_WRITES_ENABLED) return;
+            let backup;
+            try {
+                if (file.size > 16 * 1024 * 1024) throw Error();
+                backup = validateBackup(JSON.parse(await file.text()));
+            } catch (_) {
+                message.textContent = 'Choose a valid Washington Home Search backup under 16 MB.';
+                return;
+            }
+            const entries = Object.entries(backup.homes);
+            const merged = { ...getUserDataRegistry() };
+            const overlap = entries.filter(([id]) => merged[id]).length;
+            if (!confirm(`Merge research for ${entries.length} homes and ${backup.searches.length} saved searches? Incoming fields take priority for ${overlap} existing homes. Other research stays intact. The page will reload.`)) {
+                message.textContent = 'Restore cancelled.';
+                return;
+            }
+            for (const [id, values] of entries) merged[id] = { ...merged[id], ...values };
+            try {
+                const raw = localStorage.getItem(STORAGE_PRESETS_KEY);
+                const searches = readSearches();
+                const seen = new Set(searches.map(item => JSON.stringify([item.name, normalizeFilterState(item.state)])));
+                for (const item of backup.searches) {
+                    const key = JSON.stringify([item.name, item.state]);
+                    if (!seen.has(key)) searches.push(item);
+                    seen.add(key);
+                }
+                localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(searches));
+                try {
+                    localStorage.setItem(STORAGE_USER_DATA_KEY, JSON.stringify(merged));
+                } catch (error) {
+                    if (raw === null) localStorage.removeItem(STORAGE_PRESETS_KEY);
+                    else localStorage.setItem(STORAGE_PRESETS_KEY, raw);
+                    throw error;
+                }
+                location.reload();
+            } catch (_) { message.textContent = 'Restore failed. Check available browser storage.'; }
+        });
+    }
+
     function exportCsv() {
         if (!filteredProperties.length) {
             showToast("No matching properties to export.", "error");
@@ -5399,6 +5483,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     attachCardDelegatedEvents();
     setupEventListeners();
+    setupResearchBackup();
     setupDialogFocus();
     const mobileLayout = matchMedia('(max-width: 768px)');
     const syncSidebarAccess = () => {

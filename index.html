@@ -425,6 +425,15 @@
                         </label>
                     </div>
 
+                    <details class="research-tools" id="research-backup" hidden>
+                        <summary>Backup &amp; restore</summary>
+                        <p>Save favorites, ratings, private notes, hidden homes and saved searches to a file. Keep it private.</p>
+                        <button class="btn btn-secondary" id="save-backup">Download backup</button>
+                        <button class="btn btn-secondary" id="load-backup">Restore from file</button>
+                        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+                        <p id="backup-message" role="status"></p>
+                    </details>
+
                     <!-- Market Context Widget -->
                     <div class="market-quick-card">
                         <div class="quick-card-title">
