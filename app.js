@@ -1506,6 +1506,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (initialView !== 'grid') activeView = initialView;
             applyFilters();
             if (initialView !== 'grid') setViewMode(initialView, false);
+            if (history.state?.whsListing) openPropertyDrawer(history.state.whsListing);
             initialized = true;
             loadSavedPresets();
         } catch (err) {
@@ -2712,15 +2713,53 @@ document.addEventListener('DOMContentLoaded', () => {
         drawerExternalLink.href = safeUrl(prop.url);
 
         // Reveal Drawer
+        // Keep one same-URL entry for the full-screen mobile drawer. Safari's
+        // edge gesture and Android Back then return to the untouched results.
+        if (history.state?.whsListing || window.innerWidth <= 768) {
+            const state = { ...history.state, whsListing: propId };
+            if (history.state?.whsListing) history.replaceState(state, '');
+            else history.pushState(state, '');
+        }
         propertyDetailDrawer.classList.remove('hidden');
         propertyDetailDrawer.querySelector('.drawer-body').scrollTop = 0;
         propertyDetailDrawer.setAttribute('aria-hidden', 'false');
     }
 
     function closePropertyDrawer() {
+        if (!selectedPropId) return;
         propertyDetailDrawer.classList.add('hidden');
         propertyDetailDrawer.setAttribute('aria-hidden', 'true');
         selectedPropId = null;
+        if (history.state?.whsListing) history.back();
+    }
+
+    function setupDrawerBackGesture() {
+        // Browsers that reserve the edge for Back cancel the touch sequence.
+        // For other browsers, recognize a deliberate rightward swipe here only.
+        let start;
+        propertyDetailDrawer.addEventListener('touchstart', event => {
+            const point = event.touches[0];
+            start = window.innerWidth <= 768 && event.touches.length === 1 && point.clientX <= 40
+                && !event.target.closest('input, textarea, select, .drawer-thumbnails-strip, .drawer-jumps')
+                ? point : null;
+        }, { passive: true });
+        propertyDetailDrawer.addEventListener('touchmove', event => {
+            if (!start) return;
+            const dx = event.touches[0].clientX - start.clientX;
+            const dy = Math.abs(event.touches[0].clientY - start.clientY);
+            if (event.touches.length !== 1 || dx < -10 || (dy > 10 && dy > dx)) start = null;
+            else if (dx > 8 && dx > dy * 1.5 && event.cancelable) event.preventDefault();
+        }, { passive: false });
+        propertyDetailDrawer.addEventListener('touchcancel', () => { start = null; });
+        propertyDetailDrawer.addEventListener('touchend', event => {
+            if (!start) return;
+            const dx = event.changedTouches[0].clientX - start.clientX;
+            const dy = Math.abs(event.changedTouches[0].clientY - start.clientY);
+            start = null;
+            if (event.touches.length || dx < 72 || dx < dy * 1.5) return;
+            if (event.cancelable) event.preventDefault();
+            closePropertyDrawer();
+        }, { passive: false });
     }
 
     function stepDrawerProperty(direction) {
@@ -3644,7 +3683,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const hash = params.toString();
         if (window.location.hash.replace('#', '') !== hash) {
-            history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname);
+            history.replaceState(history.state, '', hash ? `#${hash}` : window.location.pathname);
         }
     }
 
@@ -3941,7 +3980,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const photo = safePhotoSrc(p.photos?.[0] || '', 600);
             const monthly = calculateEstimatedMonthly(p.price, p.hoa);
             card.innerHTML = `
-                <div class="odd-photo"><img src="${photo}" alt="${address}" loading="lazy" decoding="async" width="600" height="400" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}"><span class="odd-feature-label">${escapeHtml(feature.label)}</span></div>
+                <button type="button" class="odd-photo odd-open-details" data-id="${escapeHtml(p.id)}" aria-label="Open listing for ${address}, ${escapeHtml(p.city)}">
+                    <img src="${photo}" alt="${address}" loading="lazy" decoding="async" width="600" height="400" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                    <span class="odd-feature-label">${escapeHtml(feature.label)}</span>
+                </button>
                 <div class="odd-card-body">
                     <h3>${escapeHtml(feature.title)}</h3>
                     <div class="odd-price mono">$${p.price.toLocaleString()} <span>${listingPpsqft(p)}</span></div>
@@ -4905,6 +4947,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnMapResetView) btnMapResetView.addEventListener('click', resetWashingtonView);
 
         // Drawer Controls
+        setupDrawerBackGesture();
+        window.addEventListener('popstate', event => {
+            if (event.state?.whsListing) openPropertyDrawer(event.state.whsListing);
+            else closePropertyDrawer();
+        });
         if (btnCloseDrawer) btnCloseDrawer.addEventListener('click', closePropertyDrawer);
         if (drawerBackdrop) drawerBackdrop.addEventListener('click', closePropertyDrawer);
         if (btnDrawerPrev) btnDrawerPrev.addEventListener('click', () => stepDrawerProperty(-1));

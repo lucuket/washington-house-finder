@@ -325,6 +325,20 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     }
     await page.click('#view-tab-grid');
   });
+  await check('Odd Finds photos open the correct home by click and keyboard', async () => {
+    await page.click('#view-tab-odd');
+    const card=page.locator('.odd-find-card').first();
+    const photo=card.locator('.odd-photo');
+    const address=await card.locator('.odd-address strong').textContent();
+    for (const open of [()=>photo.locator('img').click(),()=>photo.press('Enter')]) {
+      await open();
+      await visible(page,'#property-detail-drawer');
+      assert.equal(await page.textContent('#drawer-address'),address);
+      await page.keyboard.press('Escape');
+      await hidden(page,'#property-detail-drawer');
+    }
+    await page.click('#view-tab-grid');
+  });
   await check('saved searches, command palette, keyboard focus and CSV export', async () => {
     await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
     await page.click('[data-preset="three-garage"]');
@@ -441,6 +455,62 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await mobile.tap('#btn-reset-filters');
     assert.equal(Number(await mobile.textContent('#matched-count-badge')),listingCount);
     await phone.close();
+  });
+  if (engine !== 'firefox') await check('mobile Odd Finds preserves the list on edge swipe and browser Back', async () => {
+    const ctx=await browser.newContext({viewport:{width:430,height:932},isMobile:true,hasTouch:true});
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, route=>route.fulfill({contentType:'image/svg+xml',body:image}));
+    const phone=await openPage(ctx,'drawer back');
+    phone.setDefaultTimeout(7000);
+    await phone.goto(base); await ready(phone);
+    await phone.tap('#mob-nav-odd');
+    const card=phone.locator('.odd-find-card').nth(2);
+    const photo=card.locator('.odd-photo img');
+    await photo.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}));
+    const position=()=>phone.locator('#odd-finds-view').evaluate(el=>el.scrollTop);
+    await photo.tap();
+    await visible(phone,'#property-detail-drawer');
+    const before=await position();
+    assert.ok(before>0);
+    assert.equal(await phone.textContent('#drawer-address'),await card.locator('.odd-address strong').textContent());
+    await phone.locator('.drawer-panel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    const swipe=async (x,y,dx,dy)=>{
+      if(engine==='chromium') {
+        const touch=await ctx.newCDPSession(phone);
+        for(let i=0;i<=5;i++) await touch.send('Input.dispatchTouchEvent',{
+          type:i?'touchMove':'touchStart', touchPoints:[{x:x+dx*i/5,y:y+dy*i/5}]
+        });
+        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await touch.detach();
+      } else {
+        await phone.evaluate(([x,y,dx,dy])=>{
+          const target=document.elementFromPoint(x,y);
+          for(const type of ['touchstart','touchmove','touchend']){
+            const point={clientX:type==='touchstart'?x:x+dx,clientY:type==='touchstart'?y:y+dy};
+            target.dispatchEvent(Object.assign(new Event(type,{bubbles:true,cancelable:true}),
+              {touches:type==='touchend'?[]:[point],changedTouches:[point]}));
+          }
+        },[x,y,dx,dy]);
+      }
+    };
+    await swipe(150,300,120,0);
+    await swipe(18,300,32,0);
+    await visible(phone,'#property-detail-drawer');
+    await swipe(18,300,150,4);
+    await hidden(phone,'#property-detail-drawer');
+    await phone.waitForFunction(()=>!history.state?.whsListing);
+    assert.equal(await position(),before);
+    await photo.tap();
+    await phone.locator('.similar-home-item').first().tap();
+    const next=await phone.textContent('#drawer-address');
+    await phone.goBack();
+    await hidden(phone,'#property-detail-drawer');
+    await visible(phone,'#odd-finds-view');
+    await phone.goForward();
+    await visible(phone,'#property-detail-drawer');
+    assert.equal(await phone.textContent('#drawer-address'),next);
+    await phone.tap('#btn-close-drawer');
+    await phone.waitForFunction(()=>!history.state?.whsListing);
+    await ctx.close();
   });
   await check('430px phone map uses the full height and clears previews outside the region', async () => {
     const phone=await openPage(context,'phone map');
