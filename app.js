@@ -3772,10 +3772,10 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'deal-eval-card-item';
             card.innerHTML = `
                 <div class="deal-card-top">
-                    <div class="deal-thumb-box">
+                    <button type="button" class="deal-thumb-box deal-open-drawer-btn" data-id="${safeId}" aria-label="Open listing for ${safeAddr}, ${safeCity}">
                         <img src="${primaryPhoto}" alt="${safeAddr}" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
                         <span class="deal-rank-badge">#${index + 1} TOP VALUE</span>
-                    </div>
+                    </button>
                     <div class="deal-top-info">
                         <div class="deal-price-line">
                             <span class="deal-card-price mono">$${p.price.toLocaleString()}</span>

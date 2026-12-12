@@ -311,6 +311,20 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     for(const view of ['deals','analytics','odd','grid']) await page.click('#view-tab-'+view);
     await page.click('#btn-reset-filters');
   });
+  await check('deal photos open the matching listing by click and keyboard', async () => {
+    await page.click('#view-tab-deals');
+    const deal=page.locator('.deal-eval-card-item').nth(1);
+    const photo=deal.locator('.deal-thumb-box');
+    const address=await deal.locator('.deal-card-addr').textContent();
+    for (const open of [()=>photo.locator('img').click(),()=>photo.press('Enter'),()=>deal.locator('.deal-card-footer button').click()]) {
+      await open();
+      await visible(page,'#property-detail-drawer');
+      assert.equal(await page.textContent('#drawer-address'),address);
+      await page.keyboard.press('Escape');
+      await hidden(page,'#property-detail-drawer');
+    }
+    await page.click('#view-tab-grid');
+  });
   await check('saved searches, command palette, keyboard focus and CSV export', async () => {
     await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
     await page.click('[data-preset="three-garage"]');
@@ -413,6 +427,12 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(Number(await mobile.textContent('#matched-count-badge')),expected);
     await mobile.locator('.card-view-drawer-btn').first().tap();
     await visible(mobile,'#property-detail-drawer');
+    await mobile.tap('#btn-close-drawer');
+    await mobile.tap('#mob-nav-deals');
+    const deal=mobile.locator('.deal-eval-card-item').first();
+    await deal.locator('.deal-thumb-box img').tap();
+    await visible(mobile,'#property-detail-drawer');
+    assert.equal(await mobile.textContent('#drawer-address'),await deal.locator('.deal-card-addr').textContent());
     await mobile.tap('#btn-close-drawer');
     await mobile.tap('#mob-nav-map');
     await visible(mobile,'.leaflet-marker-icon');
