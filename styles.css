@@ -929,6 +929,9 @@ body.density-compact .market-heading { height: 64px; gap: 1px; }
 body.density-compact .market-heading h2 { font-size: 24px; }
 .results-chip { font-size: 14px; font-weight: 800; }
 .median-summary {
+    display: inline-flex;
+    gap: 4px;
+    align-items: baseline;
     padding-left: 12px;
     margin-left: 4px;
     border-left: 1px solid var(--border-medium);
@@ -974,6 +977,9 @@ body.density-compact .market-heading h2 { font-size: 24px; }
 }
 
 .filter-tag-remove:hover { opacity: 1; }
+@media (pointer: coarse) {
+    .filter-tag-remove, .filter-tags-clear-btn { min-width: 44px; min-height: 44px; }
+}
 
 .filter-tags-clear-btn {
     background: none;
@@ -1214,7 +1220,8 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     flex-direction: column;
     cursor: pointer;
     position: relative;
-    transition: border-color .16s ease, box-shadow .16s ease;
+    box-shadow: var(--shadow-sm);
+    transition: border-color .14s ease, box-shadow .14s ease;
 }
 .property-card:hover, .property-card:focus-within {
     border-color: var(--border-strong);
@@ -1384,7 +1391,7 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     gap: 4px;
 }
 .card-price {
-    font: 550 clamp(23px, 7.8cqw, 31px)/1.1 var(--font-display);
+    font: 600 clamp(24px, 8cqw, 30px)/1.1 var(--font-display);
     font-variant-numeric: lining-nums tabular-nums;
     letter-spacing: -.045em;
 }
@@ -1393,13 +1400,13 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     font-size: 12px;
     font-weight: 700;
     color: var(--brand-primary);
-    background: transparent;
-    border: 0;
-    text-decoration: underline dotted;
-    text-underline-offset: 4px;
+    background: var(--brand-primary-subtle);
+    padding-inline: 7px;
+    border: 1px solid var(--brand-primary-light);
+    border-radius: 6px;
     cursor: pointer;
 }
-.card-mortgage-badge:hover { text-decoration-style: solid; }
+.card-mortgage-badge:hover { border-color: currentColor; }
 .card-address-block {
     position: relative;
     display: grid;
@@ -1452,14 +1459,13 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     text-underline-offset: 2px;
 }
 
-/* Primary 1-line Core Specs Strip */
+/* Keep values and labels in the same order across both rows of facts. */
 .card-specs-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
-    padding: 7px 0;
+    padding: 8px 0 0;
     border-top: 1px solid var(--border-subtle);
-    border-bottom: 1px solid var(--border-subtle);
 }
 
 .spec-item {
@@ -1472,7 +1478,7 @@ body.density-compact .market-heading h2 { font-size: 24px; }
 
 .spec-item svg { grid-row: span 2; color: var(--brand-primary); }
 .spec-val {
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--text-primary);
     white-space: nowrap;
@@ -1485,6 +1491,7 @@ body.density-compact .market-heading h2 { font-size: 24px; }
 .card-research-facts dd.is-unknown {
     color: var(--text-muted);
     font-weight: 500;
+    font-size: 12px;
 }
 
 .spec-lbl {
@@ -1503,23 +1510,26 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     margin: 0;
 }
 
+.card-research-facts > div { display: flex; flex-direction: column-reverse; justify-content: end; }
 .card-research-facts dt {
     color: var(--text-muted);
     font-size: 11px;
     font-weight: 500;
-    margin-bottom: 1px;
+    margin-top: 1px;
 }
 
 .card-research-facts dd {
     color: var(--text-primary);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 700;
     margin: 0;
     overflow-wrap: anywhere;
 }
 
 /* Value Signal + Broadband Compact Meta Row */
 .card-value-signals {
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 7px;
     display: flex;
     justify-content: space-between;
     flex-wrap: wrap;
@@ -1660,6 +1670,8 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 }
 
 .card-star-rating .star.filled { color: var(--accent-amber); }
+.card-star-rating:has(.star:hover) .star { color: var(--accent-amber); }
+.card-star-rating .star:hover ~ .star { color: var(--border-strong); }
 
 .card-utility-links {
     display: flex;
@@ -1725,19 +1737,22 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 }
 
 .card-view-drawer-btn {
-    padding: 0 4px;
+    padding: 0 10px;
+    min-height: 30px;
     font-size: 12px;
     font-weight: 800;
-    background: transparent;
-    color: var(--brand-primary);
+    background: var(--action-primary);
+    color: white;
 }
-.card-view-drawer-btn:hover { background: var(--brand-primary-subtle); }
+.card-view-drawer-btn:hover { background: var(--masthead); color: white; }
 .card-body .card-star-rating { color: var(--border-strong); font-size: 17px; gap: 0; }
 .card-body .card-note-trigger { font-size: 11.5px; background: transparent; border-color: transparent; }
 .card-body .card-note-trigger:hover, .card-body .has-note { background: var(--brand-primary-subtle); }
-@container (max-width: 348px) {
+@container (max-width: 389px) {
     .spec-item { grid-template-columns: 1fr; }
     .spec-item svg { display: none; }
+}
+@container (max-width: 348px) {
     .card-body { padding: 10px; }
     .card-research-facts dt, .card-value-signals { font-size: 10.5px; }
 }
@@ -3460,7 +3475,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .app-topbar #btn-presets-menu svg:first-child { display: block; }
     .snapshot-line { font-size: 10px; gap: 1px; }
     .listing-research summary { padding-block: 13px; }
-    .card-star-rating .star { min-width: 31px; min-height: 44px; }
+    .card-star-rating .star { min-width: clamp(32px, 12cqw, 44px); min-height: 44px; }
     .card-actions .compare-checkbox-label { min-height: 44px; }
     .card-actions { display: grid; grid-template-columns: 1fr auto; }
     .card-actions .card-utility-links, .card-actions .card-view-drawer-btn { justify-self: end; }

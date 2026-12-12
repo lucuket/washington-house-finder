@@ -166,6 +166,54 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await page.click('#btn-empty-reset');await ready(page);
     assert.equal(Number(await page.locator('#matched-count-badge').textContent()),listingCount);
   });
+  await check('combined filters match known metrics, chips reset individually and sliders cannot cross', async () => {
+    const count = async () => Number(await page.textContent('#matched-count-badge'));
+    const slide = (id, value) => page.locator('#'+id+'-slider').evaluate((input, v) => {
+      input.value = v;
+      for (const type of ['input','change']) input.dispatchEvent(new Event(type, {bubbles:true}));
+      return Number(input.value);
+    }, value);
+    for (const selector of ['[data-beds="3"]','[data-baths="2"]','[data-garage="2"]']) {
+      await page.click(selector);
+      assert.equal(await page.getAttribute(selector,'aria-pressed'),'true');
+    }
+    await slide('hoa', 100);
+    const matches = p => p.beds>=3 && p.baths>=2 && p.garage>=2 && !p.unknown_fields?.includes('hoa') && p.hoa<=100;
+    assert.equal(await count(), listings.filter(matches).length);
+    await slide('price-max', 550000);
+    await slide('sqft-min', 1800);
+    assert.equal(await count(), listings.filter(p=>matches(p)&&p.price<=550000&&p.sqft>=1800).length);
+    await page.getByRole('button',{name:/Remove filter .*sqft/}).click();
+    assert.equal(await count(), listings.filter(p=>matches(p)&&p.price<=550000).length);
+    assert.equal(await slide('price-min', 740000), 540000);
+    await slide('sqft-min', 2000);
+    assert.equal(await slide('sqft-max', 500), 2100);
+    await page.click('#btn-reset-filters');
+    assert.equal(await count(), listingCount);
+  });
+  await check('returning cards retain their photo, clear removed comparisons and support paging', async () => {
+    const first = page.locator('.property-card').first();
+    const original = await first.elementHandle();
+    const originalId = await first.getAttribute('id');
+    const city = listings.find(p=>'card-'+p.id===originalId)?.city;
+    await first.hover();
+    await first.locator('.card-nav-arrow.next').click();
+    const photo = await first.locator('.card-img').getAttribute('src');
+    await first.locator('.compare-check').check();
+    await page.selectOption('#city-select',city==='Everett'?'cheney':'everett');
+    assert.equal(await original.evaluate(el=>el.isConnected),false);
+    await page.click('#btn-compare-clear');
+    await page.selectOption('#city-select','all');
+    assert.ok(await original.evaluate(el=>el.isConnected));
+    assert.equal(await first.locator('.compare-check').isChecked(),false);
+    assert.equal(await first.locator('.card-img').getAttribute('src'),photo);
+    await first.hover();
+    await first.locator('.card-nav-arrow.prev').click();
+    await page.click('#btn-load-more-cards');
+    assert.ok(await page.locator('.property-card').count()>28);
+    await page.click('#btn-reset-filters');
+    assert.equal(await page.locator('.property-card').count(),28);
+  });
   let id;
   await check('favorites, notes and ratings survive reload and remain searchable', async () => {
     id=(await page.locator('.property-card').first().getAttribute('id')).replace('card-','');
@@ -232,6 +280,19 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
   });
   await check('map/listing synchronization, bounds, all views and hidden gallery deferral', async () => {
     await page.click('#view-tab-split');await visible(page,'.leaflet-container');
+    const address = await page.locator('.card-street').first().textContent();
+    await page.fill('#search-input',address);
+    await page.waitForFunction(()=>document.querySelector('#matched-count-badge').textContent==='1');
+    await page.click('#btn-map-fit-results');
+    await page.locator('.realtor-price-pin').first().click();
+    await visible(page,'.property-card.active-highlight');
+    await page.check('#map-bounds-filter-toggle');
+    await page.fill('#search-input','');
+    await page.waitForFunction(()=>Number(document.querySelector('#matched-count-badge').textContent)>1);
+    assert.ok(Number(await page.textContent('#matched-count-badge'))<listingCount);
+    await page.uncheck('#map-bounds-filter-toggle');
+    await ready(page);
+    await page.click('#btn-map-reset-view');
     await page.selectOption('#city-select','everett');
     await page.click('#btn-map-fit-results');
     await page.locator('.property-card').first().hover();
@@ -264,7 +325,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
   await check('Rainier retains its proportions and the summit stays clear of header text', async () => {
     const heading = page.locator('.market-heading');
     const compact = await page.locator('body').evaluate(el => el.classList.contains('density-compact'));
-    for (const [width, height] of [[320,568],[375,812],[430,932],[768,1024],[769,900],[1001,900],[1024,768],[1280,800],[1920,1080]]) {
+    for (const [width, height] of [[320,568],[375,812],[430,932],[768,1024],[769,900],[1001,900],[1024,768],[1280,800],[1440,900],[1920,1080],[2560,1440]]) {
       await page.setViewportSize({width,height});
       for (const dense of [false,true]) {
         const result = await heading.evaluate(async (el, dense) => {
@@ -316,8 +377,10 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
         type, touchPoints: x ? [{x:box.x + box.width*x, y:box.y + box.height/2}] : []
       });
       await send('touchStart',.7);
-      await send('touchMove',.5);
-      await send('touchMove',.3);
+      // End the drag at rest, so Chromium doesn't interpret it as a fling
+      // and consume the next tap to stop scrolling.
+      for (const x of [.6,.5,.4,.32,.3]) await send('touchMove',x);
+      await mobile.waitForTimeout(120);
       await send('touchEnd');
       await touch.detach();
     } else {
@@ -355,11 +418,13 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(Number(await mobile.textContent('#matched-count-badge')),listingCount);
     await phone.close();
   });
-  for(const width of [320,360,375,768,769,1024,1280,1360,1920]) await check(`responsive light/dark layout at ${width}px`, async () => {
-    await page.setViewportSize({width,height:900});
+  for(const width of [320,360,375,768,769,1024,1280,1360,1440,1920,2560]) await check(`responsive light/dark layout at ${width}px`, async () => {
+    await page.setViewportSize({width,height:width===2560?1440:900});
     for(const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.ok(await page.locator('.property-card').first().locator('.spec-val').evaluateAll(
+        values=>values.every(el=>el.scrollWidth<=el.clientWidth+1)), 'specifications must be readable');
       assert.ok(await page.evaluate(()=>['.app-topbar','.workspace-toolbar','.card-body'].every(selector=>{
         const el=document.querySelector(selector);
         return el.scrollWidth<=el.clientWidth+1;
@@ -372,7 +437,55 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
       }
       else await page.click('#view-tab-grid');
       await page.screenshot({path:path.join(out,`${engine}-${width}-${theme}.png`)});
+      if(width===2560 || width===1440) {
+        await page.click('#view-tab-split');
+        await page.locator('.leaflet-marker-icon:visible').first().waitFor();
+        const grid=await page.locator('#cards-grid').boundingBox();
+        const map=await page.locator('#leaflet-map').boundingBox();
+        assert.ok(grid.x+grid.width<=map.x && map.x+map.width<=width+1 && map.height>400);
+        await page.locator('.card-view-drawer-btn').first().click();
+        await visible(page,'#property-detail-drawer');
+        await page.locator('.drawer-panel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+        assert.ok(await page.locator('#property-detail-drawer').evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return r.left>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && el.scrollWidth<=el.clientWidth+1;
+        }), 'drawer should fit the viewport');
+        await page.keyboard.press('Escape');
+        await hidden(page,'#property-detail-drawer');
+        await page.click('#view-tab-grid');
+      }
     }
+  });
+  await check('simulated authorized refresh sends criteria, renders progress and escapes logs', async () => {
+    const scan = await openPage(context,'simulated refresh');
+    const html = await fs.readFile(path.join(root,'index.html'),'utf8');
+    await scan.route(base+'/', route=>route.fulfill({contentType:'text/html',
+      body:html.replace('<head>','<head><meta name="whs-api" content="enabled">')}));
+    await scan.route('**/api/health', route=>route.fulfill({json:{status:'ok',read_only:false,scraping_authorized:true}}));
+    let payload, polls=0;
+    await scan.route('**/api/search', route=>{
+      payload=route.request().postDataJSON();
+      return route.fulfill({json:{status:'started'}});
+    });
+    await scan.route('**/api/status', route=>{
+      const active=++polls===1;
+      return route.fulfill({json:{is_active:active,progress:active?50:100,
+        message:active?'Checking listings':'Completed',logs:['[MATCH] <b>Sample</b>']}});
+    });
+    await scan.goto(base);
+    await ready(scan);
+    await scan.selectOption('#city-select','everett');
+    await scan.click('#btn-open-scraper');
+    await scan.click('#btn-start-live-scrape');
+    await scan.locator('#scraper-pct-text').filter({hasText:'50%'}).waitFor({timeout:5000});
+    assert.equal(payload.location,'everett');
+    assert.equal(await scan.locator('#scraper-terminal b').count(),0);
+    assert.match(await scan.textContent('#scraper-terminal'),/<b>Sample/);
+    await scan.waitForFunction(()=>document.querySelector('#scraper-pct-text').textContent==='100%');
+    assert.ok(await scan.isEnabled('#btn-start-live-scrape'));
+    await scan.keyboard.press('Escape');
+    await hidden(scan,'#scraper-modal');
+    await scan.close();
   });
   await check('legacy browser APIs and denied storage preserve core research', async () => {
     const legacy=await openPage(context,'legacy APIs',()=>{

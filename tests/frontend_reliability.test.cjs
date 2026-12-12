@@ -273,7 +273,7 @@ test('existing cards are reused without rebuilding or moving unchanged DOM', () 
         cardsGrid: { dataset: {}, children: cards, querySelectorAll: () => cards, querySelector: () => null,
             classList: { remove() {} }, insertBefore() { throw new Error('unchanged card moved'); } },
         emptyStateNotice: { classList: { add() {} } }, mortgageAssumptions: {}, broadbandVersion: 0,
-        filteredProperties: [a, b], currentCardLimit: 28,
+        filteredProperties: [a, b], currentCardLimit: 28, recentCards: new Map(),
         updateExistingCard() { patched++; },
         document: { createElement() { throw new Error('existing card rebuilt'); } }
     });

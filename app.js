@@ -53,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let propertyById = new Map();
     let filteredProperties = [];
     let matchesInSourceOrder = [];
+    // Two batches cover a city switch and a sort, regardless of how far the user paged.
+    const recentCards = new Map();
     let activePhotoIndices = {}; // propId -> current image index
     let comparisonSet = new Set(); // Set of propIds (max 4)
     let activeView = 'grid'; // 'split' | 'grid' | 'map' | 'deals' | 'analytics' | 'odd'
@@ -1460,6 +1462,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             allProperties = data;
+            recentCards.clear();
             renderPriceHistogram(data);
             updateDatasetNotice();
             propertyById = new Map();
@@ -1749,6 +1752,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentCardLimit = 28;
 
     function renderGalleryCards(resetLimit = false) {
+        function trimCardCache() {
+            while (recentCards.size > 56) recentCards.delete(recentCards.keys().next().value);
+        }
         const started = performance.now();
         if (resetLimit) {
             currentCardLimit = 28;
@@ -1757,7 +1763,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const existingCards = new Map([...cardsGrid.querySelectorAll('.property-card')].map(card => [card.id, card]));
         cardsGrid.querySelector('.load-more-container')?.remove();
 
+        const displayBatch = filteredProperties.slice(0, currentCardLimit);
+        const wanted = new Set(displayBatch);
+        for (const card of existingCards.values()) {
+            if (wanted.has(card._listing) || card._listing !== propertyById.get(card._listing.id)) continue;
+            recentCards.set(card._listing, card);
+        }
         if (filteredProperties.length === 0) {
+            trimCardCache();
             cardsGrid.replaceChildren();
             emptyStateNotice.classList.remove('hidden');
             cardsGrid.classList.add('hidden');
@@ -1768,12 +1781,25 @@ document.addEventListener('DOMContentLoaded', () => {
         cardsGrid.classList.remove('hidden');
 
         const orderedCards = [];
-        const displayBatch = filteredProperties.slice(0, currentCardLimit);
         const assumptionsKey = JSON.stringify(mortgageAssumptions);
         const fmt = typeof fmtInt === 'function' ? fmtInt : (v => v.toLocaleString());
 
         displayBatch.forEach(p => {
-            const previous = existingCards.get(`card-${p.id}`);
+            let previous = existingCards.get(`card-${p.id}`);
+            if (!previous && recentCards.has(p)) {
+                previous = recentCards.get(p);
+                recentCards.delete(p);
+                previous.classList.remove('active-highlight');
+                previous.querySelector('.listing-research').open = false;
+                previous.querySelector('.compare-check').checked = comparisonSet.has(p.id);
+                const index = activePhotoIndices[p.id] || 0;
+                if (previous._photoIndex !== index) {
+                    applySafeImgSrc(previous.querySelector('.card-img'), p.photos[index], 600);
+                    const count = previous.querySelector('.card-photo-counter span');
+                    if (count) count.textContent = `${index + 1}/${p.photos.length}`;
+                    previous._photoIndex = index;
+                }
+            }
             const renderKey = `${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
             if (previous?._listing === p) {
                 if (previous._renderKey !== renderKey) updateExistingCard(previous, p);
@@ -1796,6 +1822,7 @@ document.addEventListener('DOMContentLoaded', () => {
             orderedCards.push(loadMoreWrapper);
         }
 
+        trimCardCache();
         const wantedCards = new Set(orderedCards);
         if (existingCards.size === 0 && typeof document.createDocumentFragment === 'function') {
             const frag = document.createDocumentFragment();
@@ -1822,6 +1849,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.setAttribute('aria-label', `${p.address}, ${p.city}, WA. Listing price $${fmt(p.price)}`);
 
         const photoIdx = activePhotoIndices[p.id] || 0;
+        card._photoIndex = photoIdx;
         const currentPhoto = safePhotoSrc(p.photos[photoIdx], 600);
         const totalPhotos = p.photos.length || 1;
         const hasSqft = hasListingMetric(p, 'sqft') && p.sqft > 0;
@@ -2095,7 +2123,10 @@ document.addEventListener('DOMContentLoaded', () => {
         activePhotoIndices[prop.id] = index;
         const image = document.getElementById(`img-${prop.id}`);
         const counter = document.getElementById(`counter-${prop.id}`)?.querySelector('span');
-        if (image) applySafeImgSrc(image, prop.photos[index], 600);
+        if (image) {
+            applySafeImgSrc(image, prop.photos[index], 600);
+            image.closest('.property-card')._photoIndex = index;
+        }
         if (counter) counter.textContent = `${index + 1}/${prop.photos.length}`;
         if (!inDrawer) return;
         if (drawerActiveImg) applySafeImgSrc(drawerActiveImg, prop.photos[index]);
@@ -2213,7 +2244,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tags.forEach(t => {
             const tagEl = document.createElement('span');
             tagEl.className = 'filter-tag';
-            tagEl.innerHTML = `${escapeHtml(t.label)} <button class="filter-tag-remove" aria-label="Remove filter">✕</button>`;
+            tagEl.innerHTML = `${escapeHtml(t.label)} <button class="filter-tag-remove" aria-label="Remove filter ${escapeHtml(t.label)}">✕</button>`;
             tagEl.querySelector('.filter-tag-remove').addEventListener('click', () => {
                 t.reset();
                 applyFilters();
@@ -4417,7 +4448,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         let sliderRafId = null;
-        function triggerFilterDebounced() {
+        function finishSliderChange() {
+            if (sliderRafId === null) return;
+            cancelAnimationFrame(sliderRafId);
+            sliderRafId = null;
+            applyFilters();
+        }
+        function scheduleSliderUpdate() {
             if (sliderRafId !== null) return;
             sliderRafId = requestAnimationFrame(() => {
                 sliderRafId = null;
@@ -4438,9 +4475,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (priceRangeDisplay) priceRangeDisplay.textContent = `$${Math.round(min/1000)}k – $${Math.round(max/1000)}k`;
                 priceMinSlider.style.zIndex = min > 500000 ? '3' : '2';
                 updateDualRangeTracks();
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            priceMinSlider.addEventListener('change', applyFilters);
+            priceMinSlider.addEventListener('change', finishSliderChange);
         }
 
         if (priceMaxSlider) {
@@ -4455,9 +4492,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (priceRangeDisplay) priceRangeDisplay.textContent = `$${Math.round(min/1000)}k – $${Math.round(max/1000)}k`;
                 priceMinSlider.style.zIndex = min > 500000 ? '3' : '2';
                 updateDualRangeTracks();
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            priceMaxSlider.addEventListener('change', applyFilters);
+            priceMaxSlider.addEventListener('change', finishSliderChange);
         }
 
         // SqFt Dual Sliders
@@ -4473,9 +4510,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (sqftRangeDisplay) sqftRangeDisplay.textContent = `${min.toLocaleString()} – ${max >= FILTER_DEFAULTS.maxSqft ? '6,000+' : max.toLocaleString()} sqft`;
                 sqftMinSlider.style.zIndex = min > 2400 ? '3' : '2';
                 updateDualRangeTracks();
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            sqftMinSlider.addEventListener('change', applyFilters);
+            sqftMinSlider.addEventListener('change', finishSliderChange);
         }
 
         if (sqftMaxSlider) {
@@ -4490,9 +4527,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (sqftRangeDisplay) sqftRangeDisplay.textContent = `${min.toLocaleString()} – ${max >= FILTER_DEFAULTS.maxSqft ? '6,000+' : max.toLocaleString()} sqft`;
                 sqftMinSlider.style.zIndex = min > 2400 ? '3' : '2';
                 updateDualRangeTracks();
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            sqftMaxSlider.addEventListener('change', applyFilters);
+            sqftMaxSlider.addEventListener('change', finishSliderChange);
         }
 
         // Bedrooms Pills
@@ -4537,9 +4574,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const val = parseInt(hoaSlider.value, 10);
                 filterState.maxHoa = val;
                 if (hoaDisplay) hoaDisplay.textContent = val >= FILTER_DEFAULTS.maxHoa ? 'No Limit' : (val === 0 ? '$0/mo (known dues only)' : `≤ $${val}/mo`);
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            hoaSlider.addEventListener('change', applyFilters);
+            hoaSlider.addEventListener('change', finishSliderChange);
         }
 
         // Advanced Accordion Toggle
@@ -4557,9 +4594,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const val = parseInt(lotSlider.value, 10);
                 filterState.minLot = val;
                 if (lotDisplay) lotDisplay.textContent = val <= 0 ? 'Any Lot' : `${val.toLocaleString()}+ sqft`;
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            lotSlider.addEventListener('change', applyFilters);
+            lotSlider.addEventListener('change', finishSliderChange);
         }
 
         // Advanced: Year Select
@@ -4576,9 +4613,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const val = parseInt(maxPpsqftSlider.value, 10);
                 filterState.maxPpsqft = val;
                 if (maxPpsqftDisplay) maxPpsqftDisplay.textContent = val >= 500 ? 'No Limit' : `≤ $${val}/sqft`;
-                triggerFilterDebounced(40);
+                scheduleSliderUpdate();
             });
-            maxPpsqftSlider.addEventListener('change', applyFilters);
+            maxPpsqftSlider.addEventListener('change', finishSliderChange);
         }
 
         // Advanced: Star Rating Filter
