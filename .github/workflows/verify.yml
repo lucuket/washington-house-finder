@@ -8,13 +8,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install and check dependencies
@@ -43,8 +43,10 @@ jobs:
           id=$(docker run -d -p 127.0.0.1:8193:8193 -e PORT=8193 whs-check)
           trap 'docker logs "$id"; docker rm -f "$id"' EXIT
           url=http://127.0.0.1:8193
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$url/api/health" |
-            python -c "import json,sys; h=json.load(sys.stdin); assert h['read_only'] and h['listings'] > 0"
+          # Docker can accept and reset connections before Uvicorn is listening.
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 \
+            -o "$RUNNER_TEMP/health.json" "$url/api/health"
+          python -c "import json,sys; h=json.load(sys.stdin); assert h['read_only'] and h['listings'] > 0" < "$RUNNER_TEMP/health.json"
           for path in / /tour.js /tour.css /cascades.svg /vendor/fonts/manrope.woff2 /properties.compact.json; do
             curl -fsS -o /dev/null "$url$path"
           done
