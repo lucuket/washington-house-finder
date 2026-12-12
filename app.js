@@ -1587,7 +1587,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (filterState.city !== 'all' && (p._cityLower || p.city.toLowerCase()) !== filterState.city) return false;
 
             // Price Range
-            if (p.price < filterState.minPrice || (filterState.maxPrice < FILTER_DEFAULTS.maxPrice && p.price > filterState.maxPrice)) return false;
+            const price = finiteNumberOrNull(p.price);
+            if (price === null || price < filterState.minPrice ||
+                (filterState.maxPrice < FILTER_DEFAULTS.maxPrice && price > filterState.maxPrice)) return false;
 
             // Beds & Baths
             if (filterState.minBeds > 0 && (!hasListingMetric(p, 'beds') || p.beds < filterState.minBeds)) return false;
@@ -2593,7 +2595,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                     <div class="deal-metric-cell">
                         <span class="dmc-label">Gap at City Median $/SqFt</span>
-                        <strong class="dmc-val ${dealEval.estDollarSavings > 0 ? 'good' : ''} mono">${dealEval.estDollarSavings === 0 ? 'At benchmark' : (dealEval.estDollarSavings > 0 ? '+' : '−') + '$' + Math.abs(dealEval.estDollarSavings).toLocaleString()}</strong>
+                        <strong class="dmc-val ${dealEval.estDollarSavings > 0 ? 'good' : ''} mono">${!dealEval.hasBenchmark ? 'Benchmark unavailable' : dealEval.estDollarSavings === 0 ? 'At benchmark' : (dealEval.estDollarSavings > 0 ? '+' : '−') + '$' + Math.abs(dealEval.estDollarSavings).toLocaleString()}</strong>
                     </div>
                     <div class="deal-metric-cell">
                         <span class="dmc-label">Lot &amp; Acreage</span>
@@ -3434,6 +3436,11 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
     }
 
+    function finiteNumberOrNull(value) {
+        if (typeof value === 'string' && value.trim() !== '') value = Number(value);
+        return Number.isFinite(value) ? value : null;
+    }
+
     function normalizeFilterState(state = {}) {
         if (!state || typeof state !== 'object') state = {};
         const normalized = { ...FILTER_DEFAULTS };
@@ -3444,7 +3451,8 @@ document.addEventListener('DOMContentLoaded', () => {
             maxPpsqft: [150, 500], minRating: [0, 5]
         };
         for (const [key, [min, max]] of Object.entries(ranges)) {
-            if (state[key] !== undefined && Number.isFinite(Number(state[key]))) normalized[key] = Math.max(min, Math.min(max, Number(state[key])));
+            const value = finiteNumberOrNull(state[key]);
+            if (value !== null) normalized[key] = Math.max(min, Math.min(max, value));
         }
         normalized.maxPrice = Math.max(normalized.maxPrice, normalized.minPrice + 10000);
         normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
@@ -3568,7 +3576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const params = new URLSearchParams(window.location.hash.replace('#', ''));
         const state = {};
         for (const key of ['minPrice', 'maxPrice', 'minSqft', 'maxSqft', 'maxHoa', 'minLot', 'minYear', 'maxPpsqft', 'minRating']) {
-            if (params.has(key)) state[key] = Number(params.get(key));
+            if (params.has(key)) state[key] = params.get(key);
         }
         for (const [key, param] of Object.entries({ minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
             if (params.has(param)) state[key] = params.get(param);

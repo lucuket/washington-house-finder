@@ -32,7 +32,7 @@ function context(text = source) {
     });
     const defaults = text.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
     vm.runInContext(`const FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
-    vm.runInContext(['hasListingMetric', 'listingMetric', 'listingHoa', 'computeMarketMedians', 'calculateValueSignals', 'computeExecutiveDealEvaluation', 'computeSmartScore', 'applyFilters', 'sortFilteredProperties']
+    vm.runInContext(['finiteNumberOrNull', 'hasListingMetric', 'listingMetric', 'listingHoa', 'computeMarketMedians', 'calculateValueSignals', 'computeExecutiveDealEvaluation', 'computeSmartScore', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(text, name)).join('\n'), ctx);
     ctx.computeMarketMedians();
     return ctx;
@@ -49,6 +49,33 @@ test('all listing sorts preserve their order and all listings remain available',
         const values = ctx.filteredProperties.map(p => p[field] || 0);
         for (let i = 1; i < values.length; i++) assert.ok((values[i] - values[i - 1]) * direction >= 0, mode);
     }
+});
+
+test('price filters exclude invalid prices before sorting and include numeric strings at the cap', () => {
+    const ctx = context();
+    const prices = [400000, undefined, 300000, NaN, Infinity, -Infinity, null, 'oops', '350000', 0];
+    ctx.allProperties = prices.map(price => ({ ...ctx.allProperties[0], price }));
+    for (const [sortBy, maxPrice, expected] of [
+        ['price_asc', 750000, [300000, '350000', 400000]],
+        ['price_desc', 750000, [400000, '350000', 300000]],
+        ['price_asc', 350000, [300000, '350000']],
+    ]) {
+        Object.assign(ctx.filterState, { sortBy, maxPrice });
+        ctx.applyFilters();
+        assert.deepEqual(Array.from(ctx.filteredProperties, p => p.price), expected);
+    }
+});
+
+test('zero HOA cap accepts only known zero dues', () => {
+    const ctx = context();
+    ctx.allProperties = [
+        { ...listings[0], id: 'free', hoa: 0, unknown_fields: [] },
+        { ...listings[0], id: 'unknown', hoa: 0, unknown_fields: ['hoa'] },
+        { ...listings[0], id: 'paid', hoa: 25, unknown_fields: [] },
+    ];
+    ctx.filterState.maxHoa = 0;
+    ctx.applyFilters();
+    assert.deepEqual(Array.from(ctx.filteredProperties, p => p.id), ['free']);
 });
 
 test('combined filters reject unknown metrics and match the real listing fields', () => {
@@ -203,7 +230,7 @@ test('quickselect medians match full sort on odd/even sets and lazy search build
     });
     const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
     vm.runInContext(`const FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
-    vm.runInContext(['hasListingMetric', 'computeMarketMedians', 'computeMarketStats', 'computeSmartScore', 'findSimilarHomes', 'applyFilters', 'sortFilteredProperties']
+    vm.runInContext(['finiteNumberOrNull', 'hasListingMetric', 'computeMarketMedians', 'computeMarketStats', 'computeSmartScore', 'findSimilarHomes', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(source, name)).join('\n'), ctx);
 
     // Consecutive sizes guarantee both parities after each snapshot refresh.

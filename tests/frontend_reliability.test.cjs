@@ -18,15 +18,46 @@ function context(names, values = {}) {
     return ctx;
 }
 
-test('bookmarked filters round-trip rating and price per sqft and reject malformed state', () => {
+function filterStateContext() {
     const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
-    const ctx = context(['normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl'], {
+    const ctx = context(['finiteNumberOrNull', 'normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {
+        applyFilters() { ctx.syncStateToUrl(); },
         window: { location: { hash: '', pathname: '/' } }, activeView: 'grid',
         allProperties: [{ _cityLower: 'everett' }],
         syncFilterControls() {}, setViewMode(view) { ctx.activeView = view; },
         history: { replaceState(_, __, url) { ctx.window.location.hash = url.startsWith('#') ? url : ''; } }
     });
     vm.runInContext(`var FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
+    return ctx;
+}
+
+test('bookmarked numeric filters ignore empty values and round-trip an explicit zero HOA cap', () => {
+    const ctx = filterStateContext();
+    for (const value of ['', '%20', 'oops', 'Infinity', '0', '25']) {
+        ctx.window.location.hash = `#maxHoa=${value}&maxPrice=&maxSqft=%20&maxPpsqft=oops`;
+        ctx.loadStateFromUrl();
+        ctx.syncStateToUrl();
+        const expected = ['0', '25'].includes(value) ? Number(value) : 300;
+        assert.equal(ctx.filterState.maxHoa, expected);
+        assert.equal(ctx.window.location.hash, expected === 300 ? '' : `#maxHoa=${expected}`);
+    }
+});
+
+test('saved filters distinguish malformed numbers from zero and numeric strings', () => {
+    const ctx = filterStateContext();
+    for (const value of [null, '', '  ', false, [], 'oops', Infinity]) {
+        ctx.applyPresetState({ maxHoa: value, maxPrice: value, maxSqft: value, maxPpsqft: value });
+        assert.deepEqual({ ...ctx.filterState }, { ...ctx.FILTER_DEFAULTS });
+    }
+    for (const maxHoa of [0, '0']) {
+        ctx.applyPresetState({ maxHoa, maxPrice: ' 450000 ' });
+        assert.equal(ctx.filterState.maxHoa, 0);
+        assert.equal(ctx.filterState.maxPrice, 450000);
+    }
+});
+
+test('bookmarked filters round-trip rating and price per sqft and reject malformed state', () => {
+    const ctx = filterStateContext();
     Object.assign(ctx.filterState, { maxPpsqft: 270, minRating: 4, city: 'everett', search: 'roof yard', sortBy: 'price_asc' });
     ctx.syncStateToUrl();
     const hash = ctx.window.location.hash;
@@ -267,6 +298,24 @@ test('Top Deals respects zero matches instead of falling back to all listings', 
     assert.equal(evaluated, 0);
     assert.equal(ctx.dealsTotalCount.textContent, 0);
     assert.match(grid.child.textContent, /No homes match/);
+});
+
+test('property drawer distinguishes unavailable, equal and signed city median gaps', () => {
+    const template = fn('openPropertyDrawer').match(/drawerDealMetricsGrid\.innerHTML = (`[\s\S]*?`);/)[1];
+    const ctx = context(['benchmarkLabel'], {
+        lotKnown: false, lotLabel: 'Unknown', hoaGood: false, listingHoa: () => 'Unknown', prop: {}
+    });
+    const amount = '$' + (10000).toLocaleString();
+    for (const [hasBenchmark, estDollarSavings, expected] of [
+        [false, 0, 'Benchmark unavailable'],
+        [true, 0, 'At benchmark'],
+        [true, 10000, '+' + amount],
+        [true, -10000, '−' + amount]
+    ]) {
+        ctx.dealEval = { hasBenchmark, estDollarSavings, ppsqftPct: estDollarSavings / 1000 };
+        const html = vm.runInContext(template, ctx);
+        assert.equal(html.match(/Gap at City Median[^<]*<\/span>\s*<strong[^>]*>([^<]*)/)[1], expected);
+    }
 });
 
 test('market benchmark labels distinguish above, below, equal and unavailable', () => {
