@@ -339,6 +339,38 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     }
     await page.click('#view-tab-grid');
   });
+  await check('hide, undo and restore preserve notes, favorites and ratings across reloads', async () => {
+    const research=await openPage(context,'hidden homes');
+    await research.goto(base); await ready(research);
+    const target=research.locator('#card-'+id);
+    const count=async()=>Number(await research.textContent('#matched-count-badge'));
+    for (const undo of [true,false]) {
+      await target.locator('.card-view-drawer-btn').click();
+      await research.click('#drawer-hide-home');
+      await hidden(research,'#property-detail-drawer');
+      assert.equal(await count(),listingCount-1);
+      assert.equal(await target.count(),0);
+      if(undo) {
+        await research.click('.toast-undo');
+        assert.equal(await count(),listingCount);
+      }
+    }
+    await research.reload();await ready(research);
+    assert.equal(await count(),listingCount-1);
+    assert.equal(await research.textContent('#hidden-count'),'1');
+    await research.click('#view-tab-deals');
+    await research.click('label[for="filter-hidden-toggle"]');
+    assert.equal(await count(),1);
+    await target.locator('.card-view-drawer-btn').click();
+    assert.equal(await research.inputValue('#drawer-notes-textarea'),'qa-performance-private-note');
+    assert.equal(await research.textContent('#drawer-hide-home'),'Restore home');
+    await research.click('#drawer-hide-home');
+    await research.click('#btn-reset-filters');
+    assert.equal(await count(),listingCount);
+    assert.equal(await target.locator('.card-favorite-btn').getAttribute('aria-pressed'),'true');
+    assert.equal(await target.locator('.star[aria-pressed=true]').getAttribute('data-rate'),'4');
+    await research.close();
+  });
   await check('saved searches, command palette, keyboard focus and CSV export', async () => {
     await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
     await page.click('[data-preset="three-garage"]');
@@ -492,7 +524,13 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
         },[x,y,dx,dy]);
       }
     };
-    await swipe(150,300,120,0);
+    const imageBox=await phone.locator('#drawer-active-img').boundingBox();
+    const y=imageBox.y+imageBox.height/2;
+    const initial=await phone.textContent('#drawer-img-cur');
+    await swipe(300,y,-155,0);
+    assert.notEqual(await phone.textContent('#drawer-img-cur'),initial);
+    await swipe(150,y,155,0);
+    assert.equal(await phone.textContent('#drawer-img-cur'),initial);
     await swipe(18,300,32,0);
     await visible(phone,'#property-detail-drawer');
     await swipe(18,300,150,4);
@@ -508,7 +546,11 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await phone.goForward();
     await visible(phone,'#property-detail-drawer');
     assert.equal(await phone.textContent('#drawer-address'),next);
-    await phone.tap('#btn-close-drawer');
+    await phone.locator('.drawer-panel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    await swipe(210,8,2,30);
+    await visible(phone,'#property-detail-drawer');
+    await swipe(210,8,2,135);
+    await hidden(phone,'#property-detail-drawer');
     await phone.waitForFunction(()=>!history.state?.whsListing);
     await ctx.close();
   });
@@ -523,6 +565,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await visible(phone,'.property-card');
     await phone.click('#mob-nav-map');
     await hidden(phone,'.market-heading');
+    await hidden(phone,'.map-search-area-toggle');
     await hidden(phone,'#snapshot-info');
     const bar=await phone.locator('.app-topbar').boundingBox();
     const toolbar=await phone.locator('.workspace-toolbar').boundingBox();
@@ -532,6 +575,13 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await hidden(phone,'.realtor-map-popup');
     await phone.click('[data-region="spokane"]');
     await hidden(phone,'#mobile-map-preview-card');
+    await visible(phone,'.map-search-area-toggle');
+    await phone.click('.map-search-area-toggle');
+    await phone.waitForFunction(()=>document.querySelector('#matched-count-badge').textContent==='0');
+    await hidden(phone,'.map-search-area-toggle');
+    assert.ok((await phone.locator('.workspace-toolbar').boundingBox()).height<115);
+    await phone.getByRole('button',{name:'Remove filter Visible map area'}).click();
+    assert.equal(await phone.textContent('#matched-count-badge'),'1');
     await phone.screenshot({path:path.join(out,`${engine}-430-map.png`)});
     await phone.close();
   });

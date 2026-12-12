@@ -1892,6 +1892,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     white-space: nowrap;
 }
 
+.mobile-unmapped { display: none; }
 .map-marker-count {
     font-family: var(--font-sans);
     font-size: 11px;
@@ -3403,6 +3404,16 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     color: var(--negative-ink);
     border: 1px solid var(--negative-border);
 }
+.toast-undo {
+    color: inherit;
+    background: transparent;
+    font-weight: 800;
+    text-decoration: underline;
+    border: 0;
+    min-height: 44px;
+    cursor: pointer;
+}
+.toast-msg:has(.toast-undo) { padding-block: 2px; }
 
 @keyframes toastSlideUp {
     from { transform: translateY(12px); opacity: 0; }
@@ -3554,9 +3565,21 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .pill-btn, .btn-text-reset, .accordion-toggle, .form-select, .switch-control { min-height: 44px; }
 
     /* Toolbar on Mobile */
-    .workspace-toolbar { padding: 6px 10px; min-height: 52px; flex-wrap: nowrap; gap: 6px; }
+    .workspace-toolbar { padding: 6px 10px; min-height: 52px; gap: 3px 6px; }
     .toolbar-right, #toggle-filter-panel { display: none; }
-    .toolbar-left { flex: 1 1 auto; min-width: 0; gap: 4px; overflow: hidden; }
+    .toolbar-left { display: contents; }
+    .workspace-title-row { flex: 1; min-width: 0; }
+    .active-filter-tags-row:empty { display: none; }
+    .active-filter-tags-row:not(:empty) {
+        order: 1;
+        flex: 0 0 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin: 0;
+    }
+    .filter-tag, .filter-tags-clear-btn { flex-shrink: 0; }
+    .filter-tag { padding: 0 0 0 10px; }
+    .filter-tag-remove, .filter-tags-clear-btn { min-width: 44px; min-height: 44px; }
     .results-chip { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sort-wrapper { margin-right: 0; gap: 4px; }
     .sort-wrapper label { display: none; }
@@ -3574,12 +3597,40 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 
     /* Give the map its own usable area, even with the keyboard or filters open. */
     .app-layout-wrapper:has(.view-split, .view-map) .market-heading { display: none; }
-    .view-split .map-header-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+    .map-header-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+    .app-workspace:has(.view-map, .view-split) .snapshot-button:has(.mobile-unmapped:not(:empty)) {
+        display: grid;
+        grid-template-columns: minmax(0, auto) 14px;
+        gap: 1px 5px;
+        align-content: center;
+        text-align: left;
+    }
+    .app-workspace:has(.view-map, .view-split) .mobile-unmapped:not(:empty) {
+        display: block;
+        grid-area: 2 / 1 / 3 / 3;
+        font-size: 10px;
+        color: var(--text-muted);
+    }
     .view-split .map-panel-header, .view-map .map-panel-header { padding: 4px; gap: 2px; }
-    .map-header-controls { gap: 3px; flex: 1 1 310px; justify-content: space-between; }
-    .view-map .map-header-title { flex-basis: 100%; margin-inline: 6px; }
-    .view-map .map-panel-header { padding-block: 6px; }
-    .map-basemap-btn, .map-search-area-toggle, .btn-map-action, #btn-close-map { padding-inline: 5px; min-width: 26px; justify-content: center; }
+    .map-header-controls { gap: 4px; flex: 1; flex-wrap: nowrap; }
+    .map-basemap-segmented { flex: 1; padding: 0; }
+    .map-basemap-btn { flex: 1 0 auto; }
+    .map-basemap-btn, .btn-map-action, #btn-close-map { padding-inline: 4px; min-width: 44px; min-height: 44px; justify-content: center; }
+    .map-search-area-toggle {
+        position: absolute;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 405;
+        min-height: 44px;
+        padding-inline: 14px;
+        font-size: 12px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-medium);
+        box-shadow: var(--shadow-sm);
+    }
+    .map-search-area-toggle:not(.area-changed), .map-search-area-toggle:has(:checked),
+    .map-container-wrapper:has(.mobile-map-preview-card:not(.hidden)) .map-search-area-toggle { display: none; }
     .view-split .map-region-pill { padding: 4px 7px; }
     .workspace-viewport.view-split {
         display: grid;
@@ -3589,15 +3640,29 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .map-resize-handle { cursor: row-resize; border-left: 0; border-top: 1px solid var(--border-subtle); }
     .map-resize-handle::after { top: 13px; bottom: 13px; left: 44%; right: 44%; }
     .btn-map-action span { display: none; }
-    .map-region-pill, .map-search-area-toggle, .btn-map-action { min-height: 36px; }
-    .map-basemap-btn { min-height: 30px; }
-    #btn-close-map { min-height: 36px; }
+    .map-region-pill { min-height: 44px; }
+    .toast-container { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); right: 10px; max-width: calc(100vw - 20px); }
 
     /* Mobile Detail Drawer (Full Screen) */
     .property-detail-drawer { top: 0; max-width: none; width: 100vw; max-width: 100vw; height: 100dvh; z-index: 2500; }
     .property-detail-drawer .drawer-panel { border-left: 0; }
     .drawer-nav-arrows { display: none; }
-    .drawer-header { padding: 10px; gap: 6px; }
+    .drawer-header { position: relative; padding: 17px 10px 8px; gap: 6px; touch-action: pan-x pinch-zoom; }
+    .drawer-header::before {
+        content: '';
+        position: absolute;
+        top: 6px;
+        left: calc(50% - 20px);
+        width: 40px;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--border-strong);
+    }
+    .drawer-main-img { touch-action: pan-y pinch-zoom; }
+    .gallery-arrow-btn, .btn-fullscreen-lightbox { width: 44px; height: 44px; }
+    #drawer-hide-home { min-height: 44px; grid-area: 1 / 2 / 3 / 3; }
+    .drawer-price-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; align-items: center; }
+    .drawer-price { font-size: clamp(21px, 6vw, 28px); }
     .drawer-title-block h3 { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
     .drawer-header-actions { gap: 3px; }
     .btn-drawer-icon, .btn-drawer-close { width: 44px; height: 44px; }
@@ -3668,8 +3733,8 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
         position: absolute;
         top: 6px;
         right: 6px;
-        width: 28px;
-        height: 28px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
         background-color: var(--photo-scrim);
         color: #ffffff;
@@ -3681,7 +3746,9 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .mobile-preview-content { display: flex; gap: 10px; cursor: pointer; }
     .mob-prev-img { width: 96px; height: 76px; object-fit: cover; border-radius: var(--radius-sm); flex-shrink: 0; }
     .mob-prev-details { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 1; min-width: 0; }
-    .mob-prev-price { font-size: 14px; font-weight: 800; color: var(--text-primary); }
+    .mob-prev-price { font-size: 14px; font-weight: 800; color: var(--text-primary); padding-right: 44px; }
+    .mob-prev-addr { margin-right: 44px; }
+    .mobile-preview-content .btn { min-height: 44px; }
     .mob-prev-mo, .mob-prev-city, .mob-prev-specs { font-size: 10.5px; color: var(--text-muted); }
     .mob-prev-addr { font-size: 12px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mob-prev-open-btn { margin-top: 4px; height: 26px; font-size: 10.5px; align-self: flex-start; }
@@ -3732,7 +3799,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 @media (max-width: 359px) {
     #btn-open-cmd-palette { display: none; }
     .app-topbar .brand-badge { width: 27px; height: 27px; }
-    .map-basemap-btn, .map-search-area-toggle, .btn-map-action { padding-inline: 3px; }
+    .map-basemap-btn, .btn-map-action { padding-inline: 3px; }
     .mobile-nav-item { padding-inline: 0; }
     .drawer-header-actions .btn-drawer-icon, .drawer-header-actions .btn-drawer-close { width: 38px; }
     .drawer-title-block .listing-source-link { white-space: normal; }

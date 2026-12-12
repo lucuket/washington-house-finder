@@ -132,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
         maxPpsqft: 500,
         minRating: 0,
         favoritesOnly: false,
+        hiddenOnly: false,
         fiberOnly: false,
         broadbandType: 'all',
         sortBy: 'smart_score',
@@ -340,6 +341,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const ratingFilter = document.getElementById('rating-filter');
     const broadbandFilter = document.getElementById('broadband-filter');
     const filterFavoritesToggle = document.getElementById('filter-favorites-toggle');
+    const filterHiddenToggle = document.getElementById('filter-hidden-toggle');
+    const hiddenCount = document.getElementById('hidden-count');
+    const drawerHideHome = document.getElementById('drawer-hide-home');
     const filterFiberToggle = document.getElementById('filter-fiber-toggle');
     const btnResetFilters = document.getElementById('btn-reset-filters');
     const sortDropdown = document.getElementById('sort-dropdown');
@@ -684,7 +688,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        map.fitBounds(WA_BOUNDS, { padding: [15, 15] });
+        map.fitBounds(WA_BOUNDS, { padding: [15, 15], animate: false });
+        // Avoid covering pins with a prompt until the user explores the map.
+        map.on('dragstart zoomstart', () => mapBoundsFilterToggle.parentElement.classList.add('area-changed'));
 
         // Ensure map renders properly after DOM paint
         setTimeout(() => {
@@ -704,6 +710,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 pill.classList.add('active');
 
                 const reg = pill.getAttribute('data-region');
+                mapBoundsFilterToggle.parentElement.classList.add('area-changed');
                 if (reg === 'all') {
                     resetWashingtonView();
                 } else if (reg && REGION_BOUNDS[reg]) {
@@ -811,6 +818,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mapMarkerCount) {
             const unmapped = propertiesToDisplay.length - wanted.size;
             mapMarkerCount.textContent = `${fmtPrice(wanted.size)} mapped${unmapped ? ` · ${unmapped} unmapped` : ''}`;
+            document.getElementById('mobile-unmapped').textContent = unmapped ? `${fmtPrice(unmapped)} unmapped` : '';
         }
         document.getElementById('leaflet-map').dataset.updateMs = (performance.now() - started).toFixed(2);
     }
@@ -911,7 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Toast Notifications
     // -------------------------------------------------------------------------
-    function showToast(message, type = 'info') {
+    function showToast(message, type = 'info', undo = null) {
         if (!toastContainer) return;
         // Repeated actions should not cover the workstation with duplicates.
         if ([...toastContainer.children].some(toast => toast.dataset.message === message && toast.dataset.type === type)) return;
@@ -927,13 +935,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         toast.innerHTML = `${iconSvg}<span>${escapeHtml(message)}</span>`;
+        if (undo) {
+            const button = document.createElement('button');
+            button.className = 'toast-undo';
+            button.textContent = 'Undo';
+            button.addEventListener('click', () => { toast.remove(); undo(); });
+            toast.appendChild(button);
+        }
         toastContainer.appendChild(toast);
 
         setTimeout(() => {
             if (toast.parentNode) {
                 toast.parentNode.removeChild(toast);
             }
-        }, 3000);
+        }, undo ? 7000 : 3000);
     }
 
     // -------------------------------------------------------------------------
@@ -1104,7 +1119,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         for (let i = 0; i < allProperties.length; i++) {
             const p = allProperties[i];
-            if (p.id === targetProp.id) continue;
+            if (p.id === targetProp.id || p._hidden) continue;
 
             const dCity = (p._cityLower || (p.city || '').toLowerCase()) === targetCity ? 0 : 0.8;
             const distance = (Math.abs(p.price - tPrice) / 150000) * 0.3
@@ -1462,8 +1477,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Merge local storage user data (favorites, notes, ratings) only when
             // running statically/read-only; writable backend state comes from user_state.json.
+            const localUserData = getUserDataRegistry();
             if (!API_WRITES_ENABLED) {
-                const localUserData = getUserDataRegistry();
                 data.forEach(p => {
                     if (localUserData[p.id]) {
                         const u = localUserData[p.id];
@@ -1485,6 +1500,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // _searchCorpus is built lazily on first keyword search to save ~9.5 MB heap at startup.
             allProperties.forEach(p => {
                 propertyById.set(p.id, p);
+                // Hiding is a local preference, independent of the public snapshot and API.
+                p._hidden = localUserData[p.id]?.hidden === true;
                 if (!(p.id in activePhotoIndices)) activePhotoIndices[p.id] = 0;
                 const ppsqftValue = listingPpsqftValue(p);
                 p._ppsqft = ppsqftValue === null ? null : Math.round(ppsqftValue);
@@ -1601,6 +1618,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const mapBounds = (map && filterState.mapBoundsOnly) ? map.getBounds() : null;
 
         filteredProperties = allProperties.filter(p => {
+            if (!!p._hidden !== !!filterState.hiddenOnly) return false;
             // City check
             if (filterState.city !== 'all' && (p._cityLower || p.city.toLowerCase()) !== filterState.city) return false;
 
@@ -2161,6 +2179,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const tags = [];
 
+        filterHiddenToggle.checked = filterState.hiddenOnly;
+        if (filterState.hiddenOnly) {
+            tags.push({ label: 'Hidden homes only', key: 'hidden', reset: () => { filterState.hiddenOnly = false; } });
+        }
         if (filterState.city !== 'all') {
             tags.push({ label: `City: ${filterState.city.toUpperCase()}`, key: 'city', reset: () => { filterState.city = 'all'; citySelect.value = 'all'; } });
         }
@@ -2317,10 +2339,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (totalCountBadge) totalCountBadge.textContent = String(allProperties.length);
         if (matchedCountBadge) matchedCountBadge.textContent = String(filteredProperties.length);
         
-        let favCount = 0;
+        let favCount = 0, hidden = 0;
         for (let i = 0; i < allProperties.length; i++) {
-            if (allProperties[i].favorite) favCount++;
+            if (allProperties[i]._hidden) hidden++;
+            else if (allProperties[i].favorite) favCount++;
         }
+        hiddenCount.textContent = hidden.toLocaleString();
         if (favoritesCountBadge) favoritesCountBadge.textContent = favCount.toLocaleString();
         favoritesBadgeBtn?.setAttribute('aria-label', `Shortlist ${favCount.toLocaleString()} homes`);
         favoritesBadgeBtn?.setAttribute('aria-pressed', String(filterState.favoritesOnly));
@@ -2578,6 +2602,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!prop) return;
 
         selectedPropId = propId;
+        drawerHideHome.textContent = prop._hidden ? 'Restore home' : 'Hide home';
         currentDrawerIndex = filteredProperties.findIndex(p => p.id === propId);
         if (currentDrawerIndex === -1) currentDrawerIndex = 0;
 
@@ -2725,6 +2750,18 @@ document.addEventListener('DOMContentLoaded', () => {
         propertyDetailDrawer.setAttribute('aria-hidden', 'false');
     }
 
+    function setHomeHidden(prop, hidden) {
+        prop._hidden = hidden;
+        persistUserData(prop.id, { hidden });
+        if (selectedPropId === prop.id) closePropertyDrawer();
+        applyFilters(false);
+        if (hidden) {
+            showToast(`Hidden on this device: ${prop.address}`, 'info', () => setHomeHidden(prop, false));
+        } else {
+            showToast(`Restored ${prop.address}`);
+        }
+    }
+
     function closePropertyDrawer() {
         if (!selectedPropId) return;
         propertyDetailDrawer.classList.add('hidden');
@@ -2733,32 +2770,53 @@ document.addEventListener('DOMContentLoaded', () => {
         if (history.state?.whsListing) history.back();
     }
 
-    function setupDrawerBackGesture() {
-        // Browsers that reserve the edge for Back cancel the touch sequence.
-        // For other browsers, recognize a deliberate rightward swipe here only.
-        let start;
+    function setupDrawerGestures(stepPhoto) {
+        // Choose one gesture at touchdown. Leave the scrollable body, thumbnail
+        // strip, inputs and multi-touch gestures to the browser.
+        const panel = propertyDetailDrawer.querySelector('.drawer-panel');
+        const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+        let start, mode;
+        function cancel() {
+            start = null;
+            panel.style.removeProperty('translate');
+        }
         propertyDetailDrawer.addEventListener('touchstart', event => {
+            cancel();
+            if (window.innerWidth > 768 || event.touches.length !== 1 ||
+                event.target.closest('input, textarea, select, .drawer-thumbnails-strip, .drawer-jumps')) return;
             const point = event.touches[0];
-            start = window.innerWidth <= 768 && event.touches.length === 1 && point.clientX <= 40
-                && !event.target.closest('input, textarea, select, .drawer-thumbnails-strip, .drawer-jumps')
-                ? point : null;
+            if (point.clientX <= 40) mode = 'back';
+            else if (event.target === drawerActiveImg) mode = 'photo';
+            else if (event.target.closest('.drawer-header') && !event.target.closest('button, a')) mode = 'down';
+            else return;
+            start = point;
         }, { passive: true });
         propertyDetailDrawer.addEventListener('touchmove', event => {
             if (!start) return;
+            if (event.touches.length !== 1) return cancel();
             const dx = event.touches[0].clientX - start.clientX;
-            const dy = Math.abs(event.touches[0].clientY - start.clientY);
-            if (event.touches.length !== 1 || dx < -10 || (dy > 10 && dy > dx)) start = null;
-            else if (dx > 8 && dx > dy * 1.5 && event.cancelable) event.preventDefault();
+            const dy = event.touches[0].clientY - start.clientY;
+            const along = mode === 'down' ? dy : mode === 'photo' ? Math.abs(dx) : dx;
+            const across = Math.abs(mode === 'down' ? dx : dy);
+            if (along < -10 || (across > 10 && across > along)) return cancel();
+            if (along <= 8 || along < across * 1.5) return;
+            if (event.cancelable) event.preventDefault();
+            if (mode === 'down' && !reducedMotion.matches) panel.style.translate = `0 ${Math.min(dy, 160)}px`;
         }, { passive: false });
-        propertyDetailDrawer.addEventListener('touchcancel', () => { start = null; });
+        propertyDetailDrawer.addEventListener('touchcancel', cancel);
         propertyDetailDrawer.addEventListener('touchend', event => {
             if (!start) return;
             const dx = event.changedTouches[0].clientX - start.clientX;
-            const dy = Math.abs(event.changedTouches[0].clientY - start.clientY);
-            start = null;
-            if (event.touches.length || dx < 72 || dx < dy * 1.5) return;
+            const dy = event.changedTouches[0].clientY - start.clientY;
+            cancel();
+            if (event.touches.length) return;
+            if (mode === 'down') {
+                if (dy < 80 || dy < Math.abs(dx) * 1.5) return;
+            } else if (Math.abs(dx) < Math.abs(dy) * 1.5 ||
+                (mode === 'photo' ? Math.abs(dx) < 42 : dx < 72)) return;
             if (event.cancelable) event.preventDefault();
-            closePropertyDrawer();
+            if (mode === 'photo') stepPhoto(dx < 0 ? 1 : -1);
+            else closePropertyDrawer();
         }, { passive: false });
     }
 
@@ -3427,7 +3485,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Add matching property addresses
         if (q.length >= 2) {
-            allProperties.filter(p => p.address.toLowerCase().includes(q) || p.city.toLowerCase().includes(q)).slice(0, 5).forEach(p => {
+            allProperties.filter(p => p._hidden === filterState.hiddenOnly && (p.address.toLowerCase().includes(q) || p.city.toLowerCase().includes(q))).slice(0, 5).forEach(p => {
                 commands.push({
                     category: 'Property Result',
                     title: `${p.address}, ${p.city} ($${p.price.toLocaleString()})`,
@@ -3573,7 +3631,7 @@ document.addEventListener('DOMContentLoaded', () => {
         normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
         normalized.city = typeof state.city === 'string' && (state.city === 'all' || allProperties.some(p => p._cityLower === state.city.toLowerCase())) ? state.city.toLowerCase() : 'all';
         normalized.search = typeof state.search === 'string' ? state.search.slice(0, 1000) : '';
-        for (const key of ['favoritesOnly', 'fiberOnly']) normalized[key] = state[key] === true;
+        for (const key of ['favoritesOnly', 'fiberOnly', 'hiddenOnly']) normalized[key] = state[key] === true;
         if (['all', 'fiber', 'gigabit'].includes(state.broadbandType)) normalized.broadbandType = state.broadbandType;
         if (['smart_score', 'default', 'price_asc', 'price_desc', 'price_per_sqft_asc', 'sqft_desc', 'lot_desc', 'year_desc', 'rating_desc'].includes(state.sortBy)) normalized.sortBy = state.sortBy;
         return normalized;
@@ -3675,6 +3733,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.maxPpsqft < FILTER_DEFAULTS.maxPpsqft) params.set('maxPpsqft', filterState.maxPpsqft);
         if (filterState.minRating > 0) params.set('minRating', filterState.minRating);
         if (filterState.favoritesOnly) params.set('favorites', '1');
+        if (filterState.hiddenOnly) params.set('hidden', '1');
         if (filterState.fiberOnly) params.set('fiber', '1');
         if (filterState.broadbandType && filterState.broadbandType !== 'all') params.set('broadband', filterState.broadbandType);
         if (filterState.sortBy !== 'smart_score') params.set('sort', filterState.sortBy);
@@ -3697,6 +3756,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (params.has(param)) state[key] = params.get(param);
         }
         state.favoritesOnly = params.get('favorites') === '1';
+        state.hiddenOnly = params.get('hidden') === '1';
         state.fiberOnly = params.get('fiber') === '1';
         Object.assign(filterState, normalizeFilterState(state));
         syncFilterControls();
@@ -4680,6 +4740,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Shortlist Filter Toggle
+        filterHiddenToggle.addEventListener('change', () => {
+            filterState.hiddenOnly = filterHiddenToggle.checked;
+            if (filterState.hiddenOnly && activeView !== 'grid') setViewMode('grid', false);
+            applyFilters();
+        });
         if (filterFavoritesToggle) {
             filterFavoritesToggle.addEventListener('change', (e) => {
                 filterState.favoritesOnly = e.target.checked;
@@ -4689,6 +4754,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (favoritesBadgeBtn && filterFavoritesToggle) {
             favoritesBadgeBtn.addEventListener('click', () => {
                 filterFavoritesToggle.checked = !filterFavoritesToggle.checked;
+                filterState.hiddenOnly = false;
                 filterState.favoritesOnly = filterFavoritesToggle.checked;
                 applyFilters();
             });
@@ -4947,7 +5013,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnMapResetView) btnMapResetView.addEventListener('click', resetWashingtonView);
 
         // Drawer Controls
-        setupDrawerBackGesture();
+        drawerHideHome.addEventListener('click', () => {
+            const prop = getPropertyById(selectedPropId);
+            if (prop) setHomeHidden(prop, !prop._hidden);
+        });
+        setupDrawerGestures(stepDrawerPhoto);
         window.addEventListener('popstate', event => {
             if (event.state?.whsListing) openPropertyDrawer(event.state.whsListing);
             else closePropertyDrawer();
@@ -5250,6 +5320,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const registry = getUserDataRegistry();
             allProperties.forEach(property => {
                 const data = registry[property.id];
+                property._hidden = data?.hidden === true;
+                if (selectedPropId === property.id) drawerHideHome.textContent = property._hidden ? 'Restore home' : 'Hide home';
                 if (!data) return;
                 if (typeof data.favorite === 'boolean') property.favorite = data.favorite;
                 if (Number.isInteger(data.rating) && data.rating >= 0 && data.rating <= 5) property.rating = data.rating;
