@@ -2,11 +2,16 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { execFileSync } = require('node:child_process');
 const { performance } = require('node:perf_hooks');
 const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 const listings = JSON.parse(readFileSync(join(__dirname, '..', 'properties.json'), 'utf8'));
+test('price distribution covers boundary and above-cap homes without double counting', () => {
+    const ctx = vm.createContext({});
+    vm.runInContext(fn(source, 'priceBuckets'), ctx);
+    const rows = [199999, 200000, 474999, 475000, 750000, 790000, NaN].map(price => ({price}));
+    assert.deepEqual([...ctx.priceBuckets(rows, 200000, 750000, 2)], [2, 3]);
+});
 function fn(text, name) {
     const functions = [...text.matchAll(/^    (?:async )?function (\w+)\(/gm)];
     const index = functions.findIndex(m => m[1] === name);
@@ -18,7 +23,7 @@ function context(text = source) {
     const ctx = vm.createContext({ performance, allProperties: listings.map(p => ({ ...p,
         _cityLower: p.city.toLowerCase(), _ppsqft: Math.round(p.price / Math.max(1, p.sqft)),
         _searchCorpus: `${p.address} ${p.city} ${p.zip} ${p.description} ${p.user_notes || ''}`.toLowerCase(),
-    })), filteredProperties: [], cityMedians: {}, marketMedians: {},
+    })), filteredProperties: [], matchesInSourceOrder: [], cityMedians: {}, marketMedians: {},
     scoreWeights: { ppsqft: 30, sqft: 15, lot: 15, garage: 10, year: 10, hoa: 10, rating: 10 },
     updateDualRangeTracks: noop, renderGalleryCards: noop, renderActiveFilterTags: noop,
     updateHeaderAndMarketStats: noop, renderDealsView: noop, renderAnalytics: noop, renderOddFinds: noop, syncStateToUrl: noop,
@@ -160,8 +165,7 @@ test('unverified metrics never produce deal advantages or positive value signals
     }
 });
 
-test('record baseline and current filtering/scoring/sorting throughput', t => {
-    const baseline = execFileSync('git', ['show', 'HEAD:app.js'], { encoding: 'utf8', maxBuffer: 1000000 });
+test('record filtering/scoring/sorting throughput', t => {
     const measure = text => {
         const ctx = context(text);
         vm.runInContext(`var durations = []; for (var i = 0; i < 30; i++) {
@@ -170,11 +174,10 @@ test('record baseline and current filtering/scoring/sorting throughput', t => {
         } durations.sort((a,b) => a-b);`, ctx);
         return ctx.durations[Math.floor(ctx.durations.length / 2)].toFixed(2);
     };
-    t.diagnostic(`4,225 listings, median of 20 warmed runs, rendering stubbed: baseline ${measure(baseline)}ms; current ${measure(source)}ms`);
+    t.diagnostic(`${listings.length} listings, median of 20 warmed runs, rendering stubbed: ${measure(source)}ms`);
 });
 
-test('record baseline and memoized deal evaluation throughput', t => {
-    const baseline = execFileSync('git', ['show', 'HEAD:app.js'], { encoding: 'utf8', maxBuffer: 1000000 });
+test('record memoized deal evaluation throughput', t => {
     const measure = text => {
         const ctx = context(text);
         vm.runInContext(`var durations = []; for (var i = 0; i < 30; i++) {
@@ -184,14 +187,14 @@ test('record baseline and memoized deal evaluation throughput', t => {
         } durations.sort((a,b) => a-b);`, ctx);
         return ctx.durations[Math.floor(ctx.durations.length / 2)].toFixed(2);
     };
-    t.diagnostic(`4,225 listings, median of 20 warmed runs, no DOM: baseline ${measure(baseline)}ms; current ${measure(source)}ms`);
+    t.diagnostic(`${listings.length} listings, median of 20 warmed runs, no DOM: ${measure(source)}ms`);
 });
 
 test('quickselect medians match full sort on odd/even sets and lazy search builds corpus on demand', () => {
     const ctx = vm.createContext({
         performance,
         allProperties: listings.map(p => ({ ...p, _cityLower: p.city.toLowerCase(), _ppsqft: Math.round(p.price / Math.max(1, p.sqft)) })),
-        filteredProperties: [], cityMedians: {}, marketMedians: {},
+        filteredProperties: [], matchesInSourceOrder: [], cityMedians: {}, marketMedians: {},
         scoreWeights: { ppsqft: 30, sqft: 15, lot: 15, garage: 10, year: 10, hoa: 10, rating: 10 },
         updateDualRangeTracks() {}, renderGalleryCards() {}, renderActiveFilterTags() {},
         updateHeaderAndMarketStats() {}, renderDealsView() {}, renderOddFinds() {}, syncStateToUrl() {},
@@ -203,13 +206,13 @@ test('quickselect medians match full sort on odd/even sets and lazy search build
     vm.runInContext(['hasListingMetric', 'computeMarketMedians', 'computeMarketStats', 'computeSmartScore', 'findSimilarHomes', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(source, name)).join('\n'), ctx);
 
-    // Quickselect median parity on odd (4225) and even (4224) datasets
+    // Consecutive sizes guarantee both parities after each snapshot refresh.
     const exactMed = arr => {
         const s = [...arr].sort((a, b) => a - b);
         const m = Math.floor(s.length / 2);
         return Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2);
     };
-    for (const subset of [ctx.allProperties, ctx.allProperties.slice(0, 4224)]) {
+    for (const subset of [ctx.allProperties, ctx.allProperties.slice(0, -1)]) {
         const st = ctx.computeMarketStats(subset);
         assert.equal(st.medPrice, exactMed(subset.map(p => p.price)));
         const sqfts = subset.filter(p => !p.unknown_fields.includes('sqft') && p.sqft > 0).map(p => p.sqft);
@@ -231,4 +234,20 @@ test('quickselect medians match full sort on odd/even sets and lazy search build
     const similar = ctx.findSimilarHomes(target, 4);
     assert.equal(similar.length, 4);
     assert.ok(similar.every(p => p.id !== target.id));
+});
+
+test('changing sort preserves the filtered set and restores discovery order without recalculating stats', () => {
+    const ctx = context();
+    ctx.filterState.city = listings[0].city.toLowerCase();
+    ctx.filterState.sortBy = 'default';
+    ctx.applyFilters();
+    const original = ctx.filteredProperties.map(p => p.id);
+    assert.ok(original.length > 1);
+    ctx.sortDropdown = {};
+    ctx.updateHeaderAndMarketStats = () => assert.fail('unnecessary recomputation');
+    vm.runInContext(fn(source, 'changeSort'), ctx);
+    ctx.changeSort('price_desc');
+    assert.equal(ctx.filteredProperties[0].price, Math.max(...ctx.filteredProperties.map(p => p.price)));
+    ctx.changeSort('default');
+    assert.deepEqual(ctx.filteredProperties.map(p => p.id), original);
 });

@@ -2,11 +2,12 @@ services:
   - type: web
     name: washington-house-finder
     env: python
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements-runtime.txt && pip check && python validate_data.py
+    healthCheckPath: /api/health
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
     plan: free
     envVars:
       - key: WHS_READ_ONLY
         value: "1"
       - key: PYTHON_VERSION
-        value: 3.12.0
+        value: 3.12.13

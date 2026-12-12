@@ -16,10 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_DENSITY_KEY = 'wa_home_search_density_v1';
     const STORAGE_USER_DATA_KEY = 'wa_home_search_userdata_v1';
     const STORAGE_COMPARE_KEY = 'wa_home_search_compare_v1';
-    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
     const API_CANDIDATE = window.location.protocol.startsWith('http')
-        && !window.location.hostname.endsWith('.github.io')
-        && (!isLocalHost || ['', '5000', '8000'].includes(window.location.port));
+        && !!document.querySelector('meta[name="whs-api"][content="enabled"]');
     let API_WRITES_ENABLED = false;
     let scraperAvailable = false;
     let backendCapabilitiesPromise = null;
@@ -54,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let allProperties = [];
     let propertyById = new Map();
     let filteredProperties = [];
+    let matchesInSourceOrder = [];
     let activePhotoIndices = {}; // propId -> current image index
     let comparisonSet = new Set(); // Set of propIds (max 4)
     let activeView = 'grid'; // 'split' | 'grid' | 'map' | 'deals' | 'analytics' | 'odd'
@@ -344,6 +343,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const sortDropdown = document.getElementById('sort-dropdown');
 
     // Market Quick Stats
+    const toolbarMedian = document.getElementById('toolbar-median');
+    const tourStart = document.getElementById('start-tour');
+    const toolbarUnitPrice = document.getElementById('toolbar-unit-price');
     const marketAvgPrice = document.getElementById('market-avg-price');
     const marketAvgPpsqft = document.getElementById('market-avg-ppsqft');
     const marketAvgSqft = document.getElementById('market-avg-sqft');
@@ -362,13 +364,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnOpenScraper = document.getElementById('btn-open-scraper');
 
     // Workspace & View Tabs
+    const viewControls = Array.from(document.querySelectorAll('.view-tab-btn[data-view]'), tab => ({
+        mode: tab.dataset.view,
+        tab,
+        mobile: document.getElementById(`mob-nav-${tab.dataset.view}`)
+    }));
+    const workspaceTitle = document.getElementById('workspace-title');
     const workspaceViewport = document.getElementById('workspace-viewport');
-    const viewTabSplit = document.getElementById('view-tab-split');
-    const viewTabGrid = document.getElementById('view-tab-grid');
-    const viewTabMap = document.getElementById('view-tab-map');
-    const viewTabDeals = document.getElementById('view-tab-deals');
-    const viewTabAnalytics = document.getElementById('view-tab-analytics');
-    const viewTabOdd = document.getElementById('view-tab-odd');
     const oddFindsGrid = document.getElementById('odd-finds-grid');
     const oddFindsCount = document.getElementById('odd-finds-count');
     const oddFindsEmpty = document.getElementById('odd-finds-empty');
@@ -527,12 +529,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnMobileFilters = document.getElementById('btn-mobile-filters');
     const btnMobileSidebarClose = document.getElementById('btn-mobile-sidebar-close');
     const sidebarBackdrop = document.getElementById('sidebar-backdrop');
-    const mobNavSplit = document.getElementById('mob-nav-split');
-    const mobNavGrid = document.getElementById('mob-nav-grid');
-    const mobNavMap = document.getElementById('mob-nav-map');
-    const mobNavDeals = document.getElementById('mob-nav-deals');
-    const mobNavAnalytics = document.getElementById('mob-nav-analytics');
-    const mobNavOdd = document.getElementById('mob-nav-odd');
     const mobNavFilters = document.getElementById('mob-nav-filters');
     const mobileMapPreviewCard = document.getElementById('mobile-map-preview-card');
     const mobilePreviewContent = document.getElementById('mobile-preview-content');
@@ -1441,7 +1437,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (generation !== loadGeneration) return;
 
-            if (isLocalHost && backendCapabilitiesPromise) {
+            if (API_CANDIDATE && backendCapabilitiesPromise) {
                 await backendCapabilitiesPromise;
                 if (generation !== loadGeneration) return;
             }
@@ -1461,6 +1457,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             allProperties = data;
+            renderPriceHistogram(data);
             updateDatasetNotice();
             propertyById = new Map();
             oddFindsCache.clear();
@@ -1506,11 +1503,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const dates = [...new Set(allProperties.map(p => p.snapshot_date).filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value || '')))].sort();
         const formatDate = value => {
             const date = new Date(`${value}T00:00:00Z`);
-            return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+            return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
         };
         const dateLabel = dates.length ? dates.length === 1 ? `Recorded ${formatDate(dates[0])}`
             : `Mixed snapshots: ${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : 'Snapshot date unavailable';
-        notice.textContent = `${allProperties.length.toLocaleString()} saved listings · ${new Set(allProperties.map(p => p.city)).size} cities · ${dateLabel}. Partial snapshot; verify price and availability at the source. Unreported specs are Unknown. *Est. payments assume $0 for unknown HOA and exclude PMI.`;
+        const cities = new Set(allProperties.map(p => p.city)).size;
+        const summary = document.getElementById('snapshot-summary');
+        if (summary) summary.textContent = `${cities} cities · ${dateLabel}`;
+        notice.textContent = `${allProperties.length.toLocaleString()} saved listings · ${cities} cities · ${dateLabel}. Partial snapshot; verify price and availability at the source. Unreported specs are Unknown. *Est. payments assume $0 for unknown HOA and exclude PMI.`;
     }
 
     function populateCityDropdown() {
@@ -1533,6 +1533,38 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Filtering, Sorting & Search Engine
     // -------------------------------------------------------------------------
+    function priceBuckets(listings, minimum, maximum, count) {
+        const bins = Array(count).fill(0);
+        const width = (maximum - minimum) / count;
+        for (const { price } of listings) {
+            if (!Number.isFinite(price) || price < minimum) continue;
+            // The maximum slider position includes higher-priced listings.
+            bins[Math.min(count - 1, Math.floor((price - minimum) / width))]++;
+        }
+        return bins;
+    }
+
+    function renderPriceHistogram(listings) {
+        const chart = document.getElementById('price-histogram');
+        const min = Number(priceMinSlider.min);
+        const max = Number(priceMaxSlider.max);
+        const bins = priceBuckets(listings, min, max, 44);
+        const step = (max - min) / bins.length;
+        const peak = Math.max(...bins);
+        const bars = bins.map((count, i) => {
+            const bar = document.createElement('span');
+            const start = min + i * step;
+            const label = i === bins.length - 1
+                ? `$${fmtInt(start)}+`
+                : `$${fmtInt(start)}–$${fmtInt(start + step - 1)}`;
+            bar.title = `${label} · ${count} homes across the snapshot`;
+            bar.style.height = `${100 * count / (peak || 1)}%`;
+            return bar;
+        });
+        chart.setAttribute('aria-label', peak ? 'Most common price range: ' + bars[bins.indexOf(peak)].title : 'No prices available');
+        chart.replaceChildren(...bars);
+    }
+
     function updateDualRangeTracks() {
         [[priceMinSlider, priceMaxSlider], [sqftMinSlider, sqftMaxSlider]].forEach(([lower, upper]) => {
             if (!lower || !upper) return;
@@ -1626,7 +1658,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        // Sort Properties
+        // Keep the source order for stable ties and the Discovery option.
+        matchesInSourceOrder = filteredProperties.slice();
         sortFilteredProperties();
 
         // Render UI
@@ -1648,6 +1681,20 @@ document.addEventListener('DOMContentLoaded', () => {
         updateHeaderAndMarketStats();
         if (activeView === 'deals') renderDealsView();
         if (activeView === 'odd') renderOddFinds();
+        syncStateToUrl();
+    }
+
+    function changeSort(sortBy) {
+        filterState.sortBy = sortBy;
+        sortDropdown.value = sortBy;
+        if (activeView !== 'grid' && activeView !== 'split') {
+            applyFilters();
+            return;
+        }
+        // Order alone cannot affect map membership, scores, tags or medians.
+        filteredProperties = matchesInSourceOrder.slice();
+        sortFilteredProperties();
+        renderGalleryCards(true);
         syncStateToUrl();
     }
 
@@ -1729,157 +1776,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 orderedCards.push(previous);
                 return;
             }
-            const card = document.createElement('article');
-            card.className = 'property-card';
-            card.id = `card-${p.id}`;
-            card.setAttribute('tabindex', '0');
-            card.setAttribute('role', 'group');
-            card._listing = p;
-            card._renderKey = renderKey;
-            card._broadbandVersion = broadbandVersion;
-            card.setAttribute('aria-label', `${p.address}, ${p.city}, WA. Listing price $${fmt(p.price)}`);
-
-            const photoIdx = activePhotoIndices[p.id] || 0;
-            const currentPhoto = safePhotoSrc(p.photos[photoIdx], 600);
-            const totalPhotos = p.photos.length || 1;
-            const hasSqft = hasListingMetric(p, 'sqft') && p.sqft > 0;
-            const hasLot = hasListingMetric(p, 'lot_sqft');
-            const hasYear = hasListingMetric(p, 'year_built');
-            const hasHoa = hasListingMetric(p, 'hoa');
-            const hasGarage = hasListingMetric(p, 'garage');
-            const ppsqft = hasSqft ? Math.round(p.price / p.sqft) : 0;
-            const estMonthly = calculateEstimatedMonthly(p.price, p.hoa);
-            const isCompared = comparisonSet.has(p.id);
-            const scoreVal = p._score ? p._score.total : 80;
-            const signals = calculateValueSignals(p);
-            const dealEval = computeExecutiveDealEvaluation(p);
-            const isTopDeal = dealEval && dealEval.dealScore >= 85;
-
-            let starsHtml = '';
-            for (let i = 1; i <= 5; i++) {
-                const filledClass = i <= (p.rating || 0) ? 'filled' : '';
-                starsHtml += `<button class="star ${filledClass}" data-rate="${i}" title="Rate ${i} stars" aria-label="Rate ${i} stars" aria-pressed="${i === (p.rating || 0)}">★</button>`;
-            }
-
-            let signalsHtml = '';
-            signals.filter(s => s.label.includes('median')).forEach(s => {
-                signalsHtml += `<span class="chip chip-signal-${s.type}">${s.label}</span>`;
-            });
-
-            const acres = hasLot ? (p.lot_sqft / 43560).toFixed(2) : '';
-            const safeAddr = escapeHtml(p.address);
-            const safeCity = escapeHtml(p.city);
-            const safeZip = escapeHtml(p.zip || '');
-            const safeFccUrl = safeUrl(getRegionalBroadbandDetails(p).fccMapUrl);
-            const svUrl = (p.latitude && p.longitude)
-                ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.latitude},${p.longitude}`
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.address}, ${p.city}, WA ${p.zip || ''}`.trim())}`;
-
-            card.innerHTML = `
-                <div class="card-media">
-                    <img src="${currentPhoto}" alt="${safeAddr}" class="card-img" id="img-${p.id}" loading="lazy" decoding="async" width="600" height="375" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
-                    <div class="card-media-tags-top">
-                        <span class="card-city-badge">${safeCity}, WA</span>
-                        ${isTopDeal ? `<span class="card-deal-badge" title="${escapeHtml(dealEval.gradeLabel)}">TOP DEAL</span>` : ''}
-                    </div>
-                    <span class="card-score-badge mono" title="Smart Shortlist Score: ${scoreVal}/100">Score ${scoreVal}</span>
-
-                    <button class="card-favorite-btn ${p.favorite ? 'favorited' : ''}" data-id="${p.id}" title="${p.favorite ? 'Remove from shortlist' : 'Save to shortlist'}" aria-label="Toggle favorite" aria-pressed="${!!p.favorite}">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="${p.favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
-                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                    </button>
-
-                    ${totalPhotos > 1 ? `
-                        <button class="card-nav-arrow prev" data-id="${p.id}" data-dir="-1" title="Previous photo" aria-label="Previous photo">‹</button>
-                        <button class="card-nav-arrow next" data-id="${p.id}" data-dir="1" title="Next photo" aria-label="Next photo">›</button>
-                        <div class="card-photo-counter" id="counter-${p.id}">
-                            <span>${photoIdx + 1}/${totalPhotos}</span>
-                        </div>
-                    ` : ''}
-                </div>
-
-                <div class="card-body">
-                    <div class="card-price-row">
-                        <span class="card-price mono">$${fmt(p.price)}</span>
-                        <button type="button" class="card-mortgage-badge mono" data-id="${p.id}" title="${hasHoa ? 'View payment assumptions and breakdown' : 'Estimate assumes $0 HOA because dues are unknown'}">Est. $${fmt(estMonthly.total)}/mo${hasHoa ? '' : '*'}</button>
-                    </div>
-
-                    <div class="card-address-block">
-                        <strong class="card-street" title="${safeAddr}">${safeAddr}</strong>
-                        <div class="card-city-row">
-                            <span class="card-city-zip">${safeCity}, WA ${safeZip}</span>
-                            <a class="listing-source-link" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${safeAddr} on Realtor.com (opens in a new tab)">Realtor.com ↗</a>
-                        </div>
-                    </div>
-
-                    <div class="card-specs-grid">
-                        <div class="spec-item">
-                            <span class="spec-val mono${hasListingMetric(p, 'beds') ? '' : ' is-unknown'}">${listingMetric(p, 'beds')}</span>
-                            <span class="spec-lbl">Beds</span>
-                        </div>
-                        <div class="spec-item">
-                            <span class="spec-val mono${hasListingMetric(p, 'baths') ? '' : ' is-unknown'}">${listingMetric(p, 'baths')}</span>
-                            <span class="spec-lbl">Baths</span>
-                        </div>
-                        <div class="spec-item">
-                            <span class="spec-val mono${hasSqft ? '' : ' is-unknown'}">${listingMetric(p, 'sqft')}</span>
-                            <span class="spec-lbl">SqFt</span>
-                        </div>
-                        <div class="spec-item">
-                            <span class="spec-val mono${hasGarage ? '' : ' is-unknown'}">${listingMetric(p, 'garage', ' Car')}</span>
-                            <span class="spec-lbl">Garage</span>
-                        </div>
-                    </div>
-
-                    <dl class="card-research-facts">
-                        <div><dt>Price / sqft</dt><dd class="mono${hasSqft ? '' : ' is-unknown'}">${hasSqft ? `$${ppsqft}` : 'Unknown'}</dd></div>
-                        <div title="${listingMetric(p, 'lot_sqft', ' sqft')}"><dt>Lot size</dt><dd class="mono${hasLot ? '' : ' is-unknown'}">${hasLot ? `${acres} ac` : 'Unknown'}</dd></div>
-                        <div><dt>Year built</dt><dd class="mono${hasYear ? '' : ' is-unknown'}">${listingMetric(p, 'year_built')}</dd></div>
-                        <div><dt>HOA / mo</dt><dd class="mono${hasHoa ? '' : ' is-unknown'}">${hasHoa ? `$${fmt(p.hoa)}` : 'Unknown'}</dd></div>
-                    </dl>
-                    ${signalsHtml ? `<div class="card-value-signals">${signalsHtml}</div>` : ''}
-
-                    ${renderCardBroadbandHtml(p)}
-
-                    <div class="card-user-meta">
-                        <div class="card-star-rating" data-id="${p.id}" title="Set rating">
-                            ${starsHtml}
-                        </div>
-                        <div class="card-utility-links">
-                            <a href="${safeFccUrl}" target="_blank" rel="noopener noreferrer" class="card-fcc-action-btn" onclick="event.stopPropagation();" title="Open ${safeAddr} on official FCC National Broadband Map">FCC ↗</a>
-                            <a href="${safeUrl(svUrl)}" target="_blank" rel="noopener noreferrer" class="card-fcc-action-btn card-sv-action-btn" onclick="event.stopPropagation();" title="Inspect utility pole and exterior ONT in Google Street View">SV ↗</a>
-                            <button class="card-note-trigger ${p.user_notes ? 'has-note' : ''}" data-id="${p.id}" title="Edit private notes">
-                                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                <span>Note</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="card-actions">
-                        <label class="compare-checkbox-label">
-                            <input type="checkbox" class="compare-check" data-id="${p.id}" ${isCompared ? 'checked' : ''}>
-                            <span>Compare</span>
-                        </label>
-                        <button class="btn btn-primary btn-sm card-view-drawer-btn" data-id="${p.id}">
-                            View Details
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            if (typeof card.querySelector === 'function') {
-                const favBtn = card.querySelector('.card-favorite-btn');
-                card._refs = {
-                    favorite: favBtn,
-                    favoriteSvg: favBtn?.querySelector?.('svg') || null,
-                    stars: card.querySelectorAll ? [...card.querySelectorAll('.star')] : [],
-                    note: card.querySelector('.card-note-trigger'),
-                    score: card.querySelector('.card-score-badge'),
-                    mortgage: card.querySelector('.card-mortgage-badge')
-                };
-            }
-
+            const card = createListingCard(p, renderKey, fmt);
             orderedCards.push(card);
         });
 
@@ -1908,6 +1805,170 @@ document.addEventListener('DOMContentLoaded', () => {
         cardsGrid.dataset.renderMs = (performance.now() - started).toFixed(2);
     }
 
+    function createListingCard(p, renderKey, fmt) {
+        const card = document.createElement('article');
+        card.className = 'property-card';
+        card.id = `card-${p.id}`;
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('role', 'group');
+        card._listing = p;
+        card._renderKey = renderKey;
+        card._broadbandVersion = broadbandVersion;
+        card.setAttribute('aria-label', `${p.address}, ${p.city}, WA. Listing price $${fmt(p.price)}`);
+
+        const photoIdx = activePhotoIndices[p.id] || 0;
+        const currentPhoto = safePhotoSrc(p.photos[photoIdx], 600);
+        const totalPhotos = p.photos.length || 1;
+        const hasSqft = hasListingMetric(p, 'sqft') && p.sqft > 0;
+        const hasLot = hasListingMetric(p, 'lot_sqft');
+        const hasYear = hasListingMetric(p, 'year_built');
+        const hasHoa = hasListingMetric(p, 'hoa');
+        const hasGarage = hasListingMetric(p, 'garage');
+        const ppsqft = hasSqft ? Math.round(p.price / p.sqft) : 0;
+        const estMonthly = calculateEstimatedMonthly(p.price, p.hoa);
+        const isCompared = comparisonSet.has(p.id);
+        const scoreVal = p._score?.total ?? '—';
+        const signals = calculateValueSignals(p);
+        const dealEval = computeExecutiveDealEvaluation(p);
+        const isTopDeal = dealEval && dealEval.dealScore >= 85;
+
+        let starsHtml = '';
+        for (let i = 1; i <= 5; i++) {
+            const filledClass = i <= (p.rating || 0) ? 'filled' : '';
+            starsHtml += `<button class="star ${filledClass}" data-rate="${i}" title="Rate ${i} stars" aria-label="Rate ${i} stars" aria-pressed="${i === (p.rating || 0)}">★</button>`;
+        }
+
+        let signalsHtml = '';
+        signals.filter(s => s.label.includes('median')).forEach(s => {
+            signalsHtml += `<span class="chip chip-signal-${s.type}">${s.label}</span>`;
+        });
+
+        const acres = hasLot ? (p.lot_sqft / 43560).toFixed(2) : '';
+        const safeAddr = escapeHtml(p.address);
+        const safeCity = escapeHtml(p.city);
+        const safeZip = escapeHtml(p.zip || '');
+        const safeFccUrl = safeUrl(getRegionalBroadbandDetails(p).fccMapUrl);
+        const svUrl = (p.latitude && p.longitude)
+            ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.latitude},${p.longitude}`
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.address}, ${p.city}, WA ${p.zip || ''}`.trim())}`;
+
+        card.innerHTML = `
+            <div class="card-media">
+                <img src="${currentPhoto}" alt="${safeAddr}" class="card-img" id="img-${p.id}" loading="lazy" decoding="async" width="600" height="375" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                <div class="card-media-tags-top">
+                    ${isTopDeal ? `<span class="card-deal-badge" title="${escapeHtml(dealEval.gradeLabel)}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9Z M2 9h20M9 9l3 12 3-12-3-6Z"/></svg>Top deal</span>` : ''}
+                </div>
+
+                <button class="card-favorite-btn ${p.favorite ? 'favorited' : ''}" data-id="${p.id}" title="${p.favorite ? 'Remove from shortlist' : 'Save to shortlist'}" aria-label="Toggle favorite" aria-pressed="${!!p.favorite}">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="${p.favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                </button>
+
+                ${totalPhotos > 1 ? `
+                    <button class="card-nav-arrow prev" data-id="${p.id}" data-dir="-1" title="Previous photo" aria-label="Previous photo">‹</button>
+                    <button class="card-nav-arrow next" data-id="${p.id}" data-dir="1" title="Next photo" aria-label="Next photo">›</button>
+                    <button type="button" class="card-photo-counter" aria-label="Tour ${safeAddr}" title="Start tour here" id="counter-${p.id}">
+                        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5l2-3h4l2 3h5v14H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>${photoIdx + 1}/${totalPhotos}</span>
+                    </button>
+                ` : ''}
+                <div class="card-price-row">
+                    <span class="card-price mono">$${fmt(p.price)}</span>
+                    <button type="button" class="card-mortgage-badge mono" data-id="${p.id}" title="${hasHoa ? 'View payment assumptions and breakdown' : 'Estimate assumes $0 HOA because dues are unknown'}">Est. $${fmt(estMonthly.total)}/mo${hasHoa ? '' : '*'}</button>
+                </div>
+
+            </div>
+            <div class="card-body">
+                <div class="card-address-block">
+                    <span class="score-dial mono" style="--score:${p._score?.total ?? 0}%">
+                        <span class="card-score-badge" title="Smart score: ${scoreVal}/100" aria-label="Smart score ${scoreVal}">${scoreVal}</span>
+                        <span>Score</span>
+                    </span>
+                    <strong class="card-street" title="${safeAddr}">${safeAddr}</strong>
+                    <div class="card-city-row">
+                        <span class="card-city-zip">${safeCity}, WA ${safeZip}</span>
+                        <a class="listing-source-link" href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${safeAddr} on Realtor.com (opens in a new tab)">Realtor.com ↗</a>
+                    </div>
+                </div>
+
+                <div class="card-specs-grid">
+                    <div class="spec-item">
+                        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19V5m0 10h20v4m0-4v-4a2 2 0 0 0-2-2h-8v6M5 12h4V8H5Z"/></svg>
+                        <span class="spec-val mono${hasListingMetric(p, 'beds') ? '' : ' is-unknown'}">${listingMetric(p, 'beds')}</span>
+                        <span class="spec-lbl">Beds</span>
+                    </div>
+                    <div class="spec-item">
+                        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20M4 12v3q0 4 4 4h8q4 0 4-4v-3M6 19v2m12-2v2M5 12V5a2 2 0 0 1 4 0l2 2-4 1"/></svg>
+                        <span class="spec-val mono${hasListingMetric(p, 'baths') ? '' : ' is-unknown'}">${listingMetric(p, 'baths')}</span>
+                        <span class="spec-lbl">Baths</span>
+                    </div>
+                    <div class="spec-item">
+                        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M7 17 17 7m-5 0h5v5"/></svg>
+                        <span class="spec-val mono${hasSqft ? '' : ' is-unknown'}">${listingMetric(p, 'sqft')}</span>
+                        <span class="spec-lbl">SqFt</span>
+                    </div>
+                    <div class="spec-item">
+                        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg>
+                        <span class="spec-val mono${hasGarage ? '' : ' is-unknown'}">${listingMetric(p, 'garage')}</span>
+                        <span class="spec-lbl">Garage</span>
+                    </div>
+                </div>
+
+                <dl class="card-research-facts">
+                    <div><dt>Price / sqft</dt><dd class="mono${hasSqft ? '' : ' is-unknown'}">${hasSqft ? `$${ppsqft}` : 'Unknown'}</dd></div>
+                    <div title="${listingMetric(p, 'lot_sqft', ' sqft')}"><dt>Lot size</dt><dd class="mono${hasLot ? '' : ' is-unknown'}">${hasLot ? `${acres} ac` : 'Unknown'}</dd></div>
+                    <div><dt>Year built</dt><dd class="mono${hasYear ? '' : ' is-unknown'}">${listingMetric(p, 'year_built')}</dd></div>
+                    <div><dt>HOA / mo</dt><dd class="mono${hasHoa ? '' : ' is-unknown'}">${hasHoa ? `$${fmt(p.hoa)}` : 'Unknown'}</dd></div>
+                </dl>
+                ${signalsHtml ? `<div class="card-value-signals">${signalsHtml}</div>` : ''}
+
+                <details class="listing-research">
+                    <summary>${renderCardBroadbandHtml(p)}</summary>
+                    <div class="research-links">
+                        <a href="${safeFccUrl}" target="_blank" rel="noopener noreferrer" class="card-fcc-action-btn" title="Open ${safeAddr} on official FCC National Broadband Map">FCC ↗</a>
+                        <a href="${safeUrl(svUrl)}" target="_blank" rel="noopener noreferrer" class="card-fcc-action-btn card-sv-action-btn" title="Inspect utility pole and exterior ONT in Google Street View">Street View ↗</a>
+                    </div>
+                </details>
+
+                <div class="card-user-meta">
+                    <div class="card-star-rating" data-id="${p.id}" title="Set rating">
+                        ${starsHtml}
+                    </div>
+                    <div class="card-utility-links">
+                        <button class="card-note-trigger ${p.user_notes ? 'has-note' : ''}" data-id="${p.id}" title="Edit private notes">
+                            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            <span>Note</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card-actions">
+                    <label class="compare-checkbox-label">
+                        <input type="checkbox" class="compare-check" data-id="${p.id}" ${isCompared ? 'checked' : ''}>
+                        <span>Compare</span>
+                    </label>
+                    <button class="btn btn-primary btn-sm card-view-drawer-btn" data-id="${p.id}">
+                        Details →
+                    </button>
+                </div>
+            </div>
+        `;
+
+        if (typeof card.querySelector === 'function') {
+            const favBtn = card.querySelector('.card-favorite-btn');
+            card._refs = {
+                favorite: favBtn,
+                favoriteSvg: favBtn?.querySelector?.('svg') || null,
+                stars: card.querySelectorAll ? [...card.querySelectorAll('.star')] : [],
+                note: card.querySelector('.card-note-trigger'),
+                score: card.querySelector('.card-score-badge'),
+                mortgage: card.querySelector('.card-mortgage-badge')
+            };
+        }
+
+        return card;
+    }
+
     function updateExistingCard(card, p) {
         if (card._broadbandVersion !== broadbandVersion) {
             const bbEl = card.querySelector('.card-broadband-block');
@@ -1933,8 +1994,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (noteBtn) noteBtn.classList.toggle('has-note', !!p.user_notes);
         const score = refs?.score || card.querySelector('.card-score-badge');
         if (score) {
-            score.textContent = `Score ${p._score?.total || 0}`;
-            score.title = `Smart Shortlist Score: ${p._score?.total || 0}/100`;
+            score.textContent = p._score?.total ?? '—';
+            score.setAttribute('aria-label', `Smart score ${score.textContent}`);
+            score.parentElement.style.setProperty('--score', `${p._score?.total ?? 0}%`);
+            score.title = `Smart Shortlist Score: ${p._score?.total ?? '—'}/100`;
         }
         const mortgage = refs?.mortgage || card.querySelector('.card-mortgage-badge');
         if (mortgage) {
@@ -1975,13 +2038,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const id = card._listing.id;
             const arrow = target.closest('.card-nav-arrow');
             if (arrow) cycleCardPhoto(id, Number(arrow.dataset.dir));
+            else if (target.closest('.card-photo-counter')) openTour(id);
             else if (target.closest('.card-favorite-btn')) toggleFavorite(id);
             else if (target.closest('.card-mortgage-badge')) openMortgageEstimator(id);
             else if (target.closest('.star')) updatePropertyRating(id, Number(target.closest('.star').dataset.rate));
             else if (target.closest('.card-note-trigger')) {
                 openPropertyDrawer(id);
                 drawerNotesTextarea.focus();
-            } else if (!target.closest('a, input, .compare-checkbox-label')) openPropertyDrawer(id);
+            } else if (!target.closest('a, input, details, .compare-checkbox-label')) openPropertyDrawer(id);
         });
         cardsGrid.addEventListener('change', event => {
             const checkbox = event.target.closest('.compare-check');
@@ -2006,14 +2070,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const prop = getPropertyById(propId);
         if (!prop || !prop.photos || prop.photos.length <= 1) return;
 
-        let curIdx = activePhotoIndices[propId] || 0;
-        curIdx = (curIdx + direction + prop.photos.length) % prop.photos.length;
-        activePhotoIndices[propId] = curIdx;
+        const index = activePhotoIndices[propId] || 0;
+        selectListingPhoto(prop, (index + direction + prop.photos.length) % prop.photos.length);
+    }
 
-        const imgEl = document.getElementById(`img-${propId}`);
-        const counterEl = document.getElementById(`counter-${propId}`);
-        if (imgEl) applySafeImgSrc(imgEl, prop.photos[curIdx], 600);
-        if (counterEl) counterEl.innerHTML = `<span>${curIdx + 1}/${prop.photos.length}</span>`;
+    function selectListingPhoto(prop, index, inDrawer = false) {
+        activePhotoIndices[prop.id] = index;
+        const image = document.getElementById(`img-${prop.id}`);
+        const counter = document.getElementById(`counter-${prop.id}`)?.querySelector('span');
+        if (image) applySafeImgSrc(image, prop.photos[index], 600);
+        if (counter) counter.textContent = `${index + 1}/${prop.photos.length}`;
+        if (!inDrawer) return;
+        if (drawerActiveImg) applySafeImgSrc(drawerActiveImg, prop.photos[index]);
+        if (drawerImgCur) drawerImgCur.textContent = index + 1;
+        drawerThumbnailsStrip?.querySelectorAll('.drawer-thumb').forEach((thumb, i) => {
+            thumb.classList.toggle('active', i === index);
+        });
+        preloadAdjacentPhoto(prop.photos, index);
     }
 
     // -------------------------------------------------------------------------
@@ -2159,9 +2232,19 @@ document.addEventListener('DOMContentLoaded', () => {
             medPpsqft: Math.round(medianOf(ppsqfts)),
             medSqft: Math.round(medianOf(sqfts)),
             medLot: Math.round(medianOf(lots)),
+            lotCount: lots.length,
             prices,
             sqfts,
             ppsqfts
+        };
+    }
+
+    function formatMarketMedians(stats) {
+        return {
+            price: stats.prices.length ? `$${stats.medPrice.toLocaleString()}` : 'Unknown',
+            ppsqft: stats.ppsqfts.length ? `$${stats.medPpsqft}/sqft` : 'Unknown',
+            sqft: stats.sqfts.length ? `${stats.medSqft.toLocaleString()} sqft` : 'Unknown',
+            lot: stats.lotCount ? `${stats.medLot.toLocaleString()} sqft` : 'Unknown'
         };
     }
 
@@ -2170,21 +2253,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateHeaderAndMarketStats() {
-        if (totalCountBadge) totalCountBadge.textContent = allProperties.length.toLocaleString();
-        if (matchedCountBadge) matchedCountBadge.textContent = filteredProperties.length.toLocaleString();
+        tourStart.disabled = !filteredProperties.length;
+        if (totalCountBadge) totalCountBadge.textContent = String(allProperties.length);
+        if (matchedCountBadge) matchedCountBadge.textContent = String(filteredProperties.length);
         
         let favCount = 0;
         for (let i = 0; i < allProperties.length; i++) {
             if (allProperties[i].favorite) favCount++;
         }
         if (favoritesCountBadge) favoritesCountBadge.textContent = favCount.toLocaleString();
-        if (resultsCountLabel) resultsCountLabel.textContent = `${filteredProperties.length.toLocaleString()} homes matched`;
+        if (resultsCountLabel) resultsCountLabel.textContent = `${filteredProperties.length.toLocaleString()} ${filteredProperties.length === 1 ? "home" : "homes"}`;
 
         const stats = computeMarketStats(filteredProperties);
-        if (marketAvgPrice) marketAvgPrice.textContent = `$${stats.medPrice.toLocaleString()}`;
-        if (marketAvgPpsqft) marketAvgPpsqft.textContent = `$${stats.medPpsqft}/sqft`;
-        if (marketAvgSqft) marketAvgSqft.textContent = `${stats.medSqft.toLocaleString()} sqft`;
-        if (marketAvgLot) marketAvgLot.textContent = `${stats.medLot.toLocaleString()} sqft`;
+        const medians = formatMarketMedians(stats);
+        toolbarMedian.textContent = medians.price;
+        toolbarUnitPrice.textContent = medians.ppsqft === 'Unknown' ? 'Unknown $/sqft' : medians.ppsqft;
+        if (marketAvgPrice) marketAvgPrice.textContent = medians.price;
+        if (marketAvgPpsqft) marketAvgPpsqft.textContent = medians.ppsqft;
+        if (marketAvgSqft) marketAvgSqft.textContent = medians.sqft;
+        if (marketAvgLot) marketAvgLot.textContent = medians.lot;
 
         if (activeView === 'analytics') {
             renderAnalyticsView(filteredProperties, stats);
@@ -3058,6 +3145,22 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Analytics View Renderer (Reactive to active filters)
     // -------------------------------------------------------------------------
+    function renderCityComparison(body, byCity, total) {
+        const groups = [...byCity].sort(([a, left], [b, right]) =>
+            right.length - left.length || a.localeCompare(b));
+        const maxCount = groups[0]?.[1].length || 1;
+        body.innerHTML = groups.map(([city, homes]) => {
+            const median = formatMarketMedians(computeMarketStats(homes));
+            const share = (100 * homes.length / total).toFixed(1);
+            const label = escapeHtml(city);
+            return `<tr>
+                <th scope="row"><button type="button" data-city="${escapeHtml(city.toLowerCase())}">${label} ↗</button></th>
+                <td><span class="city-count"><span class="dist-track"><span class="dist-fill" style="width:${100 * homes.length / maxCount}%"></span></span>${homes.length.toLocaleString()}</span></td>
+                <td>${share}%</td><td>${median.price}</td><td>${median.ppsqft}</td><td>${median.sqft}</td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="6">No matching homes. Adjust the filters to compare cities.</td></tr>';
+    }
+
     function renderAnalyticsView(filteredList, stats) {
         const anSampleSize = document.getElementById('an-sample-size');
         const anMedianPrice = document.getElementById('an-median-price');
@@ -3080,7 +3183,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let favs = 0;
         let rated = 0;
         const brackets = { '< $375k': 0, '$375k–$425k': 0, '$425k–$475k': 0, '$475k–$550k': 0, '$550k+': 0 };
-        const cityCounts = {};
+        const byCity = new Map();
         const garageCounts = { '2 Car': 0, '3+ Car': 0, 'Other': 0, 'Unknown': 0 };
         const yearCounts = { 'Pre-1990': 0, '1990–2009': 0, '2010+ (Modern)': 0, 'Unknown': 0 };
 
@@ -3100,7 +3203,8 @@ document.addEventListener('DOMContentLoaded', () => {
             else brackets['$550k+']++;
 
             const city = p.city || 'Other';
-            cityCounts[city] = (cityCounts[city] || 0) + 1;
+            if (!byCity.has(city)) byCity.set(city, []);
+            byCity.get(city).push(p);
 
             if (!hasListingMetric(p, 'garage')) garageCounts['Unknown']++;
             else if (p.garage >= 3) garageCounts['3+ Car']++;
@@ -3114,13 +3218,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (anSampleSize) anSampleSize.textContent = total.toLocaleString();
-        if (anMedianPrice) anMedianPrice.textContent = `$${stats.medPrice.toLocaleString()}`;
-        const meanPrice = total ? Math.round(priceSum / total) : 0;
-        if (anAvgPrice) anAvgPrice.textContent = `$${meanPrice.toLocaleString()}`;
-        if (anPriceRange) anPriceRange.textContent = total ? `$${minPrice.toLocaleString()} – $${maxPrice.toLocaleString()}` : '$0 – $0';
-        if (anAvgPpsqft) anAvgPpsqft.textContent = `$${stats.medPpsqft}/sqft`;
-        if (anMedianSqft) anMedianSqft.textContent = `${stats.medSqft.toLocaleString()} sqft`;
-        if (anMedianLot) anMedianLot.textContent = `${stats.medLot.toLocaleString()} sqft`;
+        const medians = formatMarketMedians(stats);
+        if (anMedianPrice) anMedianPrice.textContent = medians.price;
+        if (anAvgPrice) anAvgPrice.textContent = total ? `$${Math.round(priceSum / total).toLocaleString()}` : 'Unknown';
+        if (anPriceRange) anPriceRange.textContent = total ? `$${minPrice.toLocaleString()} – $${maxPrice.toLocaleString()}` : 'Unknown';
+        if (anAvgPpsqft) anAvgPpsqft.textContent = medians.ppsqft;
+        if (anMedianSqft) anMedianSqft.textContent = medians.sqft;
+        if (anMedianLot) anMedianLot.textContent = medians.lot;
         if (anFavCount) anFavCount.textContent = favs.toLocaleString();
         if (anRatedCount) anRatedCount.textContent = rated.toLocaleString();
 
@@ -3150,14 +3254,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         renderBarList(priceDistributionBars, Object.entries(brackets));
 
-        if (cityDistributionList) {
-            const sortedCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]);
-            const visibleCities = sortedCities.slice(0, 10).map(([city, count]) => [`${city}, WA`, count]);
-            const otherCityCount = sortedCities.slice(10).reduce((sum, [, count]) => sum + count, 0);
-            if (otherCityCount > 0) visibleCities.push(['Other cities', otherCityCount]);
-            renderBarList(cityDistributionList, visibleCities, '');
-        }
-
+        renderCityComparison(cityDistributionList, byCity, total);
         renderBarList(garageDistributionList, Object.entries(garageCounts));
         renderBarList(yearDistributionList, Object.entries(yearCounts));
     }
@@ -3190,9 +3287,9 @@ document.addEventListener('DOMContentLoaded', () => {
             { category: 'Filters', title: 'Show Saved Shortlist Properties Only', action: () => { filterState.favoritesOnly = true; filterFavoritesToggle.checked = true; applyFilters(); }, badge: 'F' },
             { category: 'Filters', title: 'Filter for Cities with Fiber Coverage', action: () => { filterState.fiberOnly = true; if (filterFiberToggle) filterFiberToggle.checked = true; if (broadbandFilter) broadbandFilter.value = 'fiber'; applyFilters(); }, badge: 'FIBER' },
             { category: 'Filters', title: 'Reset All Search Filters to Default', action: () => resetAllFilters(), badge: 'R' },
-            { category: 'Sorting', title: 'Sort by Smart Shortlist Score', action: () => { filterState.sortBy = 'smart_score'; sortDropdown.value = 'smart_score'; applyFilters(); } },
-            { category: 'Sorting', title: 'Sort by Price: Low to High', action: () => { filterState.sortBy = 'price_asc'; sortDropdown.value = 'price_asc'; applyFilters(); } },
-            { category: 'Sorting', title: 'Sort by Price/SqFt: Low to High', action: () => { filterState.sortBy = 'price_per_sqft_asc'; sortDropdown.value = 'price_per_sqft_asc'; applyFilters(); } },
+            { category: 'Sorting', title: 'Sort by Smart Shortlist Score', action: () => { changeSort('smart_score'); } },
+            { category: 'Sorting', title: 'Sort by Price: Low to High', action: () => { changeSort('price_asc'); } },
+            { category: 'Sorting', title: 'Sort by Price/SqFt: Low to High', action: () => { changeSort('price_per_sqft_asc'); } },
             { category: 'Tools', title: 'Tune Smart Score Factor Weights', action: () => openScoringModal() },
             ...(scraperAvailable ? [{ category: 'Tools', title: 'Open Live MLS Scraper Utility', action: () => openScraperModal() }] : []),
             { category: 'Appearance', title: 'Toggle Dark / Light Mode', action: () => toggleTheme() },
@@ -3799,9 +3896,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // View Switcher
     // -------------------------------------------------------------------------
+    function focusGridTab() {
+        const grid = viewControls.find(control => control.mode === 'grid');
+        (window.innerWidth <= 768 ? grid.mobile : grid.tab).focus();
+    }
+
     function setViewMode(mode, shouldRenderView = true) {
-        if (!['split', 'grid', 'map', 'deals', 'analytics', 'odd'].includes(mode)) return;
+        if (!viewControls.some(control => control.mode === mode)) return;
         activeView = mode;
+        workspaceTitle.textContent = ({
+            deals: 'Top deals', analytics: 'Market analytics', odd: 'Odd finds'
+        })[mode] || 'Washington homes';
         // Hidden map bounds must not silently restrict a listings-only search.
         const clearMapBounds = !isMapVisible() && filterState.mapBoundsOnly;
         if (clearMapBounds) {
@@ -3809,42 +3914,25 @@ document.addEventListener('DOMContentLoaded', () => {
             filterState.mapBoundsOnly = false;
             if (mapBoundsFilterToggle) mapBoundsFilterToggle.checked = false;
         }
-        [viewTabSplit, viewTabGrid, viewTabMap, viewTabDeals, viewTabAnalytics, viewTabOdd].filter(Boolean).forEach(btn => {
-            const isActive = btn.dataset.view === mode;
-            btn.classList.toggle('active', isActive);
-            btn.setAttribute('aria-selected', String(isActive));
-        });
+        for (const { mode: key, tab, mobile } of viewControls) {
+            const selected = key === mode;
+            tab.classList.toggle('active', selected);
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            mobile.classList.toggle('active', selected);
+            mobile.setAttribute('aria-pressed', String(selected));
+        }
         workspaceViewport.className = `workspace-viewport view-${mode}`;
         if (shouldRenderView && (mode === 'grid' || mode === 'split') && galleryDirty && !clearMapBounds) {
             renderGalleryCards(galleryNeedsReset);
             galleryDirty = galleryNeedsReset = false;
         }
 
-        if (mode === 'split' && viewTabSplit) viewTabSplit.classList.add('active');
-        if (mode === 'grid' && viewTabGrid) viewTabGrid.classList.add('active');
-        if (mode === 'map' && viewTabMap) viewTabMap.classList.add('active');
-        if (mode === 'deals' && viewTabDeals) {
-            viewTabDeals.classList.add('active');
-            if (shouldRenderView) renderDealsView();
+        if (shouldRenderView && !clearMapBounds) {
+            if (mode === 'deals') renderDealsView();
+            if (mode === 'analytics') renderAnalytics();
+            if (mode === 'odd') renderOddFinds();
         }
-        if (mode === 'analytics' && viewTabAnalytics) {
-            viewTabAnalytics.classList.add('active');
-            if (shouldRenderView) renderAnalytics();
-        }
-        if (mode === 'odd' && shouldRenderView) renderOddFinds();
-
-        // Sync Mobile Bottom Navigation Tabs
-        const mobButtons = [
-            { id: 'split', el: mobNavSplit },
-            { id: 'grid', el: mobNavGrid },
-            { id: 'map', el: mobNavMap },
-            { id: 'deals', el: mobNavDeals },
-            { id: 'analytics', el: mobNavAnalytics },
-            { id: 'odd', el: mobNavOdd }
-        ];
-        mobButtons.forEach(b => {
-            if (b.el) b.el.classList.toggle('active', b.id === mode);
-        });
 
         if (isMapVisible()) {
             initMap();
@@ -4212,7 +4300,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }, true);
     }
 
+    const openTour = createHomeTour({
+        results: () => filteredProperties,
+        snapshot: () => allProperties,
+        median: city => cityMedians[city]?.ppsqft,
+        payment: p => calculateEstimatedMonthly(p.price, p.hoa).total,
+        currentPhoto: id => activePhotoIndices[id] || 0,
+        isCompared: id => comparisonSet.has(id),
+        toggleComparison, toggleFavorite, openPropertyDrawer, listingMetric,
+        listingPpsqftValue, hasListingMetric, applySafeImgSrc, preloadAdjacentPhoto, fmtInt
+    });
+
     function setupEventListeners() {
+        tourStart.addEventListener('click', () => openTour());
         // Search Input
         if (searchInput) {
             searchInput.addEventListener('input', (e) => {
@@ -4238,6 +4338,15 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-payment-settings')?.addEventListener('click', () => {
             const property = getPropertyById(selectedPropId) || filteredProperties[0] || allProperties[0];
             if (property) openMortgageEstimator(property.id);
+        });
+
+        document.getElementById('city-distribution-list').addEventListener('click', event => {
+            const city = event.target.closest('button[data-city]')?.dataset.city;
+            if (!city) return;
+            filterState.city = citySelect.value = city;
+            setViewMode('grid', false);
+            applyFilters();
+            focusGridTab();
         });
 
         // City Selector
@@ -4460,10 +4569,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Sort Dropdown
         if (sortDropdown) {
-            sortDropdown.addEventListener('change', (e) => {
-                filterState.sortBy = e.target.value;
-                applyFilters();
-            });
+            sortDropdown.addEventListener('change', e => changeSort(e.target.value));
         }
 
         // Reset Filter Buttons
@@ -4630,13 +4736,34 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        const panelToggle = document.getElementById('toggle-filter-panel');
+        function showFilterPanel(expanded) {
+            appSidebar.classList.toggle('collapsed', !expanded);
+            panelToggle.setAttribute('aria-expanded', String(expanded));
+            panelToggle.title = expanded ? 'Hide filters' : 'Show filters';
+            if (map && isMapVisible()) requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+        }
+        panelToggle.addEventListener('click', () => showFilterPanel(appSidebar.classList.contains('collapsed')));
+
         // View Tabs
-        if (viewTabSplit) viewTabSplit.addEventListener('click', () => setViewMode('split'));
-        if (viewTabGrid) viewTabGrid.addEventListener('click', () => setViewMode('grid'));
-        if (viewTabMap) viewTabMap.addEventListener('click', () => setViewMode('map'));
-        if (viewTabDeals) viewTabDeals.addEventListener('click', () => setViewMode('deals'));
-        if (viewTabAnalytics) viewTabAnalytics.addEventListener('click', () => setViewMode('analytics'));
-        if (viewTabOdd) viewTabOdd.addEventListener('click', () => setViewMode('odd'));
+        viewControls.forEach(({ mode, tab, mobile }, index) => {
+            const activate = () => setViewMode(mode);
+            tab.addEventListener('click', activate);
+            mobile.addEventListener('click', activate);
+            tab.addEventListener('keydown', event => {
+                const count = viewControls.length;
+                const next = {
+                    ArrowLeft: (index + count - 1) % count,
+                    ArrowRight: (index + 1) % count,
+                    Home: 0,
+                    End: count - 1
+                }[event.key];
+                if (typeof next !== 'number') return;
+                event.preventDefault();
+                viewControls[next].tab.focus();
+                setViewMode(viewControls[next].mode);
+            });
+        });
         btnOddSurprise.addEventListener('click', () => {
             if (!currentOddFinds.length) return;
             const pick = currentOddFinds[Math.floor(Math.random() * currentOddFinds.length)];
@@ -4645,7 +4772,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-odd-reset').addEventListener('click', resetAllFilters);
         document.getElementById('btn-close-map').addEventListener('click', () => {
             setViewMode('grid');
-            (window.innerWidth <= 768 ? mobNavSplit : viewTabSplit).focus();
+            focusGridTab();
         });
 
         // Deals Area Filter Pills
@@ -4688,19 +4815,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!prop || !prop.photos || prop.photos.length <= 1) return;
             let photoIdx = activePhotoIndices[prop.id] || 0;
             photoIdx = (photoIdx + direction + prop.photos.length) % prop.photos.length;
-            activePhotoIndices[prop.id] = photoIdx;
-            if (drawerActiveImg) applySafeImgSrc(drawerActiveImg, prop.photos[photoIdx]);
-            if (drawerImgCur) drawerImgCur.textContent = photoIdx + 1;
-            if (drawerThumbnailsStrip) {
-                drawerThumbnailsStrip.querySelectorAll('.drawer-thumb').forEach((t, i) => {
-                    t.classList.toggle('active', i === photoIdx);
-                });
-            }
-            const cardImg = document.getElementById(`img-${prop.id}`);
-            const cardCounter = document.getElementById(`counter-${prop.id}`);
-            if (cardImg) applySafeImgSrc(cardImg, prop.photos[photoIdx], 600);
-            if (cardCounter) cardCounter.innerHTML = `<span>${photoIdx + 1}/${prop.photos.length}</span>`;
-            preloadAdjacentPhoto(prop.photos, photoIdx);
+            selectListingPhoto(prop, photoIdx, true);
         }
 
         if (btnDrawerImgPrev) {
@@ -4715,16 +4830,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const prop = getPropertyById(selectedPropId);
                 const idx = parseInt(thumb.dataset.idx, 10);
                 if (!prop || !Array.isArray(prop.photos) || !Number.isInteger(idx) || !prop.photos[idx]) return;
-                const src = prop.photos[idx];
-                activePhotoIndices[prop.id] = idx;
-                applySafeImgSrc(drawerActiveImg, src);
-                if (drawerImgCur) drawerImgCur.textContent = idx + 1;
-                drawerThumbnailsStrip.querySelectorAll('.drawer-thumb').forEach((t, i) => t.classList.toggle('active', i === idx));
-                const cardImg = document.getElementById(`img-${prop.id}`);
-                const cardCounter = document.getElementById(`counter-${prop.id}`);
-                if (cardImg) applySafeImgSrc(cardImg, src, 600);
-                if (cardCounter) cardCounter.innerHTML = `<span>${idx + 1}/${prop.photos.length}</span>`;
-                preloadAdjacentPhoto(prop.photos, idx);
+                selectListingPhoto(prop, idx, true);
             };
             drawerThumbnailsStrip.addEventListener('click', (e) => {
                 selectDrawerThumb(e.target.closest('.drawer-thumb'));
@@ -4851,10 +4957,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Ignore typing shortcuts inside inputs
             if (isTyping) return;
+            if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey &&
+                !selectedPropId && !document.querySelector('.modal-backdrop:not(.hidden), .mobile-open')) {
+                openTour();
+                return;
+            }
 
             // Slash '/' key focuses search
             if (e.key === '/' && searchInput) {
                 e.preventDefault();
+                if (window.innerWidth <= 768) openMobileSidebar();
+                else showFilterPanel(true);
                 searchInput.focus();
                 return;
             }
@@ -4920,12 +5033,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mobNavFilters) mobNavFilters.addEventListener('click', openMobileSidebar);
         if (btnCloseMobilePreview) btnCloseMobilePreview.addEventListener('click', hideMobileMapPreview);
 
-        if (mobNavSplit) mobNavSplit.addEventListener('click', () => setViewMode('split'));
-        if (mobNavGrid) mobNavGrid.addEventListener('click', () => setViewMode('grid'));
-        if (mobNavMap) mobNavMap.addEventListener('click', () => setViewMode('map'));
-        if (mobNavDeals) mobNavDeals.addEventListener('click', () => setViewMode('deals'));
-        if (mobNavAnalytics) mobNavAnalytics.addEventListener('click', () => setViewMode('analytics'));
-        if (mobNavOdd) mobNavOdd.addEventListener('click', () => setViewMode('odd'));
     }
 
     // -------------------------------------------------------------------------

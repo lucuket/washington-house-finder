@@ -43,17 +43,17 @@ test('years have no grouping while quantities retain grouping and unknowns stay 
 
 test('map opens on demand, flushes deferred markers, and closing clears its bounds filter', () => {
     const ctx = vm.createContext({
-        activeView: 'grid', galleryDirty: false, galleryNeedsReset: false, workspaceViewport: element(),
+        activeView: 'grid', galleryDirty: false, galleryNeedsReset: false, workspaceViewport: element(), workspaceTitle: element(),
         filterState: { mapBoundsOnly: false }, mapBoundsFilterToggle: { checked: false },
         mapBoundsDebounceTimer: null, clearTimeout() {},
         filteredProperties: [{ id: 'a' }], mapMarkersDirty: true,
         map: null, initCalls: 0, filterCalls: 0, markerCalls: 0,
         requestAnimationFrame: fn => fn(), renderDealsView() {}, renderAnalytics() {}, renderOddFinds() {}, syncStateToUrl() {},
     });
-    for (const [suffix, view] of Object.entries({ Split: 'split', Grid: 'grid', Map: 'map', Deals: 'deals', Analytics: 'analytics', Odd: 'odd' })) {
-        ctx[`viewTab${suffix}`] = element(view);
-        ctx[`mobNav${suffix}`] = element(view);
-    }
+    ctx.viewControls = ['grid', 'split', 'map', 'deals', 'analytics', 'odd'].map(mode => ({
+        mode, tab: element(mode), mobile: element(mode)
+    }));
+    const [, split, , , , odd] = ctx.viewControls;
     vm.runInContext(`
         function initMap() { if (!map) { initCalls++; map = { invalidateSize() {} }; } }
         function applyFilters() { filterCalls++; }
@@ -62,24 +62,30 @@ test('map opens on demand, flushes deferred markers, and closing clears its boun
         ${appFunction('setViewMode')}
     `, ctx);
     ctx.setViewMode('grid');
+    assert.equal(ctx.workspaceTitle.textContent, 'Washington homes');
     assert.equal(ctx.initCalls, 0);
     ctx.setViewMode('split');
     assert.equal(ctx.initCalls, 1);
     assert.equal(ctx.markerCalls, 1);
     assert.equal(ctx.mapMarkersDirty, false);
-    assert.equal(ctx.viewTabSplit.attributes['aria-selected'], 'true');
+    assert.equal(split.tab.attributes['aria-selected'], 'true');
     ctx.setViewMode('map');
     assert.equal(ctx.initCalls, 1);
     assert.equal(ctx.markerCalls, 1);
     ctx.filterState.mapBoundsOnly = ctx.mapBoundsFilterToggle.checked = true;
     ctx.setViewMode('grid');
+    assert.equal(ctx.workspaceTitle.textContent, 'Washington homes');
     assert.equal(ctx.filterState.mapBoundsOnly, false);
     assert.equal(ctx.mapBoundsFilterToggle.checked, false);
     assert.equal(ctx.filterCalls, 1);
     assert.equal(ctx.workspaceViewport.className, 'workspace-viewport view-grid');
     ctx.setViewMode('odd');
-    assert.equal(ctx.viewTabOdd.attributes['aria-selected'], 'true');
-    assert.equal(ctx.mobNavOdd.classList.contains('active'), true);
+    assert.equal(ctx.workspaceTitle.textContent, 'Odd finds');
+    assert.equal(odd.tab.tabIndex, 0);
+    assert.equal(split.tab.tabIndex, -1);
+    assert.equal(odd.mobile.attributes['aria-pressed'], 'true');
+    assert.equal(odd.tab.attributes['aria-selected'], 'true');
+    assert.equal(odd.mobile.classList.contains('active'), true);
     assert.equal(ctx.initCalls, 1);
     ctx.setViewMode('invalid');
     assert.equal(ctx.activeView, 'odd');

@@ -159,6 +159,25 @@ def test_scraper_stops_on_first_upstream_error(fake_homeharvest):
     assert len(fake_homeharvest) == 1  # never moved on to the next market
 
 
+@pytest.mark.parametrize("mode", ["strict", "snapshot"])
+def test_installed_scraper_accepts_actual_arguments_without_network(monkeypatch, mode):
+    from inspect import signature
+    homeharvest = pytest.importorskip("homeharvest")
+    pandas = pytest.importorskip("pandas")
+    contract = signature(homeharvest.scrape_property)
+    calls = []
+
+    def local_scrape(**kwargs):
+        calls.append(contract.bind(**kwargs))
+        return pandas.DataFrame([good_row()])
+
+    monkeypatch.setattr(homeharvest, "scrape_property", local_scrape)
+    monkeypatch.setenv(svc.AUTHORIZATION_ENV, "yes")
+    run(svc.run_live_scraper_detailed(CRITERIA, lambda _: None, lambda *_: None,
+                                      markets=["Spokane, WA"], delay_seconds=0, mode=mode))
+    assert len(calls) == 1
+
+
 # -- evaluate_row(..., mode="snapshot") ------------------------------------------
 
 SNAPSHOT_CRITERIA = SearchCriteria.snapshot_preset().model_dump()

@@ -15,7 +15,7 @@ import argparse
 import json
 import sys
 
-from datastore import DATA_JS_FILE, PROPERTIES_FILE, atomic_write_text
+from datastore import DATA_JS_FILE, PROPERTIES_FILE, USER_DEFAULTS, atomic_write_text
 from compact_data import COMPACT_FILE, is_compact_current, render_compact_json
 
 PREFIX = "window.WASHINGTON_PROPERTIES = "
@@ -40,9 +40,13 @@ def publish_bundles(listings: list, *, data_js_file: str = DATA_JS_FILE,
 
     Returns ``(data_js_bytes, compact_bytes)`` as UTF-8 byte counts.
     """
+    if not listings or any(not isinstance(row, dict) or
+                           any(row.get(key, default) != default for key, default in USER_DEFAULTS.items())
+                           for row in listings):
+        raise ValueError("Expected nonempty public listings without personal research")
     text = render_data_js(listings)
-    atomic_write_text(data_js_file, text)
     compact = render_compact_json(listings)
+    atomic_write_text(data_js_file, text)
     atomic_write_text(compact_file, compact)
     return (len(text.encode("utf-8")), len(compact.encode("utf-8")))
 

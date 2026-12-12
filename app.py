@@ -34,8 +34,7 @@ from analytics import ListingFilter, apply_filters, compute_stats, listings_to_c
 from build_data_js import publish_bundles, render_data_js
 from compact_data import COMPACT_FILE, render_compact_json
 from datastore import (
-    BASE_DIR, DATA_JS_FILE, INDEX_FILE, USER_DEFAULTS, PropertyStore,
-    atomic_write_text, publishable_listings,
+    BASE_DIR, DATA_JS_FILE, INDEX_FILE, PropertyStore, publishable_listings,
 )
 from models import (
     FavoriteToggle,
@@ -54,11 +53,15 @@ APP_VERSION = "3.0.0"
 # Files the browser may request from the project root. Anything else is a 404,
 # so listing data and source files are never exposed by accident.
 STATIC_FILES: Dict[str, tuple] = {
+    "/cascades.svg": ("cascades.svg", "image/svg+xml"),
+    "/tour.css": ("tour.css", "text/css"),
+    "/tour.js": ("tour.js", "application/javascript"),
+    "/vendor/fonts/manrope.woff2": ("vendor/fonts/manrope.woff2", "font/woff2"),
+    "/vendor/fonts/fraunces.woff2": ("vendor/fonts/fraunces.woff2", "font/woff2"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/theme.css": ("theme.css", "text/css"),
     "/styles.css": ("styles.css", "text/css"),
     "/app.js": ("app.js", "application/javascript"),
-    "/data.js": ("data.js", "application/javascript"),
     "/data/fcc_wa_broadband_by_city.json": (
         os.path.join("data", "fcc_wa_broadband_by_city.json"), "application/json"),
     "/data/ispmap_top_deals.json": (
@@ -75,6 +78,8 @@ def read_only() -> bool:
 def require_writable() -> None:
     if read_only():
         raise HTTPException(status_code=403, detail="Server is in read-only mode.")
+    if store.write_blocked:
+        raise HTTPException(status_code=503, detail="Storage did not load cleanly. Check the server log.")
 
 
 def public_listing(listing: Dict[str, Any]) -> Dict[str, Any]:
@@ -141,7 +146,7 @@ _properties_cache_lock = threading.Lock()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    store.load()
+    await asyncio.to_thread(store.load, include_user_state=not read_only())
     yield
 
 
@@ -168,10 +173,20 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
 # -----------------------------------------------------------------------------
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-async def serve_root():
+def serve_root():
     if not os.path.exists(INDEX_FILE):
         return HTMLResponse("<h1>Washington Home Search: index.html not found</h1>", status_code=404)
-    return FileResponse(INDEX_FILE, media_type="text/html")
+    # Only an API-backed page advertises server persistence. Static previews
+    # can run on any port without probing an unrelated server.
+    with open(INDEX_FILE, encoding="utf-8") as handle:
+        html = handle.read().replace('<head>', '<head>\n    <meta name="whs-api" content="enabled">', 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/data.js", include_in_schema=False)
+def serve_offline_fallback():
+    # Never return a stale disk bundle containing pre-migration research.
+    return Response(render_data_js(publishable_listings(store.all())), media_type="application/javascript")
 
 
 def _static_route(url_path: str, relative: str, media_type: str) -> None:
@@ -246,6 +261,8 @@ def listing_payload_response(request: Request, *, compact: bool):
 
 @app.get("/api/health")
 async def health():
+    if not len(store) or (not read_only() and store.write_blocked):
+        raise HTTPException(status_code=503, detail="Listing storage unavailable. Check the server log.")
     return {
         "status": "ok",
         "version": APP_VERSION,

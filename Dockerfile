@@ -10,21 +10,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install system dependencies (build-essential, curl)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+COPY requirements-runtime.txt ./
+RUN pip install --no-cache-dir -r requirements-runtime.txt && pip check
 
-# Copy requirements and install python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application source code and assets
-COPY . .
+# Keep private research, local environment files and test artifacts out of the image.
+COPY app.py analytics.py build_data_js.py compact_data.py datastore.py models.py scraper_service.py validate_data.py ./
+COPY index.html theme.css styles.css tour.css favicon.svg cascades.svg app.js tour.js data.js properties.json properties.compact.json ./
+COPY vendor/ vendor/
+COPY data/fcc_wa_broadband_by_city.json data/ispmap_top_deals.json data/listing_snapshot.json data/
+RUN python validate_data.py && python build_data_js.py --check \
+    && useradd --create-home workstation && chown -R workstation:workstation /app
+USER workstation
 
 # Expose default HTTP port
 EXPOSE 8000
 
 # Start FastAPI application via uvicorn binding to $PORT and 0.0.0.0
-CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/api/health',timeout=4).close()"
+CMD ["python", "app.py"]

@@ -34,6 +34,19 @@ def test_health(client):
     assert body["read_only"] is False and body["scraping_authorized"] is False
 
 
+def test_failed_load_disables_health_and_writes(client):
+    app_module.store.write_blocked = True
+    assert client.get("/api/health").status_code == 503
+    assert client.get("/api/properties/a").status_code == 200
+    assert client.patch("/api/properties/a/note", json={"rating": 4}).status_code == 503
+    assert client.post("/api/search", json={}).status_code == 503
+
+
+def test_empty_store_is_not_ready(client, make_store, monkeypatch):
+    monkeypatch.setattr(app_module, "store", make_store([]))
+    assert client.get("/api/health").status_code == 503
+
+
 def test_dataset_etag_revalidates_and_changes_after_a_save(client):
     first = client.get("/properties.json")
     etag = first.headers["etag"]
@@ -89,7 +102,7 @@ def test_public_read_only_routes_do_not_expose_private_research(client, monkeypa
     client.patch("/api/properties/a/note", json={"rating": 5, "favorite": True, "user_notes": "private-audit-note"})
     private_etag = client.get("/properties.json").headers["etag"]
     monkeypatch.setenv("WHS_READ_ONLY", "1")
-    for endpoint in ("/properties.json", "/api/properties", "/api/properties/a", "/api/export/csv"):
+    for endpoint in ("/data.js", "/properties.json", "/api/properties", "/api/properties/a", "/api/export/csv"):
         response = client.get(endpoint)
         assert response.status_code == 200 and "private-audit-note" not in response.text
     assert client.get("/properties.json").headers["etag"] != private_etag
@@ -171,6 +184,9 @@ def test_read_only_mode_blocks_every_write(client, monkeypatch):
 
 def test_static_whitelist(client):
     assert client.get("/").status_code == 200
+    assert 'name="whs-api"' in client.get("/").text
+    for asset in ("/cascades.svg", "/tour.js", "/tour.css", "/vendor/fonts/fraunces.woff2", "/vendor/fonts/manrope.woff2"):
+        assert client.get(asset).status_code == 200
     assert client.get("/app.js").status_code == 200
     assert client.get("/data/fcc_wa_broadband_by_city.json").status_code == 200
     for hidden in ("/app.py", "/models.py", "/data/user_state.json", "/.gitignore", "/../app.py"):

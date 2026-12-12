@@ -5,11 +5,12 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const http = require('node:http');
 const { chromium, firefox, webkit } = require(process.env.WHS_PLAYWRIGHT || 'playwright');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'qa-artifacts', 'performance-review');
-const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png' };
+const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2' };
 const errors = [], failedLocalRequests = [], checks = [];
 let server, browser;
 let listingCount;
@@ -36,8 +37,8 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     try { const body = await fs.readFile(file);res.writeHead(200, {'Content-Type':mime[path.extname(file)] || 'text/plain','Cache-Control':'no-store'});res.end(body); }
     catch { res.writeHead(404);res.end(); }
   });
-  const port = Number(process.env.WHS_QA_PORT || 8018);
-  await new Promise(resolve => server.listen(port, '127.0.0.1', resolve));
+  await new Promise(resolve => server.listen(Number(process.env.WHS_QA_PORT || 0), '127.0.0.1', resolve));
+  const { port } = server.address();
   const base = `http://127.0.0.1:${port}`;
   const engine = process.env.WHS_BROWSER || 'chromium';
   browser = await ({chromium,firefox,webkit})[engine].launch({headless:true, ...(process.env.WHS_BROWSER_EXECUTABLE ? {executablePath:process.env.WHS_BROWSER_EXECUTABLE} : {})});
@@ -52,6 +53,81 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(names.filter(n=>n.includes('properties.compact.json')).length,1);
     assert.ok(!names.some(n=>/\/(properties\.json|data\.js)(\?|$)/.test(n)));
     assert.ok(await page.evaluate(()=>typeof L.markerClusterGroup === 'function'));
+    assert.ok(!names.some(n=>n.includes('/api/health')), 'static sites do not probe API routes');
+    await page.evaluate(()=>document.fonts.ready);
+    assert.ok(await page.evaluate(()=>['Manrope','Fraunces'].every(f=>[...document.fonts].some(face=>face.family===f&&face.status==='loaded'))));
+  });
+  await check('tour follows sorted results, cycles photos, saves, compares and opens details', async () => {
+    await page.selectOption('#sort-dropdown','price_desc');
+    const cards=page.locator('.property-card');
+    const addresses=await cards.locator('.card-street').allTextContents();
+    await page.click('#start-tour');
+    await visible(page,'#home-tour');
+    assert.equal(await page.textContent('#tour-address'),addresses[0]);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.textContent('#tour-address'),addresses[1]);
+    await page.keyboard.press('f');
+    await page.keyboard.press('c');
+    assert.equal(await page.getAttribute('#tour-save','aria-pressed'),'true');
+    assert.equal(await page.getAttribute('#tour-compare','aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    await hidden(page,'#home-tour');
+    assert.equal(await cards.nth(1).locator('.card-favorite-btn').getAttribute('aria-pressed'),'true');
+    assert.ok(await cards.nth(1).locator('.compare-check').isChecked());
+    await page.click('#start-tour');
+    await page.click('#tour-next');
+    await page.click('#tour-save');
+    await page.click('#tour-compare');
+    await page.click('#tour-exit');
+    await page.selectOption('#sort-dropdown','smart_score');
+    await cards.first().locator('.card-photo-counter').click();
+    await page.keyboard.press('ArrowRight');
+    assert.match(await page.textContent('#tour-count'),/^2 /);
+    await page.setViewportSize({width:375,height:812});
+    assert.ok(await page.evaluate(()=>document.querySelector('#home-tour').scrollWidth<=innerWidth));
+    assert.equal(await page.locator('#tour-homes button').count(),2);
+    await page.click('#tour-details');
+    await hidden(page,'#home-tour');
+    await visible(page,'#property-detail-drawer');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:1280,height:900});
+  });
+  await check('filter panel, keyboard navigation, coverage disclosure and snapshot context', async () => {
+    await page.click('#toggle-filter-panel');
+    await hidden(page,'#app-sidebar');
+    await page.keyboard.press('/');
+    await visible(page,'#app-sidebar');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'search-input');
+    await page.focus('#view-tab-grid');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.getAttribute('#view-tab-split','aria-selected'),'true');
+    await page.keyboard.press('Home');
+    assert.equal(await page.getAttribute('#view-tab-grid','aria-selected'),'true');
+    const research=page.locator('.listing-research').first();
+    await research.locator('summary').press('Enter');
+    assert.ok(await research.locator('.card-sv-action-btn').isVisible());
+    await hidden(page,'#property-detail-drawer');
+    await research.locator('summary').press('Enter');
+    await page.click('[popovertarget="snapshot-info"]');
+    await visible(page,'#snapshot-info');
+    await page.keyboard.press('Escape');
+    await hidden(page,'#snapshot-info');
+  });
+  await check('every city has a filtered median and opens its listings', async () => {
+    await page.click('#view-tab-analytics');
+    const cities=page.locator('#city-distribution-list tr');
+    assert.equal(await cities.count(),new Set(listings.map(p=>p.city)).size);
+    const city=await cities.first().locator('button').getAttribute('data-city');
+    const prices=listings.filter(p=>p.city.toLowerCase()===city).map(p=>p.price).sort((a,b)=>a-b);
+    const mid=Math.floor(prices.length/2);
+    const median=Math.round((prices[mid]+prices[Math.floor((prices.length-1)/2)])/2);
+    assert.equal(await cities.first().locator('td').nth(2).textContent(),'$'+median.toLocaleString('en-US'));
+    await page.click('[data-beds="3"]');
+    await cities.first().locator('button').click();
+    assert.equal(await page.getAttribute('#view-tab-grid','aria-selected'),'true');
+    const selected=await page.inputValue('#city-select');
+    assert.equal(Number(await page.textContent('#matched-count-badge')),listings.filter(p=>p.city.toLowerCase()===selected&&p.beds>=3).length);
+    await page.click('#btn-reset-filters');
   });
   await check('city filters, all sort controls, keyword search and reset', async () => {
     await page.selectOption('#city-select','everett');
@@ -87,6 +163,9 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await page.locator('.drawer-thumb').nth(2).click();
     assert.equal(await page.locator('#drawer-img-cur').textContent(),'3');
     assert.match(await cardImage.getAttribute('src'),/-w600_h450_x1\./,'thumbnail clicks retain a thumbnail-sized card image');
+    const counter=page.locator('.card-photo-counter').first();
+    assert.ok(await counter.locator('svg').isVisible());
+    assert.match(await counter.textContent(),/3\//);
     await page.click('#btn-drawer-fullscreen');await visible(page,'#photo-lightbox-modal');
     await page.click('#btn-lightbox-next');
     await page.keyboard.press('Escape');await hidden(page,'#photo-lightbox-modal');
@@ -137,11 +216,15 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     const download=page.waitForEvent('download');await page.click('#btn-export-csv');
     assert.ok((await download).suggestedFilename().endsWith('.csv'));
   });
-  for(const width of [375,768,1280,1920]) await check(`responsive light/dark layout at ${width}px`, async () => {
+  for(const width of [375,768,769,1024,1280,1920]) await check(`responsive light/dark layout at ${width}px`, async () => {
     await page.setViewportSize({width,height:900});
     for(const theme of ['light','dark']) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.ok(await page.evaluate(()=>['.app-topbar','.workspace-toolbar','.card-body'].every(selector=>{
+        const el=document.querySelector(selector);
+        return el.scrollWidth<=el.clientWidth+1;
+      })));
       if(width<=768) {
         await page.click('#btn-mobile-filters');await visible(page,'#app-sidebar.mobile-open');await page.click('#btn-mobile-sidebar-close');
         await page.locator('#app-sidebar').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
@@ -180,6 +263,13 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await unknown.goto(base);await ready(unknown);
     await unknown.fill('#search-input','qa-unreported-area');
     await unknown.waitForFunction(()=>document.querySelectorAll('.property-card').length===2);
+    await unknown.click('#start-tour');
+    assert.equal(await unknown.textContent('#tour-delta'),'No price comparison');
+    await hidden(unknown,'#tour-chart');
+    await unknown.click('#tour-exit');
+    await unknown.click('#view-tab-analytics');
+    assert.equal(await unknown.textContent('#an-avg-ppsqft'),'Unknown');
+    await unknown.click('#view-tab-grid');
     await unknown.locator('.compare-check').nth(0).check();await unknown.locator('.compare-check').nth(1).check();
     await unknown.click('#btn-open-comparison-matrix');await visible(unknown,'#comparison-modal');
     for(const label of ['Price / SqFt','Living Area']) {
@@ -236,7 +326,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
   });
   await check('file preview loads the complete offline bundle with external services blocked', async () => {
     const file=await openPage(context,'file preview');
-    await file.goto('file:///'+path.join(root,'index.html').replace(/\\/g,'/'));await ready(file);
+    await file.goto(pathToFileURL(path.join(root,'index.html')).href);await ready(file);
     await file.locator('.card-view-drawer-btn').first().click();await visible(file,'#property-detail-drawer');await file.close();
   });
   assert.deepEqual(errors,[],'unhandled application errors');

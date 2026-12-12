@@ -72,6 +72,19 @@ def test_validator_accepts_clean_listing():
     errors, warnings = validate_data.check_dataset([make_listing()])
     assert errors == [] and warnings == []
 
+
+@pytest.mark.parametrize("rows", [[], [make_listing(user_notes="private")],
+                                  [make_listing(favorite=True)], [make_listing(rating=3)]])
+def test_invalid_publication_never_replaces_bundles(tmp_path, rows):
+    from build_data_js import publish_bundles
+    bundle = tmp_path / "data.js"
+    compact = tmp_path / "compact.json"
+    bundle.write_text("original", encoding="utf-8")
+    assert validate_data.check_dataset(rows)[0]
+    with pytest.raises(ValueError):
+        publish_bundles(rows, data_js_file=str(bundle), compact_file=str(compact))
+    assert bundle.read_text(encoding="utf-8") == "original" and not compact.exists()
+
 # -- snapshot_sync ------------------------------------------------------------------
 
 def test_build_snapshot_metadata():

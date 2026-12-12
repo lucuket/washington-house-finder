@@ -260,12 +260,13 @@ class PropertyStore:
         self._listings: List[Dict[str, Any]] = []
         self._index: Dict[str, int] = {}
         self._user_state: Dict[str, Dict[str, Any]] = {}
+        self.write_blocked = True  # Load both files successfully before saving either.
         # Bumped on every change so callers can cache derived payloads.
         self.version = 0
 
     # -- loading ---------------------------------------------------------------
 
-    def load(self) -> int:
+    def load(self, *, include_user_state: bool = True) -> int:
         """(Re)load listings and user state from disk; returns listing count.
 
         A missing or unreadable listing file leaves the store empty but never
@@ -273,16 +274,19 @@ class PropertyStore:
         with a warning instead of discarding the whole dataset.
         """
         raw: List[Any] = []
+        damaged = False
         try:
             with open(self.properties_file, "r", encoding="utf-8") as handle:
                 loaded = json.load(handle)
             if isinstance(loaded, list):
                 raw = loaded
             else:
+                damaged = True
                 logger.error("%s must contain a JSON array", self.properties_file)
         except FileNotFoundError:
             logger.warning("Properties file not found at %s", self.properties_file)
         except (OSError, ValueError) as exc:
+            damaged = True
             logger.error("Failed to read %s: %s", self.properties_file, exc)
 
         listings: List[Dict[str, Any]] = []
@@ -296,8 +300,19 @@ class PropertyStore:
             logger.warning("Skipped %d malformed listing records", skipped)
 
         with self._lock:
-            self._user_state = self._read_user_state()
-            self._migrate_legacy_user_state(listings)
+            self.write_blocked = True
+            self._user_state = {}
+            if include_user_state:
+                try:
+                    self._user_state = self._read_user_state()
+                except (OSError, ValueError) as exc:
+                    logger.error("Failed to read %s: %s", self.user_state_file, exc)
+                    damaged = True
+                self.write_blocked = damaged or bool(skipped)
+                if not self.write_blocked:
+                    self._migrate_legacy_user_state(listings)
+            else:
+                listings = publishable_listings(listings)
             self._listings = [self._with_user_state(p) for p in listings]
             self._reindex()
             self.version += 1
@@ -308,13 +323,15 @@ class PropertyStore:
         try:
             with open(self.user_state_file, "r", encoding="utf-8") as handle:
                 state = json.load(handle)
-            if isinstance(state, dict):
-                return {str(k): v for k, v in state.items() if isinstance(v, dict)}
+            if not isinstance(state, dict) or not all(isinstance(v, dict) for v in state.values()):
+                raise ValueError("expected a mapping of listing IDs to research records")
+            return state
         except FileNotFoundError:
-            pass
-        except (OSError, ValueError) as exc:
-            logger.error("Failed to read %s: %s", self.user_state_file, exc)
-        return {}
+            return {}
+
+    def _require_writable(self) -> None:
+        if self.write_blocked:
+            raise RuntimeError("Store is read-only or did not load cleanly. Check the source files before saving.")
 
     def _migrate_legacy_user_state(self, listings: List[Dict[str, Any]]) -> None:
         """Copy research stored inside properties.json (older versions) into
@@ -331,6 +348,7 @@ class PropertyStore:
             logger.info("Migrated legacy favorites/ratings/notes to %s", self.user_state_file)
 
     def _save_user_state(self, state: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
+        self._require_writable()
         atomic_write_text(self.user_state_file,
                           json.dumps(self._user_state if state is None else state,
                                      indent=2, ensure_ascii=False, sort_keys=True))
@@ -410,6 +428,7 @@ class PropertyStore:
         """
         result = MergeResult()
         with self._lock:
+            self._require_writable()
             by_url = {p["url"]: i for i, p in enumerate(self._listings) if p["url"]}
             merged = list(self._listings)
             for raw in scraped:
@@ -445,6 +464,7 @@ class PropertyStore:
         ``properties.json`` is persisted atomically.
         """
         with self._lock:
+            self._require_writable()
             previous = list(self._listings)
             by_url = {p["url"]: p for p in previous if p.get("url")}
             # Only a source_property_id held by exactly one previous listing
@@ -492,6 +512,8 @@ class PropertyStore:
                     claimed_ids.add(new["id"])
                     result.added += 1
                     replaced.append(self._with_user_state(new))
+            if not replaced:
+                raise ValueError("Refusing to replace listings with an empty snapshot")
             replaced.sort(key=lambda p: (p.get("city", ""), p.get("address", ""),
                                          p.get("price", 0), p.get("url", "")))
             result.total = len(replaced)

@@ -250,7 +250,17 @@ class _FakeFrame:
         return _FakeFrame(out)
 
 
-def test_run_live_scraper_detailed_snapshot(monkeypatch):
+@pytest.mark.parametrize("installed_version", ["", "2.1.0"])
+def test_run_live_scraper_detailed_snapshot(monkeypatch, installed_version):
+    from importlib import metadata
+    original_version = metadata.version
+    def version(name):
+        if name != "homeharvest":
+            return original_version(name)
+        if not installed_version:
+            raise metadata.PackageNotFoundError(name)
+        return installed_version
+    monkeypatch.setattr(metadata, "version", version)
     try:
         import pandas as pd
         frame = pd.DataFrame
@@ -282,7 +292,7 @@ def test_run_live_scraper_detailed_snapshot(monkeypatch):
     assert result.market_source_counts == {"Spokane": 2, "Tacoma": 2}
     assert result.source_record_count == 4 and result.duplicates_removed == 1
     assert result.rejected == Counter({"missing_core_data": 1})
-    assert result.source_version == ""
+    assert result.source_version == installed_version
     assert "past_days" not in calls[0] and calls[0]["limit"] == svc.SNAPSHOT_RESULT_LIMIT
     # Wrapper stays a plain list for existing callers.
     assert asyncio.run(svc.run_live_scraper(

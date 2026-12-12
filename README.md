@@ -18,7 +18,8 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 - **[`styles.css`](styles.css)**: High-density workstation design system using CSS custom properties without external UI frameworks or glassmorphism.
 - **[`properties.json`](properties.json)** & **[`data.js`](data.js)**: Primary JSON dataset (3,728 Washington listings, refreshed December 9, 2026) and generated `window.WASHINGTON_PROPERTIES` fallback bundle for offline `file://` usage.
 - **[`properties.compact.json`](properties.compact.json)**: Preferred lossless startup payload. Repeated photo URL text is packed; galleries expand in memory only when accessed. The original listing array and offline fallback remain available.
-- **[`vendor/`](vendor/README.md)**: The existing pinned Leaflet and marker-cluster assets served locally. System fonts remove the external font dependency.
+- **[`vendor/`](vendor/README.md)**: Pinned Leaflet assets, marker clustering, and local Manrope and Fraunces fonts with their licenses.
+- **[`tour.js`](tour.js)** and **[`tour.css`](tour.css)** implement full-screen home tours. The tour reuses the listing engine's filters, scoring, city benchmarks, and saved research.
 - **[`data/fcc_wa_broadband_by_city.json`](data/fcc_wa_broadband_by_city.json)**: Derived FCC Broadband Data Collection (BDC) city-level fiber and cable coverage summary.
 
 ### Modular Python Backend & Data Pipeline
@@ -29,7 +30,17 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 - **[`scraper_service.py`](scraper_service.py)**, **[`scraper.py`](scraper.py)** & **[`snapshot_sync.py`](snapshot_sync.py)**: Permission-gated CLI and service (`REALTOR_SCRAPING_AUTHORIZED=yes`) supporting both incremental criteria merges and full `--snapshot` refreshes that preserve saved IDs/research and sync `data/listing_snapshot.json`, `index.html`, and browser bundles.
 - **[`build_data_js.py`](build_data_js.py)** & **[`compact_data.py`](compact_data.py)**: Generate both browser bundles from the source JSON, with `--check` verification and lossless photo packing.
 - **[`validate_data.py`](validate_data.py)**: Dataset & static bundle integrity validator (`--strict`, `--json`).
-- **[`tests/`](tests/)**: 101 Python tests, 43 frontend tests, and an optional real-browser workflow runner covering datastore, analytics, API routes, scraper normalization, dataset integrity, startup formats, appearance, persistence, incremental rendering, and workstation controls.
+- **[`tests/`](tests/)** covers storage, analytics, API routes, scraper normalization, snapshot integrity, and browser workflows. [CI](.github/workflows/verify.yml) also builds and smoke-tests the public Docker image.
+
+## Working with listings
+
+- Choose **Tour homes** or press **T** to step through results in their current sort order. The camera counter on a photo starts at that home. Use **← / →** or swipe to change photos, **↑ / ↓** to switch homes, **F** to save, **C** to compare, and **Esc** to return. The chart shows the snapshot's city distribution of price per square foot. The solid line marks this home and the dashed line marks the city median.
+- The price histogram covers the entire snapshot. Moving either slider highlights the selected range. The summary above the grid updates for the current filters.
+
+- Press `/` to open the filters and focus search. The panel button beside the results heading frees up space for the map. On mobile, use **Filters** in the bottom navigation.
+- Focus a desktop view tab and use the arrow keys to change views. **Home** and **End** jump to the first and last tabs. **Ctrl+K** or **Cmd+K** opens the command palette.
+- Select the monthly estimate to adjust payment assumptions. Expand a listing's coverage row for provider details, the FCC map, and Street View. Coverage summaries do not confirm service at an address.
+- In **Analytics**, **Compare cities** shows the matching homes in each city. Select a city to open its listings while keeping the other filters. These medians describe the filtered sample. The deal indicators on listing cards use the full snapshot's city benchmarks.
 
 ## Common Commands
 
@@ -40,7 +51,12 @@ confirms scraping authorization; the public static site uses the saved snapshot.
 Public Render, Docker, and tunnel configurations default to `WHS_READ_ONLY=1`;
 read-only API responses omit private research. Use writable mode only for private use.
 
+Use Python 3.12 for the tested dependency set. The server advertises API support in its HTML so private saves work on custom ports. A missing or empty dataset makes the health endpoint return HTTP 503. If existing files cannot be read cleanly, writes are blocked. Back up the files, repair or restore them, and restart the server. Public mode skips loading and migrating private research.
+
 ```powershell
+python -m pip install -r requirements.txt
+python -m pip check
+
 # Run the local FastAPI workstation server (http://127.0.0.1:8000)
 python app.py
 
@@ -63,7 +79,7 @@ browser binaries; see [tests/browser_qa.cjs](tests/browser_qa.cjs). Set
 `WHS_PLAYWRIGHT` to the installed module if it is outside Node's module path,
 `WHS_BROWSER` to `chromium`, `firefox`, or `webkit`, and optionally
 `WHS_BROWSER_EXECUTABLE` to an installed browser executable. Then run
-`node tests/browser_qa.cjs`. No browser-testing package is loaded by the app.
+`node tests/browser_qa.cjs` for static and offline workflows and `python tests/backend_qa.py` for Chromium against a disposable FastAPI server. The latter writes sample notes only in a temporary directory. No live scraping or production credentials are needed.
 
 ## Neighborhood broadband snapshot
 

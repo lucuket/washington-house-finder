@@ -14,3 +14,7 @@ data/fcc/
 data/user_state.json
 *.md
 start_online.bat
+.env
+.env.*
+.github/
+node_modules/

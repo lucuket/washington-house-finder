@@ -74,6 +74,9 @@ async def refresh(args: argparse.Namespace) -> int:
 
     store = PropertyStore()
     before = store.load()
+    if store.write_blocked and not args.dry_run:
+        print("Refresh stopped. Repair the unreadable listings or research file first.", file=sys.stderr)
+        return 1
     print(f"Existing dataset: {before} listings")
 
     if is_snapshot:

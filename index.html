@@ -28,9 +28,12 @@
     <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css">
     <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.Default.css">
 
+    <link rel="preload" href="vendor/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
-    <link rel="stylesheet" href="theme.css?v=20261120-overhaul2">
-    <link rel="stylesheet" href="styles.css?v=20261120-overhaul2">
+    <link rel="stylesheet" href="theme.css?v=20261211b">
+    <link rel="stylesheet" href="styles.css?v=20261211b">
+    <link rel="stylesheet" href="tour.css?v=20261211">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
@@ -55,12 +58,7 @@
         <header class="app-topbar" id="app-topbar">
             <div class="topbar-left">
                 <div class="topbar-brand">
-                    <div class="brand-badge" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                        </svg>
-                    </div>
+                    <div class="brand-badge"><svg viewBox="0 0 40 36" fill="none" aria-hidden="true"><path d="M2 26 16 5l7 11 5-7 10 17H2Z" stroke="#a1ebc4" stroke-width="2.6" stroke-linejoin="round"/><path d="m9 26 11-11 11 11v6H9Z" fill="#fff"/><path d="M18 32v-7h4v7" fill="#123d36"/></svg></div>
                     <div class="brand-text">
                         <h1 class="app-title">
                             <span class="brand-title-full">Washington Home Search</span>
@@ -69,28 +67,55 @@
                     </div>
                 </div>
 
-                <!-- Live Header Stat Badges -->
-                <div class="topbar-stats" aria-label="Dataset Statistics">
-                    <div class="stat-pill" title="Total properties in the saved snapshot">
-                        <span class="stat-dot active"></span>
-                        <span class="stat-label">Listings:</span>
-                        <strong id="total-count-badge">0</strong>
-                    </div>
-                    <div class="stat-pill" title="Properties matching active filters">
-                        <span class="stat-label">Matched:</span>
-                        <strong id="matched-count-badge">0</strong>
-                    </div>
-                    <button class="stat-pill favorite-pill" id="favorites-badge-btn" title="View Saved Shortlist (F)" aria-label="View Saved Shortlist">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
-                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                        <span class="stat-label">Shortlist:</span>
-                        <strong id="favorites-count-badge">0</strong>
-                    </button>
-                </div>
+
             </div>
 
-            <!-- Top Actions Toolbar -->
+            <!-- View Mode Switcher -->
+            <div class="view-mode-tabs" role="tablist" aria-label="View Modes">
+                <button class="view-tab-btn active" data-view="grid" title="Cards Grid Only (2)" id="view-tab-grid" role="tab" aria-selected="true">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                    <span>Listings</span>
+                </button>
+                <button class="view-tab-btn" data-view="split" title="Show listings with an optional, resizable map (1)" id="view-tab-split" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="8" height="18" rx="1"></rect>
+                        <rect x="13" y="3" width="8" height="18" rx="1"></rect>
+                    </svg>
+                    <span>Split</span>
+                </button>
+                <button class="view-tab-btn" data-view="map" title="Full Map Only (3)" id="view-tab-map" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+                        <line x1="8" y1="2" x2="8" y2="18"></line>
+                        <line x1="16" y1="6" x2="16" y2="22"></line>
+                    </svg>
+                    <span>Map</span>
+                </button>
+                <button class="view-tab-btn" data-view="deals" title="Top Value Deals & Excellent Finds (4)" id="view-tab-deals" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="6 2 18 2 22 8 12 22 2 8 6 2"></polygon>
+                        <line x1="2" y1="8" x2="22" y2="8"></line>
+                        <line x1="12" y1="22" x2="12" y2="8"></line>
+                    </svg>
+                    <span>Top deals</span>
+                </button>
+                <button class="view-tab-btn" data-view="analytics" title="Market Analytics (5)" id="view-tab-analytics" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    <span>Analytics</span>
+                </button>
+                <button class="view-tab-btn odd-tab" data-view="odd" title="A little off the beaten floor plan (6)" id="view-tab-odd" role="tab" aria-selected="false" aria-controls="odd-finds-view">
+                    <span aria-hidden="true">✦</span><span>Odd finds</span>
+                </button>
+            </div>
             <div class="topbar-actions">
                 <!-- Mobile Filter Trigger Button -->
                 <button class="btn btn-primary btn-sm mobile-filter-btn" id="btn-mobile-filters" title="Open Filters" aria-label="Open Filters">
@@ -99,6 +124,17 @@
                     </svg>
                     <span>Filters</span>
                 </button>
+                <div class="topbar-stats">
+                    <span hidden id="total-count-badge">0</span>
+                    <span hidden id="matched-count-badge">0</span>
+                    <button class="stat-pill favorite-pill" id="favorites-badge-btn" title="View Saved Shortlist (F)" aria-label="View Saved Shortlist">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                        </svg>
+                        <span class="stat-label">Shortlist</span>
+                        <strong id="favorites-count-badge">0</strong>
+                    </button>
+                </div>
                 <!-- Preset Searches Dropdown -->
                 <div class="preset-selector-wrapper">
                     <button class="btn btn-secondary btn-sm" id="btn-presets-menu" title="Load or save search presets" aria-label="Saved searches" aria-haspopup="dialog" aria-expanded="false" aria-controls="preset-dropdown-menu">
@@ -137,8 +173,12 @@
                     </div>
                 </div>
 
+                <button class="btn btn-secondary btn-sm btn-icon-only" id="btn-theme-toggle" title="Switch to dark mode" aria-label="Dark mode" aria-pressed="false">
+                    <svg class="theme-icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>
+                    <svg class="theme-icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+                </button>
                 <!-- Command Palette Shortcut Button -->
-                <button class="btn btn-secondary btn-sm cmd-palette-trigger" id="btn-open-cmd-palette" title="Open Command Palette (Ctrl+K or /)">
+                <button class="btn btn-secondary btn-sm cmd-palette-trigger" id="btn-open-cmd-palette" aria-label="Open commands" title="Open Command Palette (Ctrl+K or /)">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -147,44 +187,6 @@
                     <kbd class="kbd-badge">Ctrl K</kbd>
                 </button>
 
-                <!-- Density Toggle -->
-                <button class="btn btn-secondary btn-sm btn-icon-only" id="btn-theme-toggle" title="Switch to dark mode" aria-label="Dark mode" aria-pressed="false">
-                    <svg class="theme-icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>
-                    <svg class="theme-icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
-                </button>
-                <button class="btn btn-secondary btn-sm btn-icon-only" id="btn-density-toggle" title="Toggle Layout Density (Compact / Comfortable)" aria-label="Toggle Density">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" class="density-icon-comfort">
-                        <line x1="3" y1="6" x2="21" y2="6"></line>
-                        <line x1="3" y1="12" x2="21" y2="12"></line>
-                        <line x1="3" y1="18" x2="21" y2="18"></line>
-                    </svg>
-                </button>
-
-                <!-- Smart Score Weight Tuning -->
-                <button class="btn btn-secondary btn-sm" id="btn-open-scoring" title="Configure Smart Shortlist Scoring Formula">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M12 20V10M18 20V4M6 20v-4"></path>
-                    </svg>
-                    <span>Smart Score</span>
-                </button>
-
-                <!-- Export CSV Button -->
-                <button class="btn btn-secondary btn-sm" id="btn-export-csv" title="Export matching listings to CSV">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Export CSV</span>
-                </button>
-
-                <!-- Live Scraper Utility -->
-                <button class="btn btn-primary btn-sm hidden" id="btn-open-scraper" title="Refresh listings using the connected backend">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
-                    </svg>
-                    <span>Live Scraper</span>
-                </button>
             </div>
         </header>
 
@@ -200,10 +202,10 @@
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
                         </svg>
-                        <h2>Search Filters</h2>
+                        <h2>Filters</h2>
                     </div>
                     <div class="sidebar-header-right">
-                        <button class="btn-text-reset" id="btn-reset-filters" title="Reset all filters to defaults">Reset All</button>
+                        <button class="btn-text-reset" id="btn-reset-filters" title="Reset all filters to defaults">Reset all</button>
                         <button class="mobile-sidebar-close-btn" id="btn-mobile-sidebar-close" aria-label="Close Filters">&times;</button>
                     </div>
                 </div>
@@ -211,20 +213,20 @@
                 <div class="sidebar-content">
                     <!-- Quick Text Search -->
                     <div class="filter-block">
-                        <label for="search-input" class="filter-label">Quick Search</label>
+                        <label for="search-input" class="filter-label">Search</label>
                         <div class="search-input-wrapper">
                             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" class="search-icon">
                                 <circle cx="11" cy="11" r="8"></circle>
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                             </svg>
-                            <input type="text" id="search-input" placeholder="Address, City, ZIP, notes..." autocomplete="off" aria-label="Search listings">
+                            <input type="text" id="search-input" placeholder="Address, city, ZIP or notes" autocomplete="off" aria-label="Search listings">
                             <button class="clear-search-btn hidden" id="clear-search-btn" title="Clear text search" aria-label="Clear search">&times;</button>
                         </div>
                     </div>
 
                     <!-- Washington City Dropdown -->
                     <div class="filter-block">
-                        <label for="city-select" class="filter-label">Washington City</label>
+                        <label for="city-select" class="filter-label">City</label>
                         <div class="select-wrapper">
                             <select id="city-select" class="form-select" aria-label="Select Washington City">
                                 <option value="all">All Washington Cities</option>
@@ -235,10 +237,11 @@
                     <!-- Price Range Sliders -->
                     <div class="filter-block">
                         <div class="filter-label-split">
-                            <span class="filter-label">Price Range</span>
+                            <span class="filter-label">Price range</span>
                             <span class="filter-value-display mono" id="price-range-display">$200k – $750k</span>
                         </div>
-                        <div class="range-dual-container">
+                        <div class="range-dual-container price-range">
+                            <div class="price-histogram" id="price-histogram" role="img"></div>
                             <input type="range" id="price-min-slider" min="200000" max="750000" step="5000" value="200000" aria-label="Minimum Price">
                             <input type="range" id="price-max-slider" min="200000" max="750000" step="5000" value="750000" aria-label="Maximum Price">
                         </div>
@@ -251,7 +254,7 @@
 
                     <!-- Bedrooms Pill Selector -->
                     <div class="filter-block">
-                        <span class="filter-label">Bedrooms (Min)</span>
+                        <span class="filter-label">Bedrooms</span>
                         <div class="pill-group" id="beds-pill-group" role="group" aria-label="Bedrooms filter">
                             <button class="pill-btn active" data-beds="0">Any</button>
                             <button class="pill-btn" data-beds="2">2+</button>
@@ -263,7 +266,7 @@
 
                     <!-- Bathrooms Pill Selector -->
                     <div class="filter-block">
-                        <span class="filter-label">Bathrooms (Min)</span>
+                        <span class="filter-label">Bathrooms</span>
                         <div class="pill-group" id="baths-pill-group" role="group" aria-label="Bathrooms filter">
                             <button class="pill-btn active" data-baths="0">Any</button>
                             <button class="pill-btn" data-baths="1.5">1.5+</button>
@@ -274,7 +277,7 @@
 
                     <!-- Garage Spaces Pill Selector -->
                     <div class="filter-block">
-                        <span class="filter-label">Garage Spaces</span>
+                        <span class="filter-label">Garage spaces</span>
                         <div class="pill-group" id="garage-pill-group" role="group" aria-label="Garage spaces filter">
                             <button class="pill-btn active" data-garage="0">Any</button>
                             <button class="pill-btn" data-garage="2">2+ Car</button>
@@ -285,7 +288,7 @@
                     <!-- Square Footage Sliders -->
                     <div class="filter-block">
                         <div class="filter-label-split">
-                            <span class="filter-label">Living Area (SqFt)</span>
+                            <span class="filter-label">Living area (sqft)</span>
                             <span class="filter-value-display mono" id="sqft-range-display">0 – 6,000+ sqft</span>
                         </div>
                         <div class="range-dual-container">
@@ -294,10 +297,10 @@
                         </div>
                     </div>
 
-                    <!-- Max HOA Fee Slider -->
+                    <!-- Max monthly HOA Slider -->
                     <div class="filter-block">
                         <div class="filter-label-split">
-                            <span class="filter-label">Max HOA Fee</span>
+                            <span class="filter-label">Max monthly HOA</span>
                             <span class="filter-value-display mono" id="hoa-display">No Limit</span>
                         </div>
                         <input type="range" id="hoa-slider" min="0" max="300" step="5" value="300" class="single-range" aria-label="Maximum Monthly HOA Fee">
@@ -422,25 +425,42 @@
 
             <!-- Main Interactive Workspace Area -->
             <main class="app-workspace" id="app-workspace" role="main">
+                <header class="market-heading">
+                    <h2 id="workspace-title">Washington homes</h2>
+                    <div class="snapshot-line">
+                        <span id="snapshot-summary">Loading snapshot…</span><span class="snapshot-qualifier"> · Partial snapshot</span>
+                        <button popovertarget="snapshot-info" aria-label="About the listing snapshot and payment estimates"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.5"/></svg></button>
+                        <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
+                    </div>
+                </header>
+
                 <!-- Workspace Control Toolbar -->
                 <div class="workspace-toolbar">
+                    <button class="btn btn-secondary btn-icon-only" id="toggle-filter-panel" aria-label="Toggle filter panel" aria-expanded="true" aria-controls="app-sidebar" title="Hide filters">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3ZM9 4v16M5.5 8h1m-1 4h1"/></svg>
+                    </button>
                     <div class="toolbar-left">
                         <div class="workspace-title-row">
-                            <h2 class="workspace-heading" id="workspace-title">Washington Listings</h2>
                             <span class="results-chip mono" id="results-count-label" role="status" aria-live="polite" aria-atomic="true">Loading homes...</span>
+                            <span class="median-summary">Median <strong id="toolbar-median"></strong></span>
+                            <span id="toolbar-unit-price" class="median-summary"></span>
                         </div>
-                        
+
                         <!-- Active Filters Removable Tags Container -->
                         <div class="active-filter-tags-row" id="active-filter-tags" aria-label="Active Filter Tags">
                             <!-- Injected dynamically -->
                         </div>
                     </div>
 
+                    <button class="tour-start" id="start-tour" aria-label="Tour homes" title="Tour these homes (T)" disabled>
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path fill="currentColor" d="m10 9 5 3-5 3z"/></svg>
+                        <span>Tour homes</span>
+                    </button>
                     <!-- Sorting Dropdown -->
                     <div class="sort-wrapper">
-                        <label for="sort-dropdown">Sort listings:</label>
+                        <label for="sort-dropdown">Sort by</label>
                         <select id="sort-dropdown" class="form-select-sm" aria-label="Sort listings">
-                            <option value="smart_score">Smart Shortlist Score</option>
+                            <option value="smart_score">Smart score</option>
                             <option value="default">Default Discovery</option>
                             <option value="price_asc">Price: Low to High</option>
                             <option value="price_desc">Price: High to Low</option>
@@ -453,56 +473,44 @@
                     </div>
 
                     <div class="toolbar-right">
-                        <!-- View Mode Switcher -->
-                        <div class="view-mode-tabs" role="tablist" aria-label="View Modes">
-                            <button class="view-tab-btn" data-view="split" title="Show listings with an optional, resizable map (1)" id="view-tab-split" role="tab" aria-selected="false">
-                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="3" width="8" height="18" rx="1"></rect>
-                                    <rect x="13" y="3" width="8" height="18" rx="1"></rect>
-                                </svg>
-                                <span>Listings + map</span>
-                            </button>
-                            <button class="view-tab-btn active" data-view="grid" title="Cards Grid Only (2)" id="view-tab-grid" role="tab" aria-selected="true">
-                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                                    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                                    <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-                                    <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-                                </svg>
-                                <span>Listings</span>
-                            </button>
-                            <button class="view-tab-btn" data-view="map" title="Full Map Only (3)" id="view-tab-map" role="tab" aria-selected="false">
-                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
-                                    <line x1="8" y1="2" x2="8" y2="18"></line>
-                                    <line x1="16" y1="6" x2="16" y2="22"></line>
-                                </svg>
-                                <span>Map</span>
-                            </button>
-                            <button class="view-tab-btn" data-view="deals" title="Top Value Deals & Excellent Finds (4)" id="view-tab-deals" role="tab" aria-selected="false">
-                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polygon points="6 2 18 2 22 8 12 22 2 8 6 2"></polygon>
-                                    <line x1="2" y1="8" x2="22" y2="8"></line>
-                                    <line x1="12" y1="22" x2="12" y2="8"></line>
-                                </svg>
-                                <span>Top Deals</span>
-                            </button>
-                            <button class="view-tab-btn" data-view="analytics" title="Market Analytics (5)" id="view-tab-analytics" role="tab" aria-selected="false">
-                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                                    <line x1="18" y1="20" x2="18" y2="10"></line>
-                                    <line x1="12" y1="20" x2="12" y2="4"></line>
-                                    <line x1="6" y1="20" x2="6" y2="14"></line>
-                                </svg>
-                                <span>Analytics</span>
-                            </button>
-                            <button class="view-tab-btn odd-tab" data-view="odd" title="A little off the beaten floor plan (6)" id="view-tab-odd" role="tab" aria-selected="false" aria-controls="odd-finds-view">
-                                <span aria-hidden="true">✦</span><span>Odd Finds</span>
-                            </button>
-                        </div>
+                        <!-- Density Toggle -->
+                        <button class="btn btn-secondary btn-sm btn-icon-only" id="btn-density-toggle" title="Toggle Layout Density (Compact / Comfortable)" aria-label="Toggle Density">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" class="density-icon-comfort">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <line x1="3" y1="18" x2="21" y2="18"></line>
+                            </svg>
+                        </button>
+
+                        <!-- Smart Score Weight Tuning -->
+                        <button class="btn btn-secondary btn-sm" id="btn-open-scoring" title="Configure Smart Shortlist Scoring Formula">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 20V10M18 20V4M6 20v-4"></path>
+                            </svg>
+                            <span>Smart Score</span>
+                        </button>
+
+                        <!-- Export CSV Button -->
+                        <button class="btn btn-secondary btn-sm" id="btn-export-csv" title="Export matching listings to CSV">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Export CSV</span>
+                        </button>
+
+                        <!-- Live Scraper Utility -->
+                        <button class="btn btn-primary btn-sm hidden" id="btn-open-scraper" title="Refresh listings using the connected backend">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+                            </svg>
+                            <span>Live Scraper</span>
+                        </button>
                     </div>
                 </div>
 
-                <p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p>
+
 
                 <!-- Workspace Viewport Container -->
                 <div class="workspace-viewport view-grid" id="workspace-viewport">
@@ -648,13 +656,7 @@
                     </section>
 
                     <section class="analytics-view-wrapper" id="analytics-view-wrapper" role="tabpanel" aria-labelledby="view-tab-analytics">
-                        <div class="analytics-header-banner">
-                            <div>
-                                <h3>Market Analytics</h3>
-                                <p class="analytics-sub">Calculated directly from the <span id="an-sample-size" class="mono">0</span> listings currently matching your active filters.</p>
-                            </div>
-                        </div>
-
+                        <p class="analytics-sub">Based on <strong id="an-sample-size">0</strong> matching listings. Each median uses only homes with a reported value.</p>
                         <div class="analytics-grid">
                             <!-- Metric Summary Cards -->
                             <div class="analytics-card metric-card">
@@ -697,18 +699,12 @@
                                 </div>
                             </div>
 
-                            <!-- Distribution Charts -->
+                        </div>
+                        <div class="analytics-grid distributions">
                             <div class="analytics-card chart-card">
                                 <h4>Price Distribution</h4>
                                 <div class="distribution-bars" id="price-distribution-bars">
                                     <!-- Dynamic bars -->
-                                </div>
-                            </div>
-
-                            <div class="analytics-card chart-card">
-                                <h4>Listings by Washington City</h4>
-                                <div class="city-distribution-list" id="city-distribution-list">
-                                    <!-- Dynamic list -->
                                 </div>
                             </div>
 
@@ -726,6 +722,14 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="analytics-card city-comparison">
+                            <h4>Compare cities</h4>
+                            <p>Select a city to browse its matching homes.</p>
+                            <table>
+                                <thead><tr><th scope="col">City</th><th scope="col">Homes</th><th scope="col">Share</th><th scope="col">Median price</th><th scope="col">Median $/sqft</th><th scope="col">Median area</th></tr></thead>
+                                <tbody id="city-distribution-list"></tbody>
+                            </table>
+                        </div>
                     </section>
                 </div>
             </main>
@@ -733,13 +737,13 @@
 
         <!-- Mobile Bottom Navigation Bar (iPhones & Small Screens) -->
         <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile Navigation">
-            <button class="mobile-nav-item" data-mobile-view="split" id="mob-nav-split">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
-                <span>+ Map</span>
-            </button>
             <button class="mobile-nav-item active" data-mobile-view="grid" id="mob-nav-grid">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
                 <span>Listings</span>
+            </button>
+            <button class="mobile-nav-item" data-mobile-view="split" id="mob-nav-split">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
+                <span>Split</span>
             </button>
             <button class="mobile-nav-item" data-mobile-view="map" id="mob-nav-map">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
@@ -1345,7 +1349,7 @@
     <div class="modal-backdrop hidden" id="photo-lightbox-modal" role="dialog" aria-modal="true" aria-label="Photo Lightbox">
         <div class="lightbox-container">
             <button class="lightbox-close-btn" id="btn-close-lightbox" title="Close Lightbox (Esc)">&times;</button>
-            
+
             <div class="lightbox-header-info">
                 <div class="l-info-main">
                     <h3 id="lightbox-address">Address</h3>
@@ -1423,11 +1427,53 @@
     <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
     <!-- Leaflet.js and MarkerCluster Scripts -->
+    <dialog id="home-tour" aria-label="Home tour">
+        <header class="tour-top">
+            <button id="tour-exit" aria-label="Exit home tour" autofocus>← <span>Back to results</span></button>
+            <strong>Home tour</strong>
+            <span id="tour-position"></span>
+            <button id="tour-save" aria-pressed="false" title="Save to shortlist (F)">♡ Save</button>
+            <button id="tour-compare" aria-pressed="false" title="Add to comparison (C)">＋ Compare</button>
+        </header>
+        <div class="tour-photo">
+            <img id="tour-image" alt="">
+            <span id="tour-count"></span>
+            <button id="tour-left" aria-label="Previous photo">‹</button>
+            <button id="tour-right" aria-label="Next photo">›</button>
+            <div class="tour-caption" aria-live="polite">
+                <span id="tour-city"></span>
+                <h2 id="tour-address"></h2>
+                <div class="tour-track"><div id="tour-progress"></div></div>
+            </div>
+        </div>
+        <aside class="tour-sheet">
+            <div class="tour-price">
+                <div><h3 id="tour-price"></h3><span id="tour-payment"></span></div>
+                <div class="tour-score"><strong id="tour-score"></strong>Score</div>
+            </div>
+            <dl id="tour-specs"></dl>
+            <div id="tour-market">
+                <h3 id="tour-delta"></h3>
+                <div id="tour-chart" aria-hidden="true"></div>
+                <div class="tour-legend"><span id="tour-unit"></span><span id="tour-median"></span></div>
+                <p id="tour-sample"></p>
+            </div>
+            <div id="tour-feedback" role="status"></div>
+            <button id="tour-details">View full details <span>↗</span></button>
+            <div class="tour-hint">← → Photos &nbsp; · &nbsp; ↑ ↓ Homes &nbsp; · &nbsp; F Save &nbsp; · &nbsp; C Compare</div>
+        </aside>
+        <footer class="tour-reel">
+            <button id="tour-prev" aria-label="Previous home">←</button>
+            <div id="tour-homes"></div>
+            <button id="tour-next" aria-label="Next home">→</button>
+        </footer>
+    </dialog>
+    <script defer src="tour.js?v=20261211"></script>
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="vendor/markercluster/leaflet.markercluster.js"></script>
-    
+
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
-    <script defer src="app.js?v=20261209" data-listings-fallback="data.js?v=20261209"></script>
+    <script defer src="app.js?v=20261211b" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>

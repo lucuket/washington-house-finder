@@ -78,7 +78,42 @@ def test_corrupt_file_is_not_overwritten(tmp_path):
     props.write_text("{not json", encoding="utf-8")
     store = PropertyStore(str(props), str(tmp_path / "user_state.json"))
     assert store.load() == 0
+    for write in (store.merge, store.replace):
+        with pytest.raises(RuntimeError):
+            write([make_listing()])
     assert props.read_text() == "{not json"
+
+
+@pytest.mark.parametrize("damaged", ['{', '[]', '{"valid": {}, "broken": 2}'])
+def test_invalid_research_survives_migration_and_update(tmp_path, damaged):
+    props, state = tmp_path / "properties.json", tmp_path / "user_state.json"
+    props.write_text(json.dumps([make_listing(favorite=True)]), encoding="utf-8")
+    state.write_text(damaged, encoding="utf-8")
+    store = PropertyStore(str(props), str(state))
+    assert store.load() == 1
+    with pytest.raises(RuntimeError):
+        store.update_user("prop_test0001", rating=2)
+    assert state.read_text(encoding="utf-8") == damaged
+    state.write_text("{}", encoding="utf-8")
+    store.load()
+    assert store.update_user("prop_test0001", rating=2)["rating"] == 2
+
+
+def test_read_only_load_never_migrates_private_data(tmp_path):
+    props, state = tmp_path / "properties.json", tmp_path / "user_state.json"
+    props.write_text(json.dumps([make_listing(user_notes="private")]), encoding="utf-8")
+    store = PropertyStore(str(props), str(state))
+    assert store.load(include_user_state=False) == 1
+    assert not state.exists() and not store.all()[0]["user_notes"]
+    with pytest.raises(RuntimeError):
+        store.toggle_favorite("prop_test0001")
+
+
+def test_unusable_replacement_is_rejected_before_writing(make_store):
+    store = make_store([make_listing()])
+    with pytest.raises(ValueError, match="empty snapshot"):
+        store.replace([make_listing(url="")])
+    assert store.load() == 1
 
 
 def test_user_updates_touch_only_user_state(make_store):

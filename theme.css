@@ -1,3 +1,17 @@
+@font-face {
+    font-family: Manrope;
+    src: url('vendor/fonts/manrope.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Fraunces;
+    src: url('vendor/fonts/fraunces.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 /* ==========================================================================
    Washington Home Search — Theme Design Tokens (Light & Dark)
    Modern architectural slate palette with WCAG AA (>= 4.5:1) contrast pairs.
@@ -5,33 +19,35 @@
 
 :root {
     color-scheme: light;
+    --masthead: #0a3434;
+    --nav-accent: #ffcd82;
 
-    /* Primary Brand & Interactive Accent (Deep Pacific Slate Blue) */
-    --action-primary: #1d4e78;
-    --brand-primary: #1d4e78;
-    --brand-primary-hover: #153c5e;
-    --brand-primary-light: #d8e7f4;
-    --brand-primary-subtle: #eef5fb;
+    /* Primary Brand & Interactive Accent (Evergreen) */
+    --action-primary: #086954;
+    --brand-primary: #086954;
+    --brand-primary-hover: #064d3c;
+    --brand-primary-light: #c6e7da;
+    --brand-primary-subtle: #e8f6f0;
     --brand-zillow-blue: #006aff;
 
     /* Canvas & Surfaces */
-    --bg-page: #f5f7fa;
+    --bg-page: #f4f4ef;
     --bg-surface: #ffffff;
-    --bg-surface-secondary: #eef2f6;
-    --bg-surface-tertiary: #e2e8f0;
+    --bg-surface-secondary: #f1f5f3;
+    --bg-surface-tertiary: #e0e9e5;
     --bg-elevated: #ffffff;
     --bg-backdrop: rgba(12, 18, 28, 0.52);
 
     /* Hairline Borders */
-    --border-subtle: #e4e9f0;
-    --border-medium: #cfd7e3;
-    --border-strong: #94a3b8;
-    --border-focus: #1d4e78;
+    --border-subtle: #dce4e1;
+    --border-medium: #c9d5d0;
+    --border-strong: #8ba49a;
+    --border-focus: #086954;
 
     /* Typography Ink */
-    --text-primary: #0f172a;
-    --text-secondary: #334155;
-    --text-muted: #526277;
+    --text-primary: #132c29;
+    --text-secondary: #314741;
+    --text-muted: #536963;
     --text-inverse: #ffffff;
 
     /* Semantic Status Pairs (All ink/bg pairs verified >= 4.5:1 WCAG AA) */
@@ -95,13 +111,13 @@
     --radius-full: 9999px;
 
     /* Typography */
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
     /* Layout Dimensions */
-    --topbar-height: 52px;
-    --toolbar-height: 46px;
-    --sidebar-width: 276px;
+    --topbar-height: 62px;
+    --toolbar-height: 54px;
+    --sidebar-width: 282px;
     --drawer-width: 540px;
 }
 
@@ -118,9 +134,9 @@
 
     /* Hairline Borders */
     --border-subtle: #242e3c;
-    --border-medium: #334155;
+    --border-medium: #314741;
     --border-strong: #64748b;
-    --border-focus: #86c5f9;
+    --border-focus: #86d8bb;
 
     /* Typography Ink */
     --text-primary: #f0f4f8;
@@ -129,11 +145,11 @@
     --text-inverse: #0d1117;
 
     /* Primary Brand & Interactive Accent */
-    --action-primary: #256396;
-    --brand-primary: #86c5f9;
-    --brand-primary-hover: #1d4e78;
-    --brand-primary-light: #1e354a;
-    --brand-primary-subtle: #162636;
+    --action-primary: #126c57;
+    --brand-primary: #86d8bb;
+    --brand-primary-hover: #086954;
+    --brand-primary-light: #1f443e;
+    --brand-primary-subtle: #142e2a;
     --brand-zillow-blue: #88bdff;
 
     /* Semantic Status Pairs (All ink/bg pairs verified >= 4.5:1 WCAG AA) */
@@ -178,7 +194,7 @@
 
     /* Photo Overlay Controls */
     --photo-control-bg: rgba(15, 22, 33, 0.88);
-    --photo-control-ink: #e2e8f0;
+    --photo-control-ink: #e0e9e5;
     --photo-scrim: rgba(7, 10, 16, 0.84);
 
     /* Subtle Dark Elevations */

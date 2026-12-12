@@ -19,7 +19,7 @@ from build_data_js import is_current
 from compact_data import is_compact_current
 from datastore import (
     BASE_DIR, INDEX_FILE, METRIC_FIELDS, PROPERTIES_FILE, SNAPSHOT_FILE,
-    WA_LAT_RANGE, WA_LNG_RANGE,
+    USER_DEFAULTS, WA_LAT_RANGE, WA_LNG_RANGE,
 )
 
 BROADBAND_FILE = os.path.join(BASE_DIR, "data", "fcc_wa_broadband_by_city.json")
@@ -62,10 +62,12 @@ def check_listing(index: int, p: Any) -> Tuple[List[str], List[str]]:
         warnings.append(f"{label}: no photos")
     if p.get("rating", 0) not in range(0, 6):
         errors.append(f"{label}: rating outside 0-5")
+    if any(p.get(key, default) != default for key, default in USER_DEFAULTS.items()):
+        errors.append(f"{label}: personal research must not be published")
 
     unknown = p.get("unknown_fields")
     if unknown is not None:
-        if not isinstance(unknown, list) or not set(unknown) <= set(METRIC_FIELDS):
+        if not isinstance(unknown, list) or any(key not in METRIC_FIELDS for key in unknown):
             errors.append(f"{label}: invalid unknown_fields {unknown!r}")
         else:
             for field in unknown:
@@ -90,17 +92,19 @@ def check_dataset(listings: List[Any]) -> Tuple[List[str], List[str]]:
     warnings: List[str] = []
     seen_ids: Dict[str, int] = {}
     seen_urls: Dict[str, int] = {}
+    if not listings:
+        errors.append("Empty listing snapshot")
     for i, p in enumerate(listings):
         e, w = check_listing(i, p)
         errors += e
         warnings += w
         if isinstance(p, dict):
-            if p.get("id") in seen_ids:
-                errors.append(f"#{i}: duplicate id {p['id']} (also #{seen_ids[p['id']]})")
-            seen_ids.setdefault(p.get("id"), i)
-            if p.get("url") in seen_urls:
-                errors.append(f"#{i}: duplicate url (also #{seen_urls[p['url']]})")
-            seen_urls.setdefault(p.get("url"), i)
+            for key, seen in (("id", seen_ids), ("url", seen_urls)):
+                value = p.get(key)
+                if isinstance(value, str):
+                    if value in seen:
+                        errors.append(f"#{i}: duplicate {key} {value} (also #{seen[value]})")
+                    seen.setdefault(value, i)
     return errors, warnings
 
 
@@ -192,9 +196,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     errors, warnings = check_dataset(listings)
-    repo_errors, repo_warnings = check_repository(listings)
-    errors += repo_errors
-    warnings += repo_warnings
+    if not errors:
+        repo_errors, repo_warnings = check_repository(listings)
+        errors += repo_errors
+        warnings += repo_warnings
 
     failed = bool(errors) or (args.strict and bool(warnings))
     if args.json:
