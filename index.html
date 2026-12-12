@@ -230,6 +230,16 @@
                         <div id="recent-list"></div>
                     </details>
 
+                    <div class="filter-block" id="change-block" hidden>
+                        <label for="change-filter" class="filter-label">Listing changes</label>
+                        <select id="change-filter" class="form-select">
+                            <option value="">All homes</option>
+                            <option value="new">New to snapshot</option>
+                            <option value="drop">Price dropped</option>
+                        </select>
+                        <small id="change-dates"></small>
+                    </div>
+
                     <!-- Washington City Dropdown -->
                     <div class="filter-block">
                         <label for="city-select" class="filter-label">City</label>
@@ -863,6 +873,7 @@
                         <span class="drawer-est-monthly mono" id="drawer-est-monthly">~$0/mo est.</span>
                         <button type="button" class="btn btn-secondary btn-sm" id="drawer-hide-home" title="Hidden homes are saved in this browser">Hide home</button>
                     </div>
+                    <div class="listing-change" id="drawer-change"></div>
                     <div class="drawer-signals-list" id="drawer-signals-list">
                         <!-- Value signal tags injected here -->
                     </div>
@@ -1504,6 +1515,7 @@
 
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
+    <script defer src="previous-prices.js?v=20261028"></script>
     <script defer src="app.js?v=20261212-7" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>

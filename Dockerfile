@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir -r requirements-runtime.txt && pip check
 
 # Keep private research, local environment files and test artifacts out of the image.
 COPY app.py analytics.py build_data_js.py compact_data.py datastore.py models.py scraper_service.py validate_data.py ./
-COPY index.html theme.css styles.css tour.css favicon.svg cascades.svg app.js tour.js data.js properties.json properties.compact.json ./
+COPY index.html theme.css styles.css tour.css favicon.svg cascades.svg previous-prices.js app.js tour.js data.js properties.json properties.compact.json ./
 COPY vendor/ vendor/
 COPY data/fcc_wa_broadband_by_city.json data/ispmap_top_deals.json data/listing_snapshot.json data/
 RUN python validate_data.py && python build_data_js.py --check \

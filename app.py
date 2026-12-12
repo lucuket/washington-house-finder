@@ -61,6 +61,7 @@ STATIC_FILES: Dict[str, tuple] = {
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/theme.css": ("theme.css", "text/css"),
     "/styles.css": ("styles.css", "text/css"),
+    "/previous-prices.js": ("previous-prices.js", "application/javascript"),
     "/app.js": ("app.js", "application/javascript"),
     "/data/fcc_wa_broadband_by_city.json": (
         os.path.join("data", "fcc_wa_broadband_by_city.json"), "application/json"),

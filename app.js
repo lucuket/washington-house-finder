@@ -130,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
         minYear: 0,
         maxHoa: 300,
         maxMonthly: 0,
+        change: '',
         maxPpsqft: 500,
         minRating: 0,
         favoritesOnly: false,
@@ -330,6 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sqftMinSlider = document.getElementById('sqft-min-slider');
     const sqftMaxSlider = document.getElementById('sqft-max-slider');
     const sqftRangeDisplay = document.getElementById('sqft-range-display');
+    const changeFilter = document.getElementById('change-filter');
     const monthlyLimit = document.getElementById('monthly-limit');
     const hoaSlider = document.getElementById('hoa-slider');
     const hoaDisplay = document.getElementById('hoa-display');
@@ -1492,6 +1494,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             allProperties = data;
+            prepareListingChanges(data);
             recentCards.clear();
             renderPriceHistogram(data);
             updateDatasetNotice();
@@ -1540,6 +1543,40 @@ document.addEventListener('DOMContentLoaded', () => {
             if (resultsCountLabel) resultsCountLabel.textContent = "Unable to load listings";
             showToast("Failed to load listings data.", "error");
         }
+    }
+
+    // Keep the comparison stable across reloads of the same dated snapshot.
+    function prepareListingChanges(homes) {
+        const block = document.getElementById('change-block');
+        block.hidden = true;
+        const date = homes[0]?.snapshot_date;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || homes.some(p => p.snapshot_date !== date)) return;
+        const key = 'wa_home_search_snapshots_v1';
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+        const prior = saved?.latest?.date === date ? saved.previous : saved?.latest;
+        const previous = prior?.date < date && prior.prices && typeof prior.prices === 'object'
+            ? prior : window.WHS_PREVIOUS;
+        if (!saved?.latest?.date || saved.latest.date < date) {
+            const latest = { date, prices: Object.fromEntries(homes.map(p => [p.id, p.price])) };
+            try {
+                localStorage.setItem(key, JSON.stringify({ latest, previous: previous === window.WHS_PREVIOUS ? null : previous }));
+            } catch (_) { /* The published comparison still works without storage. */ }
+        }
+        if (!previous || previous.date >= date) return;
+        const counts = { new: 0, drop: 0 };
+        for (const p of homes) {
+            const old = previous.prices[p.id];
+            p._change = old === undefined ? 'new' : Number.isFinite(old) && old > p.price ? 'drop' : '';
+            if (p._change) counts[p._change]++;
+            p._changeLabel = p._change === 'new' ? 'New to snapshot' :
+                p._change === 'drop' ? `↓ $${(old - p.price).toLocaleString()} · was $${old.toLocaleString()}` : '';
+        }
+        const shortDate = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+        changeFilter.options[1].textContent = `New to snapshot (${counts.new.toLocaleString()})`;
+        changeFilter.options[2].textContent = `Price dropped (${counts.drop.toLocaleString()})`;
+        document.getElementById('change-dates').textContent = `${shortDate(previous.date)} → ${shortDate(date)}`;
+        block.hidden = false;
     }
 
     function updateDatasetNotice() {
@@ -1621,12 +1658,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function applyFilters(resetLimit = true) {
+        if (filterState.change && document.getElementById('change-block').hidden) filterState.change = '';
         updateDualRangeTracks();
         const searchTerms = filterState.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const mapBounds = (map && filterState.mapBoundsOnly) ? map.getBounds() : null;
 
         filteredProperties = allProperties.filter(p => {
             if (!!p._hidden !== !!filterState.hiddenOnly) return false;
+            if (filterState.change && filterState.change !== p._change) return false;
             // City check
             if (filterState.city !== 'all' && (p._cityLower || p.city.toLowerCase()) !== filterState.city) return false;
 
@@ -1954,6 +1993,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="card-score-badge" title="Smart score: ${scoreVal}/100" aria-label="Smart score ${scoreVal}">${scoreVal}</span>
                         <span>Score</span>
                     </span>
+                    ${p._changeLabel ? `<div class="listing-change">${p._changeLabel}</div>` : ''}
                     <strong class="card-street" title="${safeAddr}">${safeAddr}</strong>
                     <div class="card-city-row">
                         <span class="card-city-zip">${safeCity}, WA ${safeZip}</span>
@@ -2189,6 +2229,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const tags = [];
 
+        changeFilter.value = filterState.change;
+        if (filterState.change) tags.push({
+            label: filterState.change === 'new' ? 'New to snapshot' : 'Price dropped',
+            key: 'change', reset: () => { filterState.change = ''; }
+        });
         filterHiddenToggle.checked = filterState.hiddenOnly;
         if (filterState.hiddenOnly) {
             tags.push({ label: 'Hidden homes only', key: 'hidden', reset: () => { filterState.hiddenOnly = false; } });
@@ -2664,6 +2709,8 @@ document.addEventListener('DOMContentLoaded', () => {
         drawerThumbnailsStrip.replaceChildren(thumbFrag);
 
         // Price & Monthly Estimation
+        document.getElementById('drawer-change').textContent = prop._changeLabel
+            ? `${prop._changeLabel} · ${document.getElementById('change-dates').textContent}` : '';
         drawerPrice.textContent = `$${prop.price.toLocaleString()}`;
         const estMonthly = calculateEstimatedMonthly(prop.price, prop.hoa);
         const hoaKnown = hasListingMetric(prop, 'hoa');
@@ -3647,6 +3694,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         normalized.maxPrice = Math.max(normalized.maxPrice, normalized.minPrice + 10000);
         normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
+        if (['new', 'drop'].includes(state.change)) normalized.change = state.change;
         normalized.city = typeof state.city === 'string' && (state.city === 'all' || allProperties.some(p => p._cityLower === state.city.toLowerCase())) ? state.city.toLowerCase() : 'all';
         normalized.search = typeof state.search === 'string' ? state.search.slice(0, 1000) : '';
         for (const key of ['favoritesOnly', 'fiberOnly', 'hiddenOnly']) normalized[key] = state[key] === true;
@@ -3746,6 +3794,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.minGarage > 0) params.set('garage', filterState.minGarage);
         if (filterState.minSqft > FILTER_DEFAULTS.minSqft) params.set('minSqft', filterState.minSqft);
         if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft) params.set('maxSqft', filterState.maxSqft);
+        if (filterState.change) params.set('change', filterState.change);
         if (filterState.maxMonthly) params.set('maxMonthly', filterState.maxMonthly);
         if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa) params.set('maxHoa', filterState.maxHoa);
         if (filterState.minLot > FILTER_DEFAULTS.minLot) params.set('minLot', filterState.minLot);
@@ -3772,7 +3821,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (const key of ['minPrice', 'maxPrice', 'minSqft', 'maxSqft', 'maxMonthly', 'maxHoa', 'minLot', 'minYear', 'maxPpsqft', 'minRating']) {
             if (params.has(key)) state[key] = params.get(key);
         }
-        for (const [key, param] of Object.entries({ minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
+        for (const [key, param] of Object.entries({ change: 'change', minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
             if (params.has(param)) state[key] = params.get(param);
         }
         state.favoritesOnly = params.get('favorites') === '1';
@@ -4724,6 +4773,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // HOA Slider
+        changeFilter.addEventListener('change', () => {
+            filterState.change = changeFilter.value;
+            applyFilters();
+        });
         monthlyLimit.addEventListener('input', () => {
             filterState.maxMonthly = Math.max(0, Math.min(99999, Math.floor(monthlyLimit.valueAsNumber || 0)));
             applyFilters();
