@@ -900,9 +900,12 @@ input[type="range"]:focus-visible {
     content: '';
     position: absolute;
     inset: 0 0 0 auto;
-    width: min(79%, 1040px);
+    /* Fit the full height, cropping the panorama at the sides to keep Rainier in view. */
+    height: 100%;
+    aspect-ratio: 900 / 128;
+    max-width: calc(100% - 320px);
     z-index: -1;
-    background: url('cascades.svg') right center / 100% 100% no-repeat;
+    background: url('cascades.svg?v=20261211c') 57% center / auto 100% no-repeat;
     mask-image: linear-gradient(to right, transparent, #000 38%);
 }
 .market-heading h2 {
@@ -3398,7 +3401,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .view-tab-btn { font-size: 12px; padding: 0 6px; }
     .workspace-toolbar { gap: 6px; padding: 10px; }
     .market-heading { height: 88px; padding: 0 15px; }
-    .market-heading::before { width: 62%; }
+    .market-heading::before { max-width: calc(100% - 230px); }
     .snapshot-qualifier { display: none; }
     .toolbar-right { gap: 3px; }
     .toolbar-right .btn { padding: 0 7px; }
@@ -3425,9 +3428,12 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 @media (max-width: 768px) {
     .view-mode-tabs { display: none; }
     .market-heading { height: 73px; gap: 2px; padding: 0 12px; }
-    .market-heading h2 { font-size: clamp(18px, 5vw, 24px); }
-    .market-heading::before { width: 62%; background-size: max(100%, 370px) 100%; background-position: 57% 50%; }
-    .market-heading .snapshot-line { max-width: 55%; }
+    .market-heading h2, body.density-compact .market-heading h2 { font-size: clamp(18px, 5vw, 24px); }
+    .market-heading::before {
+        max-width: min(60%, 100% - 174px);
+        background-position: center;
+    }
+    .market-heading .snapshot-line { max-width: max(55%, 174px); }
     .market-heading .snapshot-line button { min-width: 24px; }
     .card-photo-counter { right: 60px; top: 18px; }
     .app-topbar #btn-open-cmd-palette, .app-topbar #btn-theme-toggle, .app-topbar #btn-presets-menu { width: 44px; height: 44px; }

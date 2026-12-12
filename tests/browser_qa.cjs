@@ -216,6 +216,68 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     const download=page.waitForEvent('download');await page.click('#btn-export-csv');
     assert.ok((await download).suggestedFilename().endsWith('.csv'));
   });
+  await check('Rainier retains its proportions and the summit stays clear of header text', async () => {
+    const heading = page.locator('.market-heading');
+    const compact = await page.locator('body').evaluate(el => el.classList.contains('density-compact'));
+    for (const [width, height] of [[320,568],[375,812],[430,932],[768,1024],[769,900],[1001,900],[1024,768],[1280,800],[1920,1080]]) {
+      await page.setViewportSize({width,height});
+      for (const dense of [false,true]) {
+        const result = await heading.evaluate(async (el, dense) => {
+          document.body.classList.toggle('density-compact', dense);
+          const layer = getComputedStyle(el, '::before');
+          const art = new Image();
+          art.src = layer.backgroundImage.match(/url\(["']?([^"')]+)/)[1];
+          await art.decode();
+          const box = el.getBoundingClientRect();
+          const w = parseFloat(layer.width);
+          const h = parseFloat(layer.height);
+          const renderedWidth = h * art.naturalWidth / art.naturalHeight;
+          const left = box.right - w + (w - renderedWidth) * parseFloat(layer.backgroundPositionX) / 100;
+          // Landmark positions come from the 900-unit panorama (sun center 366, radius 35).
+          const sunLeft = left + renderedWidth * (366 - 35) / 900;
+          const peak = left + renderedWidth * 514 / 900;
+          const textRight = Math.max(...['h2','.snapshot-line button'].map(s => el.querySelector(s).getBoundingClientRect().right));
+          return {size:layer.backgroundSize, ratio:art.naturalWidth / art.naturalHeight,
+            fits:w <= renderedWidth + 1 && Math.abs(h - box.height) < 1,
+            visible:sunLeft > el.querySelector('h2').getBoundingClientRect().right && peak > textRight && peak < box.right - 12 && peak > box.right - w,
+            overflow:el.scrollHeight > el.clientHeight + 1 || document.documentElement.scrollWidth > innerWidth};
+        }, dense);
+        assert.deepEqual(result, {size:'auto 100%',ratio:900/128,fits:true,visible:true,overflow:false}, JSON.stringify({width,dense,result}));
+        await heading.screenshot({path:path.join(out,`${engine}-rainier-${width}${dense?'-compact':''}.png`),animations:'disabled'});
+      }
+    }
+    await page.locator('body').evaluate((el, value) => el.classList.toggle('density-compact', value), compact);
+    await page.setViewportSize({width:1280,height:900});
+  });
+  if (engine !== 'firefox') await check('phone touch navigation filters listings, opens a home and map, and resets', async () => {
+    const phone = await browser.newContext({ viewport:{width:320,height:640}, isMobile:true, hasTouch:true });
+    await phone.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.fulfill({status:200,contentType:'image/svg+xml',body:image}));
+    const mobile = await openPage(phone,'phone touch');
+    mobile.setDefaultTimeout(7000);
+    await mobile.goto(base);
+    await ready(mobile);
+    await mobile.evaluate(() => document.fonts.ready);
+    const summary = mobile.locator('#snapshot-summary');
+    if ((await summary.textContent()).includes('Recorded')) {
+      assert.ok(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'date should fit the phone header');
+    }
+    await mobile.tap('#mob-nav-filters');
+    await visible(mobile,'#app-sidebar.mobile-open');
+    await mobile.selectOption('#city-select','everett');
+    await mobile.tap('#btn-mobile-sidebar-close');
+    const expected = listings.filter(p => p.city.toLowerCase() === 'everett').length;
+    assert.equal(Number(await mobile.textContent('#matched-count-badge')),expected);
+    await mobile.locator('.card-view-drawer-btn').first().tap();
+    await visible(mobile,'#property-detail-drawer');
+    await mobile.tap('#btn-close-drawer');
+    await mobile.tap('#mob-nav-map');
+    await visible(mobile,'.leaflet-marker-icon');
+    await mobile.tap('#mob-nav-grid');
+    await mobile.tap('#btn-mobile-filters');
+    await mobile.tap('#btn-reset-filters');
+    assert.equal(Number(await mobile.textContent('#matched-count-badge')),listingCount);
+    await phone.close();
+  });
   for(const width of [375,768,769,1024,1280,1920]) await check(`responsive light/dark layout at ${width}px`, async () => {
     await page.setViewportSize({width,height:900});
     for(const theme of ['light','dark']) {
