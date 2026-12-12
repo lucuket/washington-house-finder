@@ -1221,11 +1221,9 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     contain: layout style;
 }
 
-/* Without scroll anchoring, replacing estimated card heights can move the
-   paging button under a finger during a fast scroll. Keep actual heights. */
-@supports not (overflow-anchor: auto) {
-    .property-card { content-visibility: visible; }
-}
+/* Measure the newest 28 cards plus the paging row before scrolling. Otherwise
+   estimated heights can move Load more between a pointer press and release. */
+.property-card:nth-last-child(-n+29) { content-visibility: visible; }
 
 .property-card {
     container-type: inline-size;

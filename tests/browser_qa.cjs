@@ -209,10 +209,17 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.equal(await first.locator('.card-img').getAttribute('src'),photo);
     await first.hover();
     await first.locator('.card-nav-arrow.prev').click();
-    await page.click('#btn-load-more-cards');
-    assert.ok(await page.locator('.property-card').count()>28);
-    await page.click('#btn-reset-filters');
-    assert.equal(await page.locator('.property-card').count(),28);
+    const viewport = page.viewportSize();
+    for (const width of [viewport.width, 1440, 2560]) {
+      await page.setViewportSize({width,height:viewport.height});
+      for (const count of [56,84]) {
+        await page.click('#btn-load-more-cards');
+        assert.equal(await page.locator('.property-card').count(),count);
+      }
+      await page.click('#btn-reset-filters');
+      assert.equal(await page.locator('.property-card').count(),28);
+    }
+    await page.setViewportSize(viewport);
   });
   let id;
   await check('favorites, notes and ratings survive reload and remain searchable', async () => {
