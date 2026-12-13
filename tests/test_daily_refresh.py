@@ -1,13 +1,24 @@
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from daily_refresh import Budget, StopRefresh, check_result, record_changes
+from daily_refresh import Budget, StopRefresh, check_result, record_changes, weekly_window
 from coverage_data import read_fcc
 from scraper_service import ScrapeResult
 
 URL = "https://www.realtor.com/frontdoor/graphql"
+
+
+@pytest.mark.parametrize("day,hour,minute,allowed", [
+    (16, 8, 36, False), (16, 8, 37, True), (16, 9, 19, True),
+    (16, 9, 20, False), (17, 8, 37, False),
+])
+def test_weekly_collection_window(day, hour, minute, allowed):
+    now = datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
+    assert weekly_window(now, date(2026, 12, 9)) is allowed
+    assert not weekly_window(now, date(2026, 12, 14))
 
 
 @pytest.mark.parametrize("status", [301, 401, 403, 429, 500, 503])

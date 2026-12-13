@@ -1,8 +1,8 @@
-name: Daily Washington refresh
+name: Weekly Washington refresh
 run-name: ${{ inputs.mode || 'scheduled' }} Washington refresh
 on:
   schedule:
-    - cron: '37 11 * * *'
+    - cron: '37 8 * * 3'
   workflow_dispatch:
     inputs:
       mode:
@@ -88,6 +88,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- data.js properties.json properties.compact.json index.html previous-prices.js data/listing_snapshot.json data/listing_events.json data/coverage.json
+          if git diff --cached --quiet; then
+            echo "No refresh to publish." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           git diff --cached --check
           git commit -m "Refresh Washington listings $(date -u +%F)"
           gh auth setup-git

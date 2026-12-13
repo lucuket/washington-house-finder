@@ -6,7 +6,7 @@ import re
 import threading
 import time
 import warnings
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -174,6 +174,12 @@ def stage(result, before, meta, day, full, fiber_map=None):
     print(snapshot["refresh_mode"], len(homes), "listings,", changes.previous_ids_preserved, "IDs retained")
 
 
+def weekly_window(now, last):
+    """Leave room for the 40-minute job before 10:00 UTC."""
+    return (now.weekday() == 2 and 8 * 60 + 37 <= now.hour * 60 + now.minute < 9 * 60 + 20
+            and (now.date() - last).days >= 7)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rehearse", action="store_true", help="Replay saved data only, never publish")
@@ -183,17 +189,22 @@ def main():
         raise StopRefresh("Use an isolated Actions checkout")
     meta = load("data/listing_snapshot.json")
     before = load("properties.json")
-    today = date.today()
+    now = datetime.now(timezone.utc)
+    today = now.date()
     last = date.fromisoformat(meta["snapshot_date"])
     if args.rehearse:
-        today = last + timedelta(days=1)
+        today = last + timedelta(days=7)
         baseline = meta.get("last_full_counts", meta["market_source_counts"])
         result = ScrapeResult([dict(p) for p in before], baseline, sum(baseline.values()))
         stage(result, before, meta, today.isoformat(), True)
         return
+    scheduled = os.getenv("GITHUB_EVENT_NAME") == "schedule"
+    if scheduled and not weekly_window(now, last):
+        print("::notice::Outside the weekly collection window or refreshed within seven days. Skipping.")
+        return
     if today <= last:
         raise StopRefresh("Snapshot already published today or clock is behind")
-    full = (today - date.fromisoformat(meta.get("last_full_date", meta["snapshot_date"]))).days >= 7
+    full = scheduled or (today - date.fromisoformat(meta.get("last_full_date", meta["snapshot_date"]))).days >= 7
     since = None if full else (last - timedelta(days=1)).isoformat()
     # One weekly public bulk file, never a query per home. No redirects or retries.
     fiber_map = None
