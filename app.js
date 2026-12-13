@@ -137,6 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hiddenOnly: false,
         fiberOnly: false,
         broadbandType: 'all',
+        internet: null,
         sortBy: 'smart_score',
         area: null,
         mapBoundsOnly: false
@@ -1496,8 +1497,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // (legacy fallback), backend API last (local dev only, never on Pages).
     // -------------------------------------------------------------------------
     let cityBroadband = {};
-    let nearbyBroadband = {};
-    let nearbyBroadbandMeta = {};
+    let eventHistory;
     let broadbandLoading = true;
     let broadbandVersion = 0;
     let loadGeneration = 0;
@@ -1508,14 +1508,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const filePreview = window.location.protocol === 'file:';
         broadbandLoading = !filePreview;
         const broadbandRequest = filePreview ? Promise.resolve({}) : fetchJson('data/fcc_wa_broadband_by_city.json', 5000).catch(() => ({}));
-        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/ispmap_top_deals.json', 5000).catch(() => ({}));
+        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + (document.querySelector('script[data-listings-fallback]').dataset.listingsFallback.match(/\?v=\d+/)?.[0] || ''), 10000).catch(() => ({}));
         // Coverage enriches the workstation, but a slow optional file must not
         // hold all listings behind its timeout. Refresh only the affected UI.
         const coverageRequest = Promise.all([broadbandRequest, nearbyRequest]).then(([city, nearby]) => {
             if (generation !== loadGeneration) return;
             cityBroadband = city && typeof city === 'object' ? city : {};
-            nearbyBroadbandMeta = nearby && typeof nearby === 'object' ? nearby : {};
-            nearbyBroadband = nearbyBroadbandMeta.listings || {};
+            Internet.index(nearby || {});
             broadbandLoading = false;
             broadbandVersion++;
             if (initialized) {
@@ -1618,6 +1617,8 @@ document.addEventListener('DOMContentLoaded', () => {
             allProperties.forEach(p => {
                 propertyById.set(p.id, p);
                 // Hiding is a local preference, independent of the public snapshot and API.
+                const check = localUserData[p.id]?.internet;
+                p._internet = check && Internet.valid(check) && check.id === Internet.identity(p) ? check : null;
                 p._stage = localUserData[p.id]?.stage || '';
                 p._hidden = localUserData[p.id]?.hidden === true;
                 if (!(p.id in activePhotoIndices)) activePhotoIndices[p.id] = 0;
@@ -1645,7 +1646,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const sharedId = new URLSearchParams(location.search).get('home');
             if (sharedId) history.replaceState(history.state, '', location.pathname + location.hash);
             const initialView = loadStateFromUrl(false);
-            if (filterState.fiberOnly || filterState.broadbandType !== 'all') await coverageRequest;
+            if (filterState.internet || filterState.fiberOnly || filterState.broadbandType !== 'all') await coverageRequest;
             if (generation !== loadGeneration) return;
             if (initialView !== 'grid') activeView = initialView;
             applyFilters();
@@ -1673,9 +1674,9 @@ document.addEventListener('DOMContentLoaded', () => {
         let saved;
         try { saved = JSON.parse(localStorage.getItem(key)); } catch (_) {}
         const prior = saved?.latest?.date === date ? saved.previous : saved?.latest;
-        const previous = prior?.date < date && prior.prices && typeof prior.prices === 'object'
-            ? prior : window.WHS_PREVIOUS;
-        if (!saved?.latest?.date || saved.latest.date < date) {
+        const previous = window.WHS_PREVIOUS?.date < date ? window.WHS_PREVIOUS :
+            prior?.date < date && prior.prices && typeof prior.prices === 'object' ? prior : null;
+        if (!window.WHS_PREVIOUS && (!saved?.latest?.date || saved.latest.date < date)) {
             const latest = { date, prices: Object.fromEntries(homes.map(p => [p.id, p.price])) };
             try {
                 localStorage.setItem(key, JSON.stringify({ latest, previous: previous === window.WHS_PREVIOUS ? null : previous }));
@@ -1708,7 +1709,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const dateLabel = dates.length ? dates.length === 1 ? `Recorded ${formatDate(dates[0])}`
             : `Mixed snapshots: ${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : 'Snapshot date unavailable';
         const cities = new Set(allProperties.map(p => p.city)).size;
-        notice.textContent = `${allProperties.length.toLocaleString()} saved listings · ${cities} cities · ${dateLabel}. Partial snapshot; verify price and availability at the source. Unreported specs are Unknown. *Est. payments assume $0 for unknown HOA and exclude PMI.`;
+        const retained = allProperties.filter(p => p.last_observed && p.last_observed !== p.snapshot_date).length;
+        notice.textContent = `${allProperties.length.toLocaleString()} saved listings · ${cities} cities · ${dateLabel}. ${retained ? retained.toLocaleString() + ' retained from prior checks. ' : ''}Partial snapshot; verify price and availability at the source. Unreported specs are Unknown. *Est. payments assume $0 for unknown HOA and exclude PMI.`;
     }
 
     function populateCityDropdown() {
@@ -1828,6 +1830,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Shortlist / Favorites
             if (filterState.favoritesOnly && !p.favorite) return false;
 
+            if (filterState.internet && !Internet.matches(p, filterState.internet)) return false;
             // Fiber & High-Speed Internet Filter
             if (filterState.fiberOnly || filterState.broadbandType === 'fiber') {
                 const regional = getRegionalBroadbandDetails(p);
@@ -2002,7 +2005,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             const researchKey = filterState.favoritesOnly ? JSON.stringify([p._stage, p.user_notes]) : '';
-            const renderKey = `${researchKey}${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
+            const renderKey = `${p._internet ? JSON.stringify(p._internet) : ''}${researchKey}${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
             if (previous?._listing === p) {
                 if (previous._renderKey !== renderKey) updateExistingCard(previous, p);
                 previous._renderKey = renderKey;
@@ -2047,6 +2050,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.setAttribute('role', 'group');
         card._listing = p;
         card._renderKey = renderKey;
+        card._internet = p._internet;
         card._broadbandVersion = broadbandVersion;
         card.setAttribute('aria-label', `${p.address}, ${p.city}, WA. Listing price $${fmt(p.price)}`);
 
@@ -2209,7 +2213,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const research = card.querySelector('.saved-research');
         if (filterState.favoritesOnly) research.innerHTML = savedResearchHtml(p);
         else research.replaceChildren();
-        if (card._broadbandVersion !== broadbandVersion) {
+        if (card._broadbandVersion !== broadbandVersion || card._internet !== p._internet) {
+            card._internet = p._internet;
             const bbEl = card.querySelector('.card-broadband-block');
             if (bbEl) bbEl.outerHTML = renderCardBroadbandHtml(p);
             card._broadbandVersion = broadbandVersion;
@@ -2361,6 +2366,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const tags = [];
 
+        Internet.sync(filterState.internet, allProperties);
+        if (filterState.internet) tags.push({ label: Internet.label(filterState.internet), key: 'internet',
+            reset: () => { filterState.internet = null; } });
         stageFilter.value = filterState.stage;
         if (filterState.stage) tags.push({
             label: filterState.stage, key: 'stage', reset: () => { filterState.stage = ''; }
@@ -2596,12 +2604,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Results are tied to the listing identity and coordinates used for the lookup.
     function getNearbyBroadband(prop) {
-        const data = nearbyBroadband[prop.id];
-        if (!data || data.address !== prop.address || data.city !== prop.city ||
-            data.zip !== prop.zip || (data.latitude ?? null) !== (prop.latitude ?? null) ||
-            (data.longitude ?? null) !== (prop.longitude ?? null) ||
-            !Array.isArray(data.providers)) return null;
-        return data;
+        return Internet.nearby(prop);
     }
 
     function nearbyProviders(data, technology) {
@@ -2609,15 +2612,24 @@ document.addEventListener('DOMContentLoaded', () => {
             p.technology.toLowerCase().includes(technology));
     }
 
-    function nearbySpeed(providers, direction) {
-        // A combined technology row does not identify which technology has its speed.
-        if (providers.some(p => p.technology.includes(','))) return 'Varies by technology';
-        const speeds = providers.map(p => p[direction]).filter(n => Number.isFinite(n) && n > 0);
-        return speeds.length ? `${Math.max(...speeds).toLocaleString()} Mbps` : 'Not reported';
+    function fastestReport(rows) {
+        return rows.reduce((best,row) => !row.technology.includes(',') && row.download_mbps > (best?.download_mbps || 0)
+            ? row : best, null);
     }
 
     function getCardBroadbandSummary(prop) {
         const regional = getRegionalBroadbandDetails(prop);
+        const check = prop._internet;
+        if (check) {
+            const available = check.result !== 'unavailable';
+            return {
+                blockClass: available ? 'fiber-ready-block' : 'unverified-block',
+                isCableOnly: false, badgeClass: available ? 'badge-fiber-ready' : 'badge-unverified',
+                badgeText: Internet.names[check.result], badgeTitle: escapeHtml(check.provider + ' · ' + check.day),
+                providersText: escapeHtml(check.provider + ' · ' + check.tech), fccUrl: regional.fccMapUrl,
+                speedText: available && check.down ? `${check.down}↓ ${check.up || '?'}↑ Mbps` : escapeHtml(check.day)
+            };
+        }
         if (broadbandLoading) return {
             blockClass: 'unverified-block', isCableOnly: false, badgeClass: 'badge-unverified', badgeText: 'Loading coverage…',
             badgeTitle: 'Loading saved broadband coverage; address service remains unverified.',
@@ -2628,7 +2640,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const fiber = nearbyProviders(nearby, 'fiber');
             const cable = nearbyProviders(nearby, 'cable');
             const wireline = [...fiber, ...cable];
-            const speed = nearbySpeed(wireline, 'download_mbps');
+            const best = fastestReport(fiber.length ? fiber : cable);
             const hasFiber = fiber.length > 0;
             const hasCable = cable.length > 0;
             return {
@@ -2637,8 +2649,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 badgeClass: hasFiber ? 'badge-fiber-ready' : hasCable ? 'badge-cable-only' : 'badge-unverified',
                 badgeText: hasFiber ? 'Fiber nearby' : hasCable ? 'Cable nearby' : 'Wireline unverified',
                 badgeTitle: 'ISPMap neighborhood cell; service at this address is unverified',
-                speedText: !wireline.length ? 'No wireline nearby' : speed.endsWith(' Mbps') ? `Up to ${speed}` : speed,
-                providersText: wireline.length ? [...new Set(wireline.map(p => p.name))].join(', ') : 'Verify at address',
+                speedText: best ? `${best.download_mbps.toLocaleString()}↓ ${best.upload_mbps?.toLocaleString() || '?'}↑ Mbps` : 'Speed unknown',
+                providersText: wireline.length ? escapeHtml([...new Set(wireline.map(p => p.name))].join(', ')) : 'Verify at address',
                 chipLabel: 'Nearby broadband', chipTitle: 'ISPMap neighborhood coverage',
                 fccUrl: safeUrl(regional.fccMapUrl)
             };
@@ -2707,6 +2719,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (drawerFiberAvail) { drawerFiberAvail.textContent = 'City coverage'; drawerFiberAvail.className = 'tech-avail-badge'; }
         if (drawerCableAvail) { drawerCableAvail.textContent = 'City coverage'; drawerCableAvail.className = 'tech-avail-badge'; }
         const city = bbInfo.city;
+        if (drawerBbMainStatus) drawerBbMainStatus.textContent = city ? 'City only · address unverified' : 'Coverage unknown';
         if (drawerFiberDown) drawerFiberDown.textContent = city ? `${city.fiber_100mbps_pct}%` : 'Unknown';
         if (drawerFiberUp) drawerFiberUp.textContent = city ? `${city.fiber_gigabit_pct}%` : 'Unknown';
         if (drawerFiberProviders) drawerFiberProviders.textContent = 'Verify at address';
@@ -2715,34 +2728,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Carrier Verification Action Hub
         const btnVerifyFcc = document.getElementById('btn-verify-fcc');
-        const btnVerifyCarrier = document.getElementById('btn-verify-carrier');
-        const btnVerifyCarrierLabel = document.getElementById('btn-verify-carrier-label');
         const btnVerifyStreetview = document.getElementById('btn-verify-streetview');
         const btnCopyAddress = document.getElementById('btn-copy-address');
         const btnCopyAddressLabel = document.getElementById('btn-copy-address-label');
 
         const cleanAddr = `${prop.address}, ${prop.city}, WA ${prop.zip || ''}`.trim();
-        const cityLower = (prop.city || '').toLowerCase();
-
-        if (btnVerifyFcc) {
-            btnVerifyFcc.href = bbInfo.fccMapUrl;
-        }
-
-        if (btnVerifyCarrier && btnVerifyCarrierLabel) {
-            if (cityLower.includes('everett') || cityLower.includes('marysville') || cityLower.includes('snohomish') || cityLower.includes('lynnwood') || cityLower.includes('edmonds') || cityLower.includes('lake stevens') || cityLower.includes('bothell') || cityLower.includes('mill creek') || cityLower.includes('kennewick') || cityLower.includes('richland') || cityLower.includes('pasco')) {
-                btnVerifyCarrier.href = 'https://ziplyfiber.com/';
-                btnVerifyCarrierLabel.textContent = 'Check Ziply Fiber ↗';
-            } else if (cityLower.includes('vancouver') || cityLower.includes('camas') || cityLower.includes('ridgefield') || cityLower.includes('battle ground') || cityLower.includes('tacoma') || cityLower.includes('olympia') || cityLower.includes('spokane')) {
-                btnVerifyCarrier.href = 'https://www.quantumfiber.com/';
-                btnVerifyCarrierLabel.textContent = 'Check Quantum Fiber ↗';
-            } else if (cityLower.includes('wenatchee')) {
-                btnVerifyCarrier.href = 'https://www.chelanpud.org/fiber';
-                btnVerifyCarrierLabel.textContent = 'Check Chelan PUD ↗';
-            } else {
-                btnVerifyCarrier.href = 'https://www.xfinity.com/';
-                btnVerifyCarrierLabel.textContent = 'Check Xfinity / Cable ↗';
-            }
-        }
+        if (btnVerifyFcc) btnVerifyFcc.href = bbInfo.fccMapUrl;
 
         if (btnVerifyStreetview) {
             if (prop.latitude && prop.longitude) {
@@ -2780,24 +2771,27 @@ document.addEventListener('DOMContentLoaded', () => {
         if (nearby) {
             const setNearby = (providers, avail, down, up, names, labels) => {
                 if (avail) {
-                    avail.textContent = providers.length ? 'Reported nearby' : 'None nearby';
+                    avail.textContent = providers.length ? 'Reported nearby' : 'Not reported';
                     avail.className = `tech-avail-badge ${providers.length ? 'avail-yes' : 'avail-no'}`;
                 }
-                if (down) down.textContent = nearbySpeed(providers, 'download_mbps');
-                if (up) up.textContent = nearbySpeed(providers, 'upload_mbps');
+                const best = fastestReport(providers);
+                if (down) down.textContent = best ? best.download_mbps.toLocaleString() + ' Mbps' : 'Unknown';
+                if (up) up.textContent = best?.upload_mbps ? best.upload_mbps.toLocaleString() + ' Mbps' : 'Unknown';
                 if (names) names.textContent = providers.length ? [...new Set(providers.map(p => p.name))].join(', ') : 'None reported in cell';
-                if (labels?.length >= 2) { labels[0].textContent = 'Max download nearby:'; labels[1].textContent = 'Max upload nearby:'; }
+                if (labels?.length >= 2) { labels[0].textContent = 'Top reported down:'; labels[1].textContent = 'Paired upload:'; }
             };
             setNearby(nearbyProviders(nearby, 'fiber'), drawerFiberAvail, drawerFiberDown, drawerFiberUp, drawerFiberProviders, fiberLabels);
             setNearby(nearbyProviders(nearby, 'cable'), drawerCableAvail, drawerCableDown, drawerCableUp, drawerCableProviders, cableLabels);
             if (drawerBbMainStatus) drawerBbMainStatus.textContent = 'Nearby coverage · address unverified';
-            if (notice) notice.textContent = `ISPMap reports service somewhere in the surrounding map cell, not necessarily at this property. ${nearby.location_method ? 'ISPMap matched this address; its map position is not independently verified. ' : ''}FCC data as of ${nearbyBroadbandMeta.fcc_data_as_of || 'unknown'}; retrieved ${nearbyBroadbandMeta.retrieved_on || 'unknown'}. Maximum download and upload can come from different providers. Confirm service and speeds with the FCC and provider.`;
+            if (notice) notice.textContent = 'Providers report service somewhere in this neighborhood, not necessarily at this address. Speeds are advertised pairs from one report. ' +
+                (nearby.location_method ? 'ISPMap matched this address without verified coordinates.' : 'Confirm availability and installation costs with the provider.');
         } else {
             for (const labels of [fiberLabels, cableLabels]) {
                 if (labels?.length >= 2) { labels[0].textContent = '100 Mbps+ coverage:'; labels[1].textContent = 'Gigabit coverage:'; }
             }
-            if (notice) notice.textContent = 'FCC percentages describe residential coverage across the city, not this property. Check the address with the FCC map and provider; availability and speeds can vary by location.';
+            if (notice) notice.textContent = 'FCC city data · December 2025. A city percentage cannot confirm service at a specific address.';
         }
+        Internet.render(prop);
     }
 
     function preloadAdjacentPhoto(photos, currentIndex) {
@@ -2807,6 +2801,37 @@ document.addEventListener('DOMContentLoaded', () => {
             const img = new Image();
             img.decoding = 'async';
             img.src = nextSrc;
+        }
+    }
+
+    async function showListingHistory(p) {
+        const events = document.getElementById('recent-events');
+        const facts = document.getElementById('more-facts');
+        document.getElementById('listing-evidence').open = false;
+        const observed = p.last_observed || p.snapshot_date;
+        events.textContent = observed ? 'Last observed ' + observed : 'Observation date unknown';
+        facts.replaceChildren();
+        for (const [key, value] of Object.entries(p.features || {})) {
+            const line = document.createElement('p');
+            line.textContent = key.replaceAll('_',' ') + ' · ' + value;
+            facts.append(line);
+        }
+        // Quote context, including negations. Mentions never populate numeric facts.
+        const mentions = (p.description || '').split(/(?<=[.!?])\s+/).filter(line =>
+            /\b(garage|carport|heating|cooling|heat pump|furnace|air conditioning|septic|well water|private well|basement|workshop|shop)\b/i.test(line));
+        if (mentions.length) {
+            const text = document.createElement('p');
+            text.textContent = 'From the listing · ' + mentions.join(' … ');
+            facts.append(text);
+        }
+        if (location.protocol === 'file:') return;
+        eventHistory ||= fetchJson('data/listing_events.json?v=' + p.snapshot_date).catch(()=>({}));
+        const history = (await eventHistory)[p.id] || [];
+        if (selectedPropId !== p.id) return;
+        for (const [day,kind,price] of history.slice(-10).reverse()) {
+            const row = document.createElement('div');
+            row.textContent = day + ' · ' + kind + (price ? ' · $' + price.toLocaleString() : '');
+            events.append(row);
         }
     }
 
@@ -2832,7 +2857,9 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
         }
 
+        Internet.open(prop);
         renderDrawerBroadband(prop);
+        showListingHistory(prop);
 
         // Gallery Stage
         const photoIdx = activePhotoIndices[prop.id] || 0;
@@ -3877,6 +3904,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         normalized.maxPrice = Math.max(normalized.maxPrice, normalized.minPrice + 10000);
         normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
+        if (state.internet) normalized.internet = Internet.normalize(state.internet);
         if (state.area && validBoundary(state.area)) normalized.area = state.area;
         if (state.stage && validStage(state.stage)) normalized.stage = state.stage;
         if (['new', 'drop'].includes(state.change)) normalized.change = state.change;
@@ -3979,6 +4007,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.minGarage > 0) params.set('garage', filterState.minGarage);
         if (filterState.minSqft > FILTER_DEFAULTS.minSqft) params.set('minSqft', filterState.minSqft);
         if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft) params.set('maxSqft', filterState.maxSqft);
+        if (filterState.internet) params.set('net',JSON.stringify(filterState.internet));
         if (filterState.area) params.set('area', JSON.stringify(filterState.area));
         if (filterState.stage) params.set('stage', filterState.stage);
         if (filterState.change) params.set('change', filterState.change);
@@ -4010,6 +4039,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         for (const [key, param] of Object.entries({ stage: 'stage', change: 'change', minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
             if (params.has(param)) state[key] = params.get(param);
+        }
+        if (params.has('net')) {
+            try { state.internet = JSON.parse(params.get('net')); } catch (_) {}
         }
         if (params.has('area')) {
             try { state.area = JSON.parse(params.get('area')); } catch (_) {}
@@ -4535,6 +4567,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const fields = {
             favorite: v => typeof v === 'boolean',
             stage: validStage,
+            internet: Internet.valid,
             hidden: v => typeof v === 'boolean',
             rating: v => Number.isInteger(v) && v >= 0 && v <= 5,
             user_notes: v => typeof v === 'string'
@@ -5690,6 +5723,19 @@ document.addEventListener('DOMContentLoaded', () => {
     attachCardDelegatedEvents();
     setupEventListeners();
     setupResearchBackup();
+    Internet.setup(query => {
+        filterState.internet = query;
+        applyFilters();
+    }, () => getPropertyById(selectedPropId), check => {
+        const p = getPropertyById(selectedPropId);
+        if (!p) return;
+        p._internet = check;
+        const saved = persistUserData(p.id,{internet:check});
+        Internet.open(p);
+        renderDrawerBroadband(p);
+        applyFilters(false);
+        showToast(saved ? (check ? 'Address check saved in this browser.' : 'Address check cleared.') : 'Session only. Storage unavailable.');
+    });
 
     const installTools = document.getElementById('install-tools');
     const installButton = document.getElementById('install-app');
@@ -5725,6 +5771,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const registry = getUserDataRegistry();
             allProperties.forEach(property => {
                 const data = registry[property.id];
+                const check = data?.internet;
+                property._internet = check && Internet.valid(check) && check.id === Internet.identity(property) ? check : null;
+                if (selectedPropId === property.id) renderDrawerBroadband(property);
                 property._stage = data?.stage || '';
                 if (selectedPropId === property.id) homeStage.value = property._stage;
                 property._hidden = data?.hidden === true;

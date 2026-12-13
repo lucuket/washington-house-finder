@@ -66,9 +66,12 @@ STATIC_FILES: Dict[str, tuple] = {
     "/theme.css": ("theme.css", "text/css"),
     "/styles.css": ("styles.css", "text/css"),
     "/previous-prices.js": ("previous-prices.js", "application/javascript"),
+    "/internet.js": ("internet.js", "application/javascript"),
+    "/data/listing_events.json": ("data/listing_events.json", "application/json"),
     "/app.js": ("app.js", "application/javascript"),
     "/data/fcc_wa_broadband_by_city.json": (
         os.path.join("data", "fcc_wa_broadband_by_city.json"), "application/json"),
+    "/data/coverage.json": ("data/coverage.json", "application/json"),
     "/data/ispmap_top_deals.json": (
         os.path.join("data", "ispmap_top_deals.json"), "application/json"),
     "/data/listing_snapshot.json": (

@@ -1,0 +1,173 @@
+// Matching is per report. Never join separate provider, technology or date rows.
+const Internet = (() => {
+    const byId = id => document.getElementById(id);
+    const fields = ['evidence','tech','provider','down','up','symmetric'];
+    const technologies = ['Fiber','Cable','DSL','Fixed Wireless','5G Internet','Satellite'];
+    const identity = p => JSON.stringify([p.address, p.city, p.zip]);
+    const names = {provider:'Provider confirmed', fcc:'FCC address report', unavailable:'Provider declined'};
+    const speed = n => Number.isFinite(n) && n > 0 && n <= 100000;
+    let cache = new Map();
+    let providerNames = new Set();
+
+    function valid(check) {
+        return check === null || (check && Object.hasOwn(names,check.result) &&
+            typeof check.id === 'string' && typeof check.provider === 'string' && check.provider.trim().length > 0 &&
+            check.provider.length <= 80 && (check.tech === 'Unknown' || technologies.includes(check.tech)) &&
+            typeof check.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(check.day) &&
+            Number.isFinite(Date.parse(check.day)) &&
+            [check.unit,check.notes].every(x=>typeof x === 'string' && x.length <= 1000) &&
+            [check.down,check.up].every(x=>x === null || speed(x)));
+    }
+
+    function index(data) {
+        cache = new Map();
+        providerNames = new Set();
+        for (const [key, [hex,...location]] of Object.entries(data.lookup || {})) {
+            const providers = [];
+            function add([name,technology,download_mbps,upload_mbps], source, day) {
+                providers.push({name,technology,download_mbps,upload_mbps,source,day});
+                providerNames.add(name);
+            }
+            for (const name of data.fiber[hex] || []) add([name,'Fiber',null,null], 'FCC fiber', data.fiber_date);
+            for (const row of data.fcc[hex] || []) add(row,'FCC',data.fcc_date);
+            for (const row of data.isp[hex] || []) add(row,'ISPMap',data.isp_date);
+            if (providers.length) cache.set(key, {location, providers, location_method: !location[3]});
+        }
+        byId('net-info').textContent = data.lookup
+            ? 'Fiber footprint ' + data.fiber_date + ' · ISPMap ' + data.isp_date + '. Missing speeds are unknown.'
+            : 'Neighborhood reports unavailable.';
+    }
+
+    function nearby(p) {
+        const row = cache.get(p.id);
+        if (!row) return null;
+        const [address,city,zip,lat,lng] = row.location;
+        return address === p.address && city === p.city && zip === p.zip &&
+            lat === (p.latitude ?? null) && lng === (p.longitude ?? null) ? row : null;
+    }
+
+    function normalize(input) {
+        const q = {};
+        if (['nearby','provider','fcc','verified','unknown'].includes(input?.evidence)) q.evidence = input.evidence;
+        if (technologies.includes(input?.tech)) q.tech = input.tech;
+        if (typeof input?.provider === 'string' && input.provider.trim()) q.provider = input.provider.trim().slice(0,80);
+        for (const key of ['down','up']) if (speed(+input?.[key])) q[key] = +input[key];
+        if (input?.symmetric === true) q.symmetric = true;
+        if (q.evidence === 'unknown') return {evidence:'unknown'};
+        return Object.keys(q).length ? q : null;
+    }
+
+    function matchesRow(row, q) {
+        if (q.provider && row.name !== q.provider) return false;
+        if (q.tech && !row.technology.split(', ').includes(q.tech)) return false;
+        if (!q.down && !q.up && !q.symmetric) return true;
+        if (row.technology.includes(',')) return false;
+        const {download_mbps: down, upload_mbps: up} = row;
+        if ((q.down && !(down >= q.down)) || (q.up && !(up >= q.up))) return false;
+        return !q.symmetric || (down >= 1000 && down === up);
+    }
+
+    function matches(p,q) {
+        const check = p._internet;
+        const rows = nearby(p)?.providers || [];
+        if (q.evidence === 'unknown') return !check && !rows.length && Object.keys(q).length === 1;
+        if (check && check.result !== 'unavailable' && (!q.evidence || q.evidence === 'verified' || q.evidence === check.result) &&
+            matchesRow({name:check.provider,technology:check.tech,download_mbps:check.down,upload_mbps:check.up},q)) return true;
+        return (!q.evidence || q.evidence === 'nearby') && rows.some(row=>matchesRow(row,q));
+    }
+
+    function sync(query, homes) {
+        const providers = new Set(providerNames);
+        for (const p of homes) if (p._internet) providers.add(p._internet.provider);
+        if (query?.provider) providers.add(query.provider);
+        const select = byId('net-provider');
+        const sorted = [...providers].sort();
+        const key = JSON.stringify(sorted);
+        if (select.dataset.key !== key) {
+            select.replaceChildren(new Option('Any provider',''), ...sorted.map(name=>new Option(name,name)));
+            select.dataset.key = key;
+        }
+        for (const name of fields) {
+            const el = byId('net-'+name);
+            el.disabled = name !== 'evidence' && query?.evidence === 'unknown';
+            if (name === 'symmetric') el.checked = !!query?.symmetric;
+            else if (document.activeElement !== el) el.value = query?.[name] || '';
+        }
+    }
+
+    function label(q) {
+        const evidence = q.evidence && byId('net-evidence').selectedOptions[0]?.textContent;
+        return [evidence, q.tech, q.provider, q.down && q.down+'↓', q.up && q.up+'↑', q.symmetric && '1G symmetric'].filter(Boolean).join(' · ');
+    }
+
+    const portals = {
+        'Ziply Fiber':'https://ziplyfiber.com/', Xfinity:'https://www.xfinity.com/',
+        'Quantum Fiber':'https://www.quantumfiber.com/', 'AT&T / Quantum Fiber':'https://www.att.com/internet/fiber/',
+        'Astound Broadband':'https://www.astound.com/check-for-service/', Spectrum:'https://www.spectrum.com/',
+        'TDS Telecom':'https://tdstelecom.com/', CenturyLink:'https://www.centurylink.com/'
+    };
+    function render(p) {
+        const rows = nearby(p)?.providers || [];
+        const check = p._internet;
+        const list = byId('provider-reports');
+        list.replaceChildren();
+        const status = byId('drawer-bb-main-status');
+        if (check) status.textContent = names[check.result]+' · '+check.provider+' · '+check.day;
+        for (const row of rows) {
+            const line = document.createElement('div');
+            const url = Object.hasOwn(portals,row.name) && portals[row.name];
+            const name = document.createElement(url ? 'a' : 'strong');
+            if (url) { name.href=url; name.target='_blank'; name.rel='noopener noreferrer'; }
+            name.textContent = row.name + (url ? ' ↗' : '');
+            const rate = document.createElement('span');
+            rate.textContent = row.technology.includes(',') ? 'Mixed technologies' :
+                row.download_mbps || row.upload_mbps ? (row.download_mbps || '?')+' ↓ / '+(row.upload_mbps || '?')+' ↑ Mbps' : 'Speed unknown';
+            const detail = document.createElement('small');
+            detail.textContent = row.technology+' · '+row.source+' · '+row.day;
+            line.append(name,rate,detail);
+            list.append(line);
+        }
+        const portal = rows.find(row=>Object.hasOwn(portals,row.name));
+        const btn = byId('btn-verify-carrier');
+        btn.classList.toggle('hidden',!portal);
+        if (portal) {
+            btn.href=portals[portal.name];
+            byId('btn-verify-carrier-label').textContent='Check '+portal.name+' ↗';
+        }
+    }
+
+    function open(p) {
+        const form = byId('net-form');
+        form.reset();
+        const day = new Date();
+        day.setMinutes(day.getMinutes()-day.getTimezoneOffset());
+        form.elements.day.max = form.elements.day.value = day.toISOString().slice(0,10);
+        byId('net-address').textContent = p.address+', '+p.city;
+        for (const key of ['provider','tech','result','down','up','day','unit','notes']) {
+            if (p._internet?.[key] != null) form.elements[key].value = p._internet[key];
+        }
+        byId('net-record').open = false;
+        byId('net-clear').hidden = !p._internet;
+    }
+
+    function setup(onFilter,selected,onCheck) {
+        const form = byId('net-form');
+        form.elements.tech.replaceChildren(new Option('Unknown','Unknown'), ...technologies.map(x=>new Option(x,x)));
+        const update = () => onFilter(normalize(Object.fromEntries(fields.map(k=>{
+            const el=byId('net-'+k);
+            return [k,k==='symmetric'?el.checked:el.value];
+        }))));
+        for (const key of fields) byId('net-'+key).addEventListener('change',update);
+        form.onsubmit = e => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(form));
+            data.id = identity(selected());
+            data.provider = data.provider.trim();
+            for (const key of ['down','up']) data[key] = data.result === 'unavailable' ? null : +data[key] || null;
+            if (!valid(data)) { form.elements.provider.focus(); return; }
+            onCheck(data);
+        };
+        byId('net-clear').onclick = ()=>onCheck(null);
+    }
+    return {index,nearby,valid,identity,matches,matchesRow,normalize,sync,label,render,open,setup,names};
+})();

@@ -1,27 +1,28 @@
-import json
-from pathlib import Path
+from datetime import date
+
+import h3
+
+from coverage_data import load, build
 
 
-def test_nearby_broadband_snapshot_matches_listing_coordinates():
-    root = Path(__file__).resolve().parents[1]
-    snapshot = json.loads((root / 'data' / 'ispmap_top_deals.json').read_text(encoding='utf-8'))
-    listings = {p['id']: p for p in json.loads((root / 'properties.json').read_text(encoding='utf-8'))}
-    records = snapshot['listings']
-    assert sorted(p['rank'] for p in records.values() if 'rank' in p) == list(range(1, 25))
-    cities = {'Everett', 'Marysville', 'Lake Stevens', 'Lynnwood', 'Snohomish', 'Bothell', 'Edmonds', 'Hat Island'}
-    north_sound_ids = {p['id'] for p in listings.values() if p['city'] in cities}
-    ranked_ids = {listing_id for listing_id, p in records.items() if 'rank' in p}
-    assert north_sound_ids <= records.keys()
-    assert set(records.keys()) == (north_sound_ids | ranked_ids)
-    assert snapshot['north_sound_count'] == len(north_sound_ids)
-    assert snapshot['fcc_data_as_of'] == '2025-12-31'
-    for listing_id, record in records.items():
-        listing = listings[listing_id]
-        for field in ('address', 'city', 'zip', 'latitude', 'longitude'):
-            assert record.get(field) == listing.get(field)
-        assert record['hex'].startswith('88')
-        assert record['providers']
-        for provider in record['providers']:
-            assert provider['name'] and provider['technology']
-            for key in ('download_mbps', 'upload_mbps'):
-                assert provider[key] is None or provider[key] >= 0
+def test_residential_cells_are_current_and_consistent():
+    homes = load("properties.json")
+    saved = load("data/coverage.json")
+    archive = load("data/ispmap_top_deals.json")
+    assert saved == build(homes, archive, saved)
+    for key in ("isp_date","fiber_date"):
+        assert date.fromisoformat(saved[key]) <= date.today()
+    for key, values in saved["lookup"].items():
+        hex_id, address, city, zipcode, lat, lng = values
+        assert h3.get_resolution(hex_id) == 8
+        if lat:
+            assert h3.latlng_to_cell(lat, lng, 8) == hex_id
+        else:
+            assert archive["listings"][key]["location_method"]
+    for table in ("isp","fcc"):
+        for rows in saved[table].values():
+            for name,tech,down,up in rows:
+                assert name and tech
+                assert all(v is None or v > 0 for v in [down,up])
+    assert all(names and all(isinstance(name,str) and name for name in names)
+               for names in saved["fiber"].values())

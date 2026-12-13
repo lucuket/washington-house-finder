@@ -36,7 +36,7 @@
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
     <link rel="stylesheet" href="theme.css?v=20261212">
-    <link rel="stylesheet" href="styles.css?v=20261212-8">
+    <link rel="stylesheet" href="styles.css?v=20261212-9">
     <link rel="stylesheet" href="tour.css?v=20261212">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
@@ -425,18 +425,31 @@
                         </label>
                     </div>
 
-                    <!-- Fiber Switch -->
-                    <div class="filter-block toggle-block">
-                        <label class="switch-control" for="filter-fiber-toggle">
-                            <input type="checkbox" id="filter-fiber-toggle">
-                            <span class="switch-track"></span>
-                            <span class="switch-text">Cities with Fiber Coverage</span>
-                        </label>
-                    </div>
+                    <details class="research-tools" id="internet-tools">
+                        <summary>Internet availability</summary>
+                        <p>Speeds must match one provider report. Check service at the exact address.</p>
+                        <label>Evidence<select class="form-select" id="net-evidence">
+                            <option value="">Any evidence</option><option value="nearby">Neighborhood report</option>
+                            <option value="provider">Provider confirmed</option><option value="fcc">FCC address report</option>
+                            <option value="verified">Exclude unverified addresses</option>
+                            <option value="unknown">No neighborhood or address report</option>
+                        </select></label>
+                        <label>Technology<select class="form-select" id="net-tech">
+                            <option value="">Any technology</option><option>Fiber</option><option>Cable</option><option>DSL</option>
+                            <option>Fixed Wireless</option><option>5G Internet</option><option>Satellite</option>
+                        </select></label>
+                        <label>Provider<select class="form-select" id="net-provider"><option value="">Any provider</option></select></label>
+                        <div class="net-pair">
+                            <label>Min down<input type="number" min="0" max="100000" inputmode="numeric" placeholder="Mbps" id="net-down"></label>
+                            <label>Min up<input type="number" min="0" max="100000" inputmode="numeric" placeholder="Mbps" id="net-up"></label>
+                        </div>
+                        <label class="net-check"><input type="checkbox" id="net-symmetric"> Symmetric gigabit or faster</label>
+                        <p id="net-info"></p>
+                    </details>
 
                     <details class="research-tools" id="research-backup" hidden>
                         <summary>Backup &amp; restore</summary>
-                        <p>Save favorites, progress, ratings, private notes, hidden homes and saved searches to a file. Keep it private.</p>
+                        <p>Save favorites, progress, address checks, ratings, private notes, hidden homes and saved searches to a file. Keep it private.</p>
                         <button class="btn btn-secondary" id="save-backup">Download backup</button>
                         <button class="btn btn-secondary" id="load-backup">Restore from file</button>
                         <input type="file" id="backup-file" accept=".json,application/json" hidden>
@@ -976,6 +989,9 @@
                 </div>
 
                 <!-- Personal Notes & Rating Section -->
+                <details class="research-tools" id="listing-evidence"><summary>Listing history &amp; property details</summary>
+                    <div id="recent-events"></div><div id="more-facts"></div>
+                </details>
                 <div class="drawer-section-card research-notes-card" id="drawer-notes">
                     <div class="research-notes-header">
                         <h4>Personal Research &amp; Notes</h4>
@@ -1043,7 +1059,7 @@
                     <div class="internet-card-header">
                         <div class="internet-title-group">
                             <span class="drawer-bb-status-pill" id="drawer-bb-main-status">Address availability unverified</span>
-                            <h4>Wireline Internet Availability</h4>
+                            <h4>Internet availability</h4>
                         </div>
                         <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm btn-fcc-link" id="drawer-fcc-broadband-link" title="Open exact property coordinates on broadbandmap.fcc.gov">
                             <span>Verify Official FCC Table ↗</span>
@@ -1083,6 +1099,28 @@
                         </div>
                     </div>
 
+                    <div id="provider-reports"></div>
+                    <details class="research-tools" id="net-record">
+                        <summary>My address check</summary>
+                        <form id="net-form">
+                            <p>Saved privately in this browser for <strong id="net-address"></strong>.</p>
+                            <label>Result<select class="form-select" name="result" required>
+                                <option value="">Select result</option><option value="provider">Provider confirmed service</option>
+                                <option value="fcc">FCC address report</option><option value="unavailable">Provider declined service</option>
+                            </select></label>
+                            <div class="net-pair">
+                                <label>Provider<input name="provider" maxlength="80" required></label>
+                                <label>Technology<select name="tech" class="form-select"></select></label>
+                                <label>Down (Mbps)<input type="number" name="down" min="1" max="100000"></label>
+                                <label>Up (Mbps)<input type="number" name="up" min="1" max="100000"></label>
+                                <label>Date checked<input type="date" name="day" required></label>
+                                <label>Unit (optional)<input name="unit" maxlength="60"></label>
+                            </div>
+                            <label>Source and installation notes<textarea name="notes" maxlength="1000" rows="2"></textarea></label>
+                            <button class="btn btn-primary" type="submit">Save check</button>
+                            <button class="btn btn-secondary" type="button" id="net-clear">Clear check</button>
+                        </form>
+                    </details>
                     <div class="carrier-verify-hub">
                         <div class="verify-hub-header">
                             <span class="verify-hub-title">Address verification links</span>
@@ -1573,6 +1611,7 @@
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261028"></script>
-    <script defer src="app.js?v=20261212-8" data-listings-fallback="data.js?v=20261209"></script>
+    <script defer src="internet.js?v=20261212-9"></script>
+    <script defer src="app.js?v=20261212-9" data-listings-fallback="data.js?v=20261209"></script>
 </body>
 </html>
