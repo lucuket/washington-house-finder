@@ -318,6 +318,14 @@ def _evaluate_snapshot_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
     }
     updated_at = _format_source_updated_at(
         get_val(row, ["last_update_date", "source_updated_at"], None))
+    # Preserve explicit fields only. Never infer a positive feature from a keyword.
+    features = {}
+    for key in ("heating", "cooling", "basement", "sewer", "water_source", "workshop", "garage_type"):
+        value = get_val(row, [key], None)
+        if isinstance(value, str) and value.strip():
+            features[key] = value.strip()[:200]
+    if features:
+        listing["features"] = features
     if updated_at:
         listing["source_updated_at"] = updated_at
     return listing, ""
@@ -489,6 +497,7 @@ async def run_live_scraper_detailed(
     markets: Optional[Sequence[str]] = None,
     delay_seconds: Optional[float] = MARKET_DELAY_SECONDS,
     mode: Optional[str] = None,
+    updated_since: Optional[str] = None,
 ) -> ScrapeResult:
     """Query the configured source only when its operator has granted access.
 
@@ -535,6 +544,8 @@ async def run_live_scraper_detailed(
         if is_snapshot:
             # No past_days or sqft filter: capture every returned active listing.
             kwargs["limit"] = SNAPSHOT_RESULT_LIMIT
+            if updated_since:
+                kwargs.update(updated_since=updated_since, sort_by="last_update_date", sort_direction="desc")
         else:
             kwargs["sqft_min"] = criteria["sqft_min"]
             kwargs["sqft_max"] = criteria["sqft_max"]

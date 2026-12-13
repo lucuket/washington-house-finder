@@ -1,0 +1,212 @@
+"""Run in a disposable checkout. Only the validated, allowlisted output is pushed."""
+import argparse
+import asyncio
+import json
+import re
+import threading
+import time
+import warnings
+from datetime import date, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+from build_data_js import publish_bundles
+from coverage_data import load, refresh
+from datastore import PropertyStore, atomic_write_text, publishable_listings
+from models import SearchCriteria
+from scraper_service import (SNAPSHOT_RESULT_LIMIT, SOURCE_LABEL, ScrapeResult,
+                             run_live_scraper_detailed)
+from snapshot_sync import build_snapshot_metadata, sync_index_snapshot, write_listing_snapshot
+from validate_data import check_dataset, check_repository
+
+
+class StopRefresh(RuntimeError):
+    """A stop is sticky, even if a library catches the first exception."""
+
+
+class Budget:
+    def __init__(self, send, interval=12, limit=80):
+        self.send = send
+        self.interval = interval
+        self.remaining = limit
+        self.after = 0
+        self.lock = threading.Lock()
+        self.stopped = False
+
+    def post(self, client, url, **kwargs):
+        with self.lock:
+            if self.stopped or self.remaining <= 0:
+                self.stopped = True
+                raise StopRefresh("No further requests allowed")
+            self.stopped = True
+            if url not in ("https://www.realtor.com/frontdoor/graphql", "https://graph.realtor.com/auth/token"):
+                raise StopRefresh("Unexpected upstream endpoint")
+            time.sleep(max(0, self.after - time.monotonic()))
+            self.remaining -= 1
+            response = self.send(client, url, **kwargs)
+            if response.status_code != 200:
+                raise StopRefresh(f"HTTP {response.status_code}. Review before resuming.")
+            payload = response.json()
+            if not isinstance(payload, dict) or payload.get("errors") or (
+                    url.endswith("graphql") and not payload.get("data")):
+                raise StopRefresh("Unexpected or incomplete upstream response")
+            self.after = time.monotonic() + self.interval
+            self.stopped = False
+            return response
+
+
+def collect(since):
+    import homeharvest
+    from homeharvest.core.scrapers.http import HttpClient
+    from homeharvest.core.scrapers.realtor import RealtorScraper
+
+    if homeharvest.__version__ != "2.1.0":
+        raise StopRefresh("Review transport before changing HomeHarvest versions")
+    budget = Budget(HttpClient.post)
+
+    def post(client, url, **kwargs):
+        return budget.post(client, url, **kwargs)
+
+    with patch.object(HttpClient, "post", post), patch.object(RealtorScraper, "MAX_RETRIES", 0), \
+            patch.object(RealtorScraper, "NETWORK_RETRIES", 0), warnings.catch_warnings():
+        warnings.simplefilter("error", homeharvest.HomeHarvestWarning)
+        result = asyncio.run(run_live_scraper_detailed(
+            SearchCriteria.snapshot_preset().model_dump(), print, lambda *_: None,
+            mode="snapshot", delay_seconds=12, updated_since=since))
+    if budget.stopped or budget.remaining == 80:
+        raise StopRefresh("Transport guard did not complete normally")
+    return result
+
+
+def check_result(result, baseline, full):
+    counts = result.market_source_counts
+    if set(counts) != set(baseline) or sum(counts.values()) != result.source_record_count:
+        raise StopRefresh("Market set or totals changed")
+    for city, n in counts.items():
+        if n >= SNAPSHOT_RESULT_LIMIT or (full and (not n or n < baseline[city] * .60)):
+            raise StopRefresh(f"Review incomplete market {city}")
+    if result.rejected.get("error") or result.duplicates_removed > max(10, result.source_record_count * .20):
+        raise StopRefresh("Unexpected row errors or duplicate spike")
+    if not full and not result.source_record_count:
+        raise StopRefresh("No changed records across any market")
+    if not result.listings:
+        raise StopRefresh("Empty refresh, keeping prior data")
+
+
+def record_changes(before, after, day, full, history):
+    old = {p["id"]: p for p in before}
+    new = {p["id"]: p for p in after}
+    for key, p in new.items():
+        prev = old.get(key)
+        if not prev:
+            kind = "returned" if key in history else "added"
+        elif p.get("source_listing_id") and prev.get("source_listing_id") and (
+                prev["source_listing_id"] != p["source_listing_id"]):
+            kind = "listing ID changed"
+        elif p["price"] != prev["price"]:
+            kind = "price changed"
+        else:
+            continue
+        events = history.setdefault(key, [])
+        if prev and not events:
+            events.append([prev["last_observed"], "observed", prev["price"]])
+        events.append([day, kind, p["price"]])
+    if full:
+        for key in old.keys() - new.keys():
+            history.setdefault(key, [[old[key]["last_observed"], "observed", old[key]["price"]]]).append(
+                [day, "absent from full snapshot", None])
+    return history
+
+
+def stage(result, before, meta, day, full, fiber_map=None):
+    baseline = meta.get("last_full_counts", meta["market_source_counts"])
+    check_result(result, baseline, full)
+    for p in before:
+        p.setdefault("last_observed", p["snapshot_date"])
+    incoming = [dict(p, last_observed=day) for p in result.listings]
+    if not full:
+        urls = {p["url"] for p in incoming}
+        sources = {p["source_property_id"] for p in incoming if p.get("source_property_id")}
+        incoming += [p for p in before if p["url"] not in urls and p.get("source_property_id") not in sources]
+    for p in incoming:
+        p["snapshot_date"] = day
+    if any(k in p for p in incoming for k in ("hidden", "stage", "internet", "broadband")):
+        raise StopRefresh("Unexpected private fields")
+    store = PropertyStore(user_state_file="qa-artifacts/isolated-state.json")
+    store.load()
+    changes = store.replace(incoming)
+    homes = publishable_listings(store.all())
+    if changes.previous_ids_preserved < len(before)*.80 or len(homes) > len(before)*1.30:
+        raise StopRefresh("Large inventory or ID change")
+    errors, _ = check_dataset(homes)
+    if errors or any(p["state"] != "WA" for p in homes):
+        raise StopRefresh("Invalid public dataset")
+    for metric in ["latitude", "photos", "sqft", "beds", "garage", "year_built", "hoa"]:
+        def present(p):
+            return metric not in p["unknown_fields"] and (metric not in ("latitude", "photos") or bool(p[metric]))
+        if sum(map(present, homes)) < .80 * sum(map(present, before)):
+            raise StopRefresh(f"Unexpected loss of {metric}")
+    previous_full = meta.get("last_full_date", meta["snapshot_date"])
+    snapshot = build_snapshot_metadata(
+        homes, snapshot_date=day, source=f"{SOURCE_LABEL} {result.source_version}",
+        cities=baseline, price_min=200000, price_max=750000,
+        market_source_counts=result.market_source_counts, source_record_count=result.source_record_count,
+        previous_listing_count=len(before), previous_ids_preserved=changes.previous_ids_preserved,
+        rejected=result.rejected, duplicate_records_removed=result.duplicates_removed)
+    snapshot.update(last_full_counts=result.market_source_counts if full else baseline,
+                    last_full_date=day if full else previous_full, refresh_mode="full" if full else "incremental")
+    if not full:
+        snapshot["note"] = "Changed active listings merged. Unseen homes retained until the next full snapshot."
+    write_listing_snapshot(snapshot)
+    sync_index_snapshot(snapshot_date=day, market_count=len(baseline), price_min=200000, price_max=750000)
+    history = record_changes(before, homes, day, full, load("data/listing_events.json"))
+    atomic_write_text("data/listing_events.json", json.dumps(history, sort_keys=True, separators=(",", ":")) + "\n")
+    # Git retains the previous complete listing bundle. Every client compares the same two publications.
+    previous = {"date": meta["snapshot_date"], "prices": {p["id"]: p["price"] for p in before}}
+    atomic_write_text("previous-prices.js", "window.WHS_PREVIOUS = " + json.dumps(previous, separators=(",", ":")) + ";\n")
+    html = Path("index.html").read_text(encoding="utf-8")
+    atomic_write_text("index.html", re.sub(r"previous-prices.js\?v=\d+", "previous-prices.js?v=" + day.replace("-", ""), html))
+    publish_bundles(homes)
+    refresh(fiber_map)
+    errors, _ = check_repository(homes)
+    if errors:
+        raise StopRefresh(str(errors[:2]))
+    print(snapshot["refresh_mode"], len(homes), "listings,", changes.previous_ids_preserved, "IDs retained")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rehearse", action="store_true", help="Replay saved data only, never publish")
+    args = parser.parse_args()
+    import os
+    if os.getenv("GITHUB_ACTIONS") != "true":
+        raise StopRefresh("Use an isolated Actions checkout")
+    meta = load("data/listing_snapshot.json")
+    before = load("properties.json")
+    today = date.today()
+    last = date.fromisoformat(meta["snapshot_date"])
+    if args.rehearse:
+        today = last + timedelta(days=1)
+        baseline = meta.get("last_full_counts", meta["market_source_counts"])
+        result = ScrapeResult([dict(p) for p in before], baseline, sum(baseline.values()))
+        stage(result, before, meta, today.isoformat(), True)
+        return
+    if today <= last:
+        raise StopRefresh("Snapshot already published today or clock is behind")
+    full = (today - date.fromisoformat(meta.get("last_full_date", meta["snapshot_date"]))).days >= 7
+    since = None if full else (last - timedelta(days=1)).isoformat()
+    # One weekly public bulk file, never a query per home. No redirects or retries.
+    fiber_map = None
+    if full:
+        import httpx
+        from coverage_data import FIBER_SOURCE, fiber_cells
+        response = httpx.get(FIBER_SOURCE, timeout=45, follow_redirects=False)
+        response.raise_for_status()
+        fiber_map = response.text
+        fiber_cells(fiber_map)  # validate before initiating listing requests
+    result = collect(since)
+    stage(result, before, meta, today.isoformat(), full, fiber_map)
+
+
+if __name__ == "__main__":
+    main()

@@ -16,6 +16,8 @@ No implementation or release scheduled. Revisit when there are enough in-person 
 
 ## Listing and broadband refresh audit — December 12, 2026
 
+Historical baseline before the daily workflow. See [the current collection notes](README.md#daily-collection-on-github) for the implemented process.
+
 The December 9 listing snapshot contains 3,728 homes from 20 market searches. It is a partial return, not a complete MLS feed. The static Pages site reads published bundles. The verification workflow runs on pushes, pull requests and manual dispatches. It does not collect new listings.
 
 **Before automating refreshes**

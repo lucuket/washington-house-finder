@@ -49,7 +49,7 @@ METRIC_FIELDS = ("beds", "baths", "sqft", "lot_sqft", "year_built", "hoa", "gara
 # Provenance fields passed through untouched when a listing carries them.
 PASSTHROUGH_FIELDS = (
     "unknown_fields", "source", "source_property_id", "source_listing_id",
-    "status", "mls_status", "source_updated_at", "snapshot_date",
+    "status", "mls_status", "source_updated_at", "snapshot_date", "last_observed", "features",
 )
 
 # Rough bounding box for Washington state; coordinates outside are rejected.

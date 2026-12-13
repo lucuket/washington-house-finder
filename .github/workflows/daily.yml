@@ -1,0 +1,96 @@
+name: Daily Washington refresh
+run-name: ${{ inputs.mode || 'scheduled' }} Washington refresh
+on:
+  schedule:
+    - cron: '37 11 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Replay uses only saved files. Resume permits one live run after reviewing a failure.
+        options: [replay, resume]
+        default: replay
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: washington-collection
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == 'lucuket/washington-house-finder' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      actions: read
+      pages: write
+    env:
+      REPLAY: ${{ inputs.mode == 'replay' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Enforce authorization and pause after failure
+        if: env.REPLAY != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHORIZED: ${{ vars.REALTOR_SCRAPING_AUTHORIZED }}
+        run: |
+          test "$AUTHORIZED" = yes || { echo "::error::Collection disabled"; exit 1; }
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Do not retry. Review and use resume."; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=completed&per_page=100" \
+              --jq '[.workflow_runs[] | select(.display_title != "replay Washington refresh")][0].conclusion // "first"')
+            case "$previous" in
+              first|success) ;;
+              *) echo "::error::Paused after $previous. Review the last live run and manually resume."; exit 1 ;;
+            esac
+          fi
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check baseline and transport guard before contacting any source
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+          python validate_data.py
+          python build_data_js.py --check
+          python -m pytest tests/test_daily_refresh.py -q
+      - name: Rehearse or collect in the disposable checkout
+        env:
+          REALTOR_SCRAPING_AUTHORIZED: ${{ vars.REALTOR_SCRAPING_AUTHORIZED }}
+        run: |
+          if [ "$REPLAY" = true ]; then
+            python daily_refresh.py --rehearse
+          else
+            python daily_refresh.py
+          fi
+      - name: Verify staged data, privacy and browser workflows
+        run: |
+          python validate_data.py
+          python build_data_js.py --check
+          python -m pytest -q
+          node --test tests/frontend_*.test.cjs
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.66.0
+          export WHS_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright"
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          node tests/browser_qa.cjs
+      - name: Publish one validated snapshot and request branch-based Pages build
+        if: env.REPLAY != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data.js properties.json properties.compact.json index.html previous-prices.js data/listing_snapshot.json data/listing_events.json data/coverage.json
+          git diff --cached --check
+          git commit -m "Refresh Washington listings $(date -u +%F)"
+          gh auth setup-git
+          git push origin HEAD:master
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          echo "Published $(git rev-parse HEAD). Previous revision $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"

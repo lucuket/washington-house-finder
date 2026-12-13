@@ -1,0 +1,84 @@
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from daily_refresh import Budget, StopRefresh, check_result, record_changes
+from coverage_data import read_fcc
+from scraper_service import ScrapeResult
+
+URL = "https://www.realtor.com/frontdoor/graphql"
+
+
+@pytest.mark.parametrize("status", [301, 401, 403, 429, 500, 503])
+def test_denial_stops_even_if_client_tries_again(status):
+    sender = Mock(return_value=SimpleNamespace(status_code=status))
+    budget = Budget(sender, interval=0)
+    for _ in range(3):
+        with pytest.raises(StopRefresh):
+            budget.post(None, URL)
+    assert sender.call_count == 1
+
+
+def test_network_errors_and_partial_payloads_latch():
+    for failure in [TimeoutError(), SimpleNamespace(status_code=200, json=lambda: {"data": {}, "errors": ["partial"]})]:
+        send = Mock(side_effect=[failure])
+        budget = Budget(send)
+        with pytest.raises((TimeoutError, StopRefresh)):
+            budget.post(None, URL)
+        with pytest.raises(StopRefresh):
+            budget.post(None, URL)
+        assert send.call_count == 1
+
+
+def test_budget_caps_and_waits(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("daily_refresh.time.sleep", sleeps.append)
+    monkeypatch.setattr("daily_refresh.time.monotonic", lambda: 100)
+    post = Mock(return_value=SimpleNamespace(status_code=200, json=lambda: {"data": {"ok": 1}}))
+    budget = Budget(post, limit=2)
+    budget.post(None, URL)
+    budget.post(None, URL)
+    with pytest.raises(StopRefresh):
+        budget.post(None, URL)
+    assert sleeps == [0, 12]
+    assert post.call_count == 2
+
+
+def test_pinned_transport_is_used_without_network(monkeypatch):
+    import homeharvest
+    from homeharvest.core.scrapers.http import HttpClient
+    from daily_refresh import collect
+    assert homeharvest.__version__ == "2.1.0"
+    responses = []
+    def deny(*args, **kwargs):
+        responses.append(1)
+        return SimpleNamespace(status_code=429)
+    monkeypatch.setenv("REALTOR_SCRAPING_AUTHORIZED", "yes")
+    monkeypatch.setattr(HttpClient, "post", deny)
+    with pytest.raises(Exception, match="429|No further requests|Transport guard"):
+        collect(None)
+    assert responses == [1]
+
+
+def test_quality_gates_and_partial_history():
+    result = ScrapeResult([{}], {"Everett": 20}, 20)
+    with pytest.raises(StopRefresh):
+        check_result(result, {"Everett": 100}, True)
+    check_result(result, {"Everett": 100}, False)
+    result.duplicates_removed = 18
+    with pytest.raises(StopRefresh):
+        check_result(result, {"Everett": 100}, False)
+    old = [{"id":"a", "price":10, "last_observed":"2026-01-01"}]
+    assert not record_changes(old, [], "2026-01-02", False, {})
+    history = record_changes(old, [], "2026-01-02", True, {})
+    assert history["a"][-1][1] == "absent from full snapshot"
+    assert record_changes([], old, "2026-01-03", True, history)["a"][-1][1] == "returned"
+
+
+def test_bulk_import_keeps_paired_residential_offers():
+    row = dict(h3_res8_id="a", technology="50", brand_name="Test", business_residential_code="R",
+               max_advertised_download_speed="1000", max_advertised_upload_speed="50")
+    rows = [row, dict(row, business_residential_code="B"),dict(row, h3_res8_id="b"),
+            dict(row, max_advertised_download_speed="500", max_advertised_upload_speed="500")]
+    assert read_fcc(rows, {"a"}) == {"a":[("Test","Fiber",500,500),("Test","Fiber",1000,50)]}

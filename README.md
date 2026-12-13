@@ -16,7 +16,7 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 - **[`index.html`](index.html)**: Semantic workstation shell with split cards/map view, full-bleed GIS map, top value deals evaluation view, reactive analytics dashboard, side-by-side comparison matrix, and mortgage calculator.
 - **[`app.js`](app.js)**: Vanilla JavaScript client engine with O(1) property lookup (`Map`), lazy Leaflet popup binding, `unknown_fields`-aware filtering/scoring, FCC broadband city coverage integration, URL hash state sync, and local persistence (`localStorage`).
 - **[`styles.css`](styles.css)**: High-density workstation design system using CSS custom properties without external UI frameworks or glassmorphism.
-- **[`properties.json`](properties.json)** & **[`data.js`](data.js)**: Primary JSON dataset (3,728 Washington listings, refreshed December 9, 2026) and generated `window.WASHINGTON_PROPERTIES` fallback bundle for offline `file://` usage.
+- **[`properties.json`](properties.json)** & **[`data.js`](data.js)**: Primary JSON dataset (see `data/listing_snapshot.json` for the current count and acquisition date) and generated `window.WASHINGTON_PROPERTIES` fallback bundle for offline `file://` usage.
 - **[`properties.compact.json`](properties.compact.json)**: Preferred lossless startup payload. Repeated photo URL text is packed; galleries expand in memory only when accessed. The original listing array and offline fallback remain available.
 - **[`vendor/`](vendor/README.md)**: Pinned Leaflet assets, marker clustering, and local Manrope and Fraunces fonts with their licenses.
 - **[`tour.js`](tour.js)** and **[`tour.css`](tour.css)** implement full-screen home tours. The tour reuses the listing engine's filters, scoring, city benchmarks, and saved research.
@@ -87,17 +87,23 @@ browser binaries; see [tests/browser_qa.cjs](tests/browser_qa.cjs). Set
 `WHS_BROWSER_EXECUTABLE` to an installed browser executable. Then run
 `node tests/browser_qa.cjs` for static and offline workflows and `python tests/backend_qa.py` for Chromium against a disposable FastAPI server. The latter writes sample notes only in a temporary directory. No live scraping or production credentials are needed.
 
-## Neighborhood broadband snapshot
+## Daily collection on GitHub
 
-`data/ispmap_top_deals.json` contains ISPMap residential provider data for the
-24 default Top Deals and 390 North Sound listings in the December 9, 2026
-snapshot: Everett, Marysville, Lake Stevens, Lynnwood, Snohomish, Bothell,
-Edmonds, and Hat Island. The data was refreshed December 9, 2026 with the
-user's stated permission; the source reported FCC data as of December 31,
-2025. Results describe an H3 resolution-8 cell around a listing: providers and
-speeds can be reported elsewhere in that cell. Confirm service at the address
-with the FCC and provider. One Marysville listing has no coordinates in the
-listing data; its cell comes from ISPMap's address search and the map position
-is not independently verified. Entries are shown only while listing ID,
-address, ZIP, and coordinates match the snapshot. The city broadband filter
-still filters city coverage, not address or neighborhood service.
+[Daily Washington refresh](.github/workflows/daily.yml) runs on a hosted Ubuntu runner at 11:37 UTC. That is 3:37 AM Pacific standard time or 4:37 AM Pacific daylight time. Schedules are best effort. The local computer can be off. The public app never receives collection credentials.
+
+- Enable only while written permission covers collection **and** public display. Set the repository Actions variable `REALTOR_SCRAPING_AUTHORIZED` to `yes`. Remove that variable or disable the workflow to stop collection. Keep any stricter source limits in force.
+- Run **replay** to exercise staging, checks and browser tests using saved data only. It neither calls listing sources nor publishes. After a failed live job, investigate before using **resume**. Resume makes a real collection attempt. Automatic retries after failure are blocked. Do not retry while an upstream restriction is active.
+- On ordinary days, the job checks all 20 markets, ordered by last update with a one-day overlap. It retains unseen homes. Every seven days it requests a complete active return and a single Washington fiber file. A missing home is recorded as absent, never assumed sold. Each listing retains its last observed date. The snapshot date describes the publication, not a fresh address check.
+- The pinned HomeHarvest transport is serialized with at least 12 seconds between responses and new requests and an 80-request ceiling. Errors, denial pages, rate limits, partial results and major changes in counts stop publication. No proxy, identity rotation, per-listing detail crawl or automatic resumption. Rate limits can still occur. Scheduled collection never calls ISPMap or provider address forms.
+- The runner verifies IDs, completeness, private fields, browser bundles and test suites in its disposable checkout. A successful run publishes only allowlisted data files and cache tokens in one Git commit. Because a workflow-token push does not trigger the branch-based Pages build, the job requests a build explicitly. The parent commit is the backup. If a Pages request fails after a push, check the commit and Pages build before attempting another collection.
+- History in `data/listing_events.json` records public price observations, changes, missing listings and returns by stable ID. Git keeps each published version. Changed source listing IDs are signals, not confirmed sales. Details in listing text are quoted with context and do not fill unknown numeric specifications.
+
+## Broadband evidence
+
+`coverage_data.py` converts mapped coordinates to H3 resolution 8 locally. It builds `data/coverage.json` with a compact lookup bound to each listing ID, address, city, ZIP and coordinate pair. Provider records are cached by cell and source vintage. Unmatched homes retain city information if available. Neighborhood evidence is not address-level confirmation.
+
+- [Washington Fiber Overlap Map](https://roblevinson-cloud.github.io/Broadbandmap/wa_fiber_hex_map.html) supplies reported residential fiber providers from FCC technology 50 aggregates. Only matching cell facts are retained. The first import is dated June 30, 2026. These records contain no speeds. The weekly job validates the state, vintage, geometry and totals before merging. New cells may wait until that refresh.
+- `data/ispmap_top_deals.json` is the December 9, 2026 ISPMap archive with FCC data dated December 31, 2025. It covers the original Top Deals and North Sound sample. Same-cell matches reuse reports. The one address-only lookup is restricted to the original identity. Multi-technology reports cannot meet speed thresholds. Historic provider brands can differ between vintages.
+- The separate city table was derived from the Washington D25 FCC Census Place residential summary. These filters are explicitly citywide. A missing report is unknown.
+- For a permitted set of FCC fixed residential downloads, use `python coverage_data.py --fcc-csv path/to/fiber.csv path/to/cable.csv --as-of YYYY-MM-DD` with the actual vintage. Supply all desired technology files together. This replaces the additional FCC CSV layer. The importer keeps paired provider speeds, never FCC location IDs. Raw files belong in ignored `data/fcc/`.
+- **Internet availability** filters match one reported provider row. Symmetric means equal advertised download and upload of at least 1,000 Mbps. Provider links open only on demand. **My address check** is the latest private result per home. It stays in this browser and its research backup. Confirm exact unit, installation cost and service with the provider. Earlier neighborhood reports may remain visible even if one provider declines service.
