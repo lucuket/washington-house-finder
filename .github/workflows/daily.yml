@@ -7,8 +7,8 @@ on:
     inputs:
       mode:
         type: choice
-        description: Replay uses only saved files. Resume permits one live run after reviewing a failure.
-        options: [replay, resume]
+        description: Replay uses only saved files. Probe tests one small market read-only. Resume permits one live run after reviewing a failure.
+        options: [replay, probe, resume]
         default: replay
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
       pages: write
     env:
       REPLAY: ${{ inputs.mode == 'replay' }}
+      PROBE: ${{ inputs.mode == 'probe' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -67,10 +68,13 @@ jobs:
         run: |
           if [ "$REPLAY" = true ]; then
             python daily_refresh.py --rehearse
+          elif [ "$PROBE" = true ]; then
+            python daily_refresh.py --probe
           else
             python daily_refresh.py
           fi
       - name: Verify staged data, privacy and browser workflows
+        if: env.PROBE != 'true'
         run: |
           python validate_data.py
           python build_data_js.py --check
@@ -81,7 +85,7 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
           node tests/browser_qa.cjs
       - name: Publish one validated snapshot and request branch-based Pages build
-        if: env.REPLAY != 'true'
+        if: env.REPLAY != 'true' && env.PROBE != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

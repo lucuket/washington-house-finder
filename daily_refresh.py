@@ -55,14 +55,14 @@ class Budget:
             return response
 
 
-def collect(since):
+def collect(since, markets=None, limit=80):
     import homeharvest
     from homeharvest.core.scrapers.http import HttpClient
     from homeharvest.core.scrapers.realtor import RealtorScraper
 
     if homeharvest.__version__ != "2.1.0":
         raise StopRefresh("Review transport before changing HomeHarvest versions")
-    budget = Budget(HttpClient.post)
+    budget = Budget(HttpClient.post, limit=limit)
 
     def post(client, url, **kwargs):
         return budget.post(client, url, **kwargs)
@@ -72,8 +72,8 @@ def collect(since):
         warnings.simplefilter("error", homeharvest.HomeHarvestWarning)
         result = asyncio.run(run_live_scraper_detailed(
             SearchCriteria.snapshot_preset().model_dump(), print, lambda *_: None,
-            mode="snapshot", delay_seconds=12, updated_since=since))
-    if budget.stopped or budget.remaining == 80:
+            markets=markets, mode="snapshot", delay_seconds=12, updated_since=since))
+    if budget.stopped or budget.remaining == limit:
         raise StopRefresh("Transport guard did not complete normally")
     return result
 
@@ -183,6 +183,7 @@ def weekly_window(now, last):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rehearse", action="store_true", help="Replay saved data only, never publish")
+    parser.add_argument("--probe", action="store_true", help="Live read-only connectivity check for one small market")
     args = parser.parse_args()
     import os
     if os.getenv("GITHUB_ACTIONS") != "true":
@@ -197,6 +198,25 @@ def main():
         baseline = meta.get("last_full_counts", meta["market_source_counts"])
         result = ScrapeResult([dict(p) for p in before], baseline, sum(baseline.values()))
         stage(result, before, meta, today.isoformat(), True)
+        return
+    if args.probe:
+        result = collect(None, markets=["Camas, WA"], limit=5)
+        saved = {p["url"]: p for p in before if p.get("city") == "Camas"}
+        live = {p["url"]: p for p in result.listings}
+        added = sum(1 for u in live if u not in saved)
+        removed = sum(1 for u in saved if u not in live)
+        price_changes = sum(1 for u, p in live.items() if u in saved and saved[u]["price"] != p["price"])
+        summary = (
+            f"Probe Camas, WA: {result.source_record_count} source records, "
+            f"{len(live)} publishable (baseline {len(saved)}), "
+            f"{result.duplicates_removed} duplicates, {dict(result.rejected)} rejected; "
+            f"+{added} added, -{removed} absent, {price_changes} price changes."
+        )
+        print(summary)
+        summary_file = os.getenv("GITHUB_STEP_SUMMARY")
+        if summary_file:
+            with open(summary_file, "a", encoding="utf-8") as fh:
+                fh.write(summary + "\n")
         return
     scheduled = os.getenv("GITHUB_EVENT_NAME") == "schedule"
     if scheduled and not weekly_window(now, last):
