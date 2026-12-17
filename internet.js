@@ -10,6 +10,7 @@ const Internet = (() => {
     let providerNames = new Set();
     let knownProviders = new Set();
     let providersDirty = true;
+    let editingCheck = false;
 
     function valid(check) {
         return check === null || (check && Object.hasOwn(names,check.result) &&
@@ -149,7 +150,10 @@ const Internet = (() => {
         form.elements.up.disabled = declined;
     }
 
-    function open(p) {
+    function open(p, { sync = false } = {}) {
+        byId('net-clear').hidden = !p._internet;
+        if (sync && editingCheck) return;
+        editingCheck = false;
         const form = byId('net-form');
         form.reset();
         const day = new Date();
@@ -160,12 +164,12 @@ const Internet = (() => {
             if (p._internet?.[key] != null) form.elements[key].value = p._internet[key];
         }
         syncSpeedInputs(form);
-        byId('net-record').open = false;
-        byId('net-clear').hidden = !p._internet;
+        if (!sync) byId('net-record').open = false;
     }
 
     function setup(onFilter,selected,onCheck) {
         const form = byId('net-form');
+        form.addEventListener('input', () => { editingCheck = true; });
         form.elements.tech.replaceChildren(new Option('Unknown','Unknown'), ...technologies.map(x=>new Option(x,x)));
         form.elements.result.addEventListener('change', () => syncSpeedInputs(form));
         const update = () => onFilter(normalize(Object.fromEntries(fields.map(k=>{

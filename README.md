@@ -89,7 +89,7 @@ browser binaries; see [tests/browser_qa.cjs](tests/browser_qa.cjs). Set
 
 ## Weekly collection on GitHub
 
-[Weekly Washington refresh](.github/workflows/daily.yml) runs on a hosted Ubuntu runner on Wednesdays at 08:37 UTC. That is 12:37 AM Pacific standard time or 1:37 AM Pacific daylight time. Scheduled collection skips the week if it cannot start before 09:20 UTC or if a snapshot was published fewer than seven calendar days ago. The local computer can be off. The public app never receives collection credentials.
+[Weekly Washington refresh](.github/workflows/daily.yml) is scheduled on a hosted Ubuntu runner for Wednesdays at 08:37 UTC. That is 12:37 AM Pacific standard time or 1:37 AM Pacific daylight time. A delayed job can start through Thursday UTC. Scheduled collection skips a run if a snapshot was already published in the same ISO week or fewer than six calendar days ago. This allows a Thursday refresh followed by the next Wednesday's scheduled run. The local computer can be off. The public app never receives collection credentials.
 
 - Enable only while written permission covers collection **and** public display. Set the repository Actions variable `REALTOR_SCRAPING_AUTHORIZED` to `yes`. Remove that variable or disable the workflow to stop collection. Keep any stricter source limits in force.
 - Run **replay** to exercise staging, checks and browser tests using saved data only. It neither calls listing sources nor publishes. After a failed live job, investigate before using **resume**. Resume makes a real collection attempt. Automatic retries after failure are blocked. Do not retry while an upstream restriction is active.

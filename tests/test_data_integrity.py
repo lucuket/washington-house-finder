@@ -27,6 +27,23 @@ def test_repository_consistency(listings):
     assert errors == []
 
 
+@pytest.mark.parametrize("snapshot", [[], [1], None, {"listing_count": 1, "snapshot_date": None},
+                                     {"listing_count": 1, "snapshot_date": "wrong"}])
+def test_invalid_metadata_returns_structured_errors(snapshot, tmp_path, monkeypatch, capsys):
+    for key, value in [("SNAPSHOT_FILE", snapshot), ("BROADBAND_FILE", None),
+                       ("PROPERTIES_FILE", [make_listing()])]:
+        path = tmp_path / key
+        path.write_text(json.dumps(value), encoding="utf-8")
+        monkeypatch.setattr(validate_data, key, str(path))
+    monkeypatch.setattr(validate_data, "is_current", lambda rows: True)
+    monkeypatch.setattr(validate_data, "is_compact_current", lambda rows: True)
+    assert validate_data.main(["--json"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert not payload["ok"] and payload["error_count"] == 2
+    assert "snapshot" in payload["errors"][0].lower()
+    assert "BROADBAND_FILE" in payload["errors"][1]
+
+
 def test_ui_release_versions_are_independent_but_stale_data_tokens_still_fail(listings, tmp_path, monkeypatch):
     import re
     from pathlib import Path

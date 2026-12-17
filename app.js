@@ -1644,7 +1644,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const sharedId = new URLSearchParams(location.search).get('home');
             if (sharedId) history.replaceState(history.state, '', location.pathname + location.hash);
             const initialView = loadStateFromUrl(false);
-            if (filterState.internet || filterState.fiberOnly || filterState.broadbandType !== 'all') await coverageRequest;
+            if (filterState.internet || filterState.broadbandType !== 'all') await coverageRequest;
             if (generation !== loadGeneration) return;
             if (initialView !== 'grid') activeView = initialView;
             applyFilters();
@@ -2794,15 +2794,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Header
         if (drawerAddress) drawerAddress.textContent = prop.address;
         if (drawerCityZip) drawerCityZip.textContent = `${prop.city}, WA ${prop.zip || ''}`;
-        if (btnDrawerFavorite) {
-            btnDrawerFavorite.classList.toggle('favorited', !!prop.favorite);
-            btnDrawerFavorite.setAttribute('aria-pressed', String(!!prop.favorite));
-            btnDrawerFavorite.innerHTML = `
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="${prop.favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
-                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                </svg>
-            `;
-        }
+        updateDrawerFavorite(prop);
 
         Internet.open(prop);
         renderDrawerBroadband(prop);
@@ -2882,20 +2874,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Smart Score
-        const scoreObj = computeSmartScore(prop);
-        drawerScoreVal.textContent = scoreObj.total;
-        drawerScoreBars.innerHTML = '';
-        for (const [, f] of Object.entries(scoreObj.factors)) {
-            const row = document.createElement('div');
-            row.className = 'score-factor-row';
-            row.innerHTML = `
-                <span>${f.label} <small class="mono">(${f.weight}%)</small></span>
-                <span class="score-factor-bar" aria-hidden="true"><span style="width:${f.score}%"></span></span>
-                <strong class="mono">${f.score}/100</strong>
-            `;
-            drawerScoreBars.appendChild(row);
-        }
+        updateDrawerScore(prop);
 
         // Specs Grid
         dSpecBeds.textContent = listingMetric(prop, 'beds');
@@ -3052,6 +3031,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function updateDrawerScore(prop) {
+        const score = computeSmartScore(prop);
+        drawerScoreVal.textContent = score.total;
+        drawerScoreBars.innerHTML = Object.values(score.factors).map(f => `
+            <div class="score-factor-row">
+                <span>${f.label} <small class="mono">(${f.weight}%)</small></span>
+                <span class="score-factor-bar" aria-hidden="true"><span style="width:${f.score}%"></span></span>
+                <strong class="mono">${f.score}/100</strong>
+            </div>`).join('');
+    }
+
     function updateDrawerStarPicker(currentRating) {
         const stars = drawerStarPicker.querySelectorAll('.star-pick');
         stars.forEach(s => {
@@ -3127,6 +3117,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Persistence Actions (Notes, Ratings, Favorites)
     // -------------------------------------------------------------------------
+    function updateDrawerFavorite(prop) {
+        if (!btnDrawerFavorite) return;
+        btnDrawerFavorite.classList.toggle('favorited', !!prop.favorite);
+        btnDrawerFavorite.setAttribute('aria-pressed', String(!!prop.favorite));
+        btnDrawerFavorite.querySelector('svg')?.setAttribute('fill', prop.favorite ? 'currentColor' : 'none');
+    }
+
     async function toggleFavorite(propId) {
         const prop = getPropertyById(propId);
         if (!prop) return;
@@ -3140,12 +3137,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast(prop.favorite ? `Saved "${prop.address}" to Shortlist` : `Removed "${prop.address}" from Shortlist`);
             applyFilters(false);
 
-            if (selectedPropId === propId && btnDrawerFavorite) {
-                btnDrawerFavorite.classList.toggle('favorited', !!prop.favorite);
-                btnDrawerFavorite.setAttribute('aria-pressed', String(!!prop.favorite));
-                const svg = btnDrawerFavorite.querySelector('svg');
-                if (svg) svg.setAttribute('fill', prop.favorite ? 'currentColor' : 'none');
-            }
+            if (selectedPropId === propId) updateDrawerFavorite(prop);
         } catch (e) {
             console.error("Favorite toggle error:", e);
         }
@@ -3167,6 +3159,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (selectedPropId === propId) {
                 updateDrawerStarPicker(rating);
+                updateDrawerScore(prop);
             }
         } catch (e) {
             console.error("Rating update error:", e);
@@ -3962,6 +3955,8 @@ document.addEventListener('DOMContentLoaded', () => {
         scoringModal.classList.add('hidden');
         showToast("Smart Score weights updated!");
         applyFilters();
+        const selected = getPropertyById(selectedPropId);
+        if (selected) updateDrawerScore(selected);
     }
 
     // -------------------------------------------------------------------------
@@ -5657,18 +5652,29 @@ document.addEventListener('DOMContentLoaded', () => {
             allProperties.forEach(property => {
                 const data = registry[property.id];
                 const check = data?.internet;
+                const previousCheck = property._internet;
                 property._internet = check && Internet.valid(check) && check.id === Internet.identity(property) ? check : null;
-                if (selectedPropId === property.id) {
-                    Internet.open(property);
+                const selected = selectedPropId === property.id;
+                if (selected && JSON.stringify(previousCheck) !== JSON.stringify(property._internet)) {
+                    Internet.open(property, { sync: true });
                     renderDrawerBroadband(property);
                 }
                 property._stage = data?.stage || '';
-                if (selectedPropId === property.id) homeStage.value = property._stage;
+                if (selected) homeStage.value = property._stage;
                 property._hidden = data?.hidden === true;
-                if (selectedPropId === property.id) drawerHideHome.textContent = property._hidden ? 'Restore home' : 'Hide home';
+                if (selected) drawerHideHome.textContent = property._hidden ? 'Restore home' : 'Hide home';
                 if (!data) return;
-                if (typeof data.favorite === 'boolean') property.favorite = data.favorite;
-                if (Number.isInteger(data.rating) && data.rating >= 0 && data.rating <= 5) property.rating = data.rating;
+                if (typeof data.favorite === 'boolean' && property.favorite !== data.favorite) {
+                    property.favorite = data.favorite;
+                    if (selected) updateDrawerFavorite(property);
+                }
+                if (Number.isInteger(data.rating) && data.rating >= 0 && data.rating <= 5 && property.rating !== data.rating) {
+                    property.rating = data.rating;
+                    if (selected) {
+                        updateDrawerStarPicker(property.rating);
+                        updateDrawerScore(property);
+                    }
+                }
                 if (typeof data.user_notes === 'string') property.user_notes = data.user_notes;
                 delete property._searchCorpus;
             });

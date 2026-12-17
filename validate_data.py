@@ -108,6 +108,18 @@ def check_dataset(listings: List[Any]) -> Tuple[List[str], List[str]]:
     return errors, warnings
 
 
+def _read_object(path: str, errors: List[str]) -> Optional[dict]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        if not isinstance(data, dict):
+            raise ValueError("expected a JSON object")
+        return data
+    except (OSError, ValueError) as exc:
+        errors.append(f"cannot read {os.path.basename(path)}: {exc}")
+        return None
+
+
 def check_repository(listings: List[Any]) -> Tuple[List[str], List[str]]:
     """Cross-file consistency checks."""
     errors: List[str] = []
@@ -118,55 +130,46 @@ def check_repository(listings: List[Any]) -> Tuple[List[str], List[str]]:
     if not is_compact_current(listings):
         errors.append("properties.compact.json is out of date; run: python build_data_js.py")
 
-    snapshot = None
+    day = None
     if os.path.exists(SNAPSHOT_FILE):
-        try:
-            with open(SNAPSHOT_FILE, "r", encoding="utf-8") as handle:
-                snapshot = json.load(handle)
-        except (OSError, ValueError) as exc:
-            errors.append(f"cannot read listing_snapshot.json: {exc}")
-            snapshot = None
+        snapshot = _read_object(SNAPSHOT_FILE, errors)
     else:
+        snapshot = None
         warnings.append("data/listing_snapshot.json not found")
-    if isinstance(snapshot, dict):
+    if snapshot is not None:
         if snapshot.get("listing_count") != len(listings):
             errors.append(f"listing_snapshot.json lists {snapshot.get('listing_count')} "
                           f"listings but properties.json has {len(listings)}")
-        dates = {p.get("snapshot_date") for p in listings if isinstance(p, dict)}
-        if dates != {snapshot.get("snapshot_date")}:
-            warnings.append(f"listing snapshot_date values {sorted(map(str, dates))} differ "
-                            f"from listing_snapshot.json ({snapshot.get('snapshot_date')})")
+        try:
+            day = date.fromisoformat(snapshot.get("snapshot_date"))
+        except (TypeError, ValueError):
+            errors.append("listing_snapshot.json has a missing or invalid snapshot_date")
+        else:
+            dates = {str(p.get("snapshot_date")) for p in listings if isinstance(p, dict)}
+            if dates != {snapshot["snapshot_date"]}:
+                warnings.append(f"listing snapshot_date values {sorted(dates)} differ "
+                                f"from listing_snapshot.json ({snapshot['snapshot_date']})")
 
-    if snapshot and os.path.exists(INDEX_FILE):
+    if day and os.path.exists(INDEX_FILE):
         with open(INDEX_FILE, "r", encoding="utf-8") as handle:
             html = handle.read()
-        try:
-            day = date.fromisoformat(snapshot["snapshot_date"])
-        except (KeyError, ValueError):
-            day = None
-        if day:
-            human = f"{day.strftime('%B')} {day.day}, {day.year}"
-            if human not in html:
-                errors.append(f"index.html does not mention the snapshot date '{human}'")
-            stamp = day.strftime("%Y%m%d")
-            # UI releases and listing acquisitions have independent versions.
-            # Only data-resource cache tokens must match the snapshot date.
-            pattern = r"(?:data\.js|properties(?:\.compact)?\.json)\?v=(\d{8})"
-            stale = set(re.findall(pattern, html)) - {stamp}
-            app_js_path = os.path.join(BASE_DIR, "app.js")
-            if os.path.exists(app_js_path):
-                with open(app_js_path, "r", encoding="utf-8") as handle:
-                    stale |= set(re.findall(pattern, handle.read())) - {stamp}
-            if stale:
-                errors.append(f"cache-busting tokens {sorted(stale)} != {stamp}")
+        human = f"{day.strftime('%B')} {day.day}, {day.year}"
+        if human not in html:
+            errors.append(f"index.html does not mention the snapshot date '{human}'")
+        stamp = day.strftime("%Y%m%d")
+        # Only data-resource cache tokens must match the snapshot date.
+        pattern = r"(?:data\.js|properties(?:\.compact)?\.json)\?v=(\d{8})"
+        stale = set(re.findall(pattern, html)) - {stamp}
+        app_js_path = os.path.join(BASE_DIR, "app.js")
+        if os.path.exists(app_js_path):
+            with open(app_js_path, "r", encoding="utf-8") as handle:
+                stale |= set(re.findall(pattern, handle.read())) - {stamp}
+        if stale:
+            errors.append(f"cache-busting tokens {sorted(stale)} != {stamp}")
 
     if os.path.exists(BROADBAND_FILE):
-        try:
-            with open(BROADBAND_FILE, "r", encoding="utf-8") as handle:
-                broadband = json.load(handle)
-        except (OSError, ValueError) as exc:
-            errors.append(f"cannot read fcc_wa_broadband_by_city.json: {exc}")
-        else:
+        broadband = _read_object(BROADBAND_FILE, errors)
+        if broadband is not None:
             missing = sorted({p["city"] for p in listings if isinstance(p, dict) and "city" in p
                               and p["city"].lower() not in broadband})
             if missing:
