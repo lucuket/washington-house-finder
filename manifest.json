@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-17T23:23:07.517Z",
+  "updatedAt": "2026-12-17T23:59:32.217Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -160,6 +160,19 @@
         "desktopLight": "screenshots/2026-12-17_7766abb/desktop-light.jpg",
         "desktopDark": "screenshots/2026-12-17_7766abb/desktop-dark.jpg",
         "mobileLight": "screenshots/2026-12-17_7766abb/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "ddc3930",
+      "fullSha": "ddc39300d3e8d3cfff6f1d153493655f14ed1c21",
+      "date": "2026-12-17",
+      "isoDate": "2026-12-17T17:58:47-06:00",
+      "subject": "Reconcile inactive listings, flag stale prices and correct audited homes",
+      "label": "Reconcile inactive listings, flag stale prices and correct audited homes",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-17_ddc3930/desktop-light.jpg",
+        "desktopDark": "screenshots/2026-12-17_ddc3930/desktop-dark.jpg",
+        "mobileLight": "screenshots/2026-12-17_ddc3930/mobile-light.jpg"
       }
     }
   ]

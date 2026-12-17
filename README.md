@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 13
+- **Snapshots tracked:** 14
 - **Date range:** 2026-08-15 → 2026-12-17
-- **Last updated:** 2026-12-17T23:23:07.517Z
+- **Last updated:** 2026-12-17T23:59:32.217Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -26,6 +26,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 11 | 2026-12-11 | [`ec283dd`](https://github.com/lucuket/washington-house-finder/commit/ec283ddc393b5b4c69af71a0da4b40b4b79f89e6) | Interactive Tours & Market Comparisons | Desktop Light, Desktop Dark, Mobile |
 | 12 | 2026-12-12 | [`aa61c22`](https://github.com/lucuket/washington-house-finder/commit/aa61c225ca90b8cd1adf87c9aae95f7b201cf8b0) | Coastal Artwork Redesign | Desktop Light, Desktop Dark, Mobile |
 | 13 | 2026-12-17 | [`7766abb`](https://github.com/lucuket/washington-house-finder/commit/7766abba3d9d59bc7814fafa55ffa1562418eae7) | Current Workstation & Fiber Verification | Desktop Light, Desktop Dark, Mobile |
+| 14 | 2026-12-17 | [`ddc3930`](https://github.com/lucuket/washington-house-finder/commit/ddc39300d3e8d3cfff6f1d153493655f14ed1c21) | Reconcile inactive listings, flag stale prices and correct audited homes | Desktop Light, Desktop Dark, Mobile |
 
 ---
 
@@ -198,5 +199,20 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-17_7766abb/mobile-light.jpg" alt="7766abb Mobile Light" width="320" />
+
+</details>
+
+## 14. Reconcile inactive listings, flag stale prices and correct audited homes
+
+**Date:** 2026-12-17 · **Commit:** [`ddc3930`](https://github.com/lucuket/washington-house-finder/commit/ddc39300d3e8d3cfff6f1d153493655f14ed1c21) — Reconcile inactive listings, flag stale prices and correct audited homes
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![ddc3930 Desktop Light](screenshots/2026-12-17_ddc3930/desktop-light.jpg) | ![ddc3930 Desktop Dark](screenshots/2026-12-17_ddc3930/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-17_ddc3930/mobile-light.jpg" alt="ddc3930 Mobile Light" width="320" />
 
 </details>
