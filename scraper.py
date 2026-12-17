@@ -25,7 +25,7 @@ from compact_data import COMPACT_FILE
 from datastore import INDEX_FILE, SNAPSHOT_FILE, PropertyStore, publishable_listings
 from models import SearchCriteria
 from scraper_service import (
-    SOURCE_LABEL, ScrapeError, run_live_scraper, run_live_scraper_detailed, resolve_markets,
+    SOURCE_LABEL, ScrapeError, run_live_scraper_detailed, resolve_markets,
 )
 from snapshot_sync import build_snapshot_metadata, sync_index_snapshot, write_listing_snapshot
 
@@ -142,21 +142,22 @@ async def refresh(args: argparse.Namespace) -> int:
 
     try:
         extra = {} if delay is None else {"delay_seconds": delay}
-        listings = await run_live_scraper(
+        scrape_result = await run_live_scraper_detailed(
             criteria, print, lambda _pct, message: print(message),
             markets=args.markets, **extra)
+        listings = scrape_result.listings
     except ScrapeError as exc:
         print(f"Refresh stopped: {exc}", file=sys.stderr)
         return 1
-    if not listings:
+    if not listings and not scrape_result.inactive_listings:
         print("No matching listings; existing data was not changed.")
         return 1
     if args.dry_run:
         print(f"Dry run: {len(listings)} listings matched; nothing saved.")
         return 0
 
-    result = store.merge(listings)
-    print(f"Merged {result.total} listings ({result.added} new, {result.updated} updated); "
+    result = store.merge(listings, inactive_listings=scrape_result.inactive_listings)
+    print(f"Merged {result.total} listings ({result.added} new, {result.updated} updated, {result.removed} removed); "
           f"dataset now {len(store)}.")
     if not args.no_build:
         publish_bundles(publishable_listings(store.all()),

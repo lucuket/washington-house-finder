@@ -316,7 +316,8 @@ def test_run_live_scraper_detailed_returns_scrape_result(monkeypatch):
                           snapshot_row(property_url="https://r/2", hoa_fee=None)])
         # Duplicate of the first Spokane URL (removed) + a core-data-less row (rejected).
         return frame([snapshot_row(),
-                      snapshot_row(property_url="https://r/3", sqft=None)])
+                      snapshot_row(property_url="https://r/3", sqft=None),
+                      snapshot_row(property_url="https://r/4", listing_id="old", mls_status="Withdrawn")])
 
     module = types.ModuleType("homeharvest")
     module.scrape_property = scrape_property
@@ -329,10 +330,11 @@ def test_run_live_scraper_detailed_returns_scrape_result(monkeypatch):
         markets=["Spokane, WA", "Tacoma, WA"], delay_seconds=0, mode="snapshot"))
 
     assert isinstance(result, svc.ScrapeResult)
-    assert result.market_source_counts == {"Spokane": 2, "Tacoma": 2}
-    assert result.source_record_count == 4
+    assert result.market_source_counts == {"Spokane": 2, "Tacoma": 3}
+    assert result.source_record_count == 5
     assert result.duplicates_removed == 1
-    assert result.rejected == Counter({"missing_core_data": 1})
+    assert result.rejected == Counter({"missing_core_data": 1, "not_active": 1})
+    assert result.inactive_listings == {("https://r/4", "old")}
     assert result.source_version == "0.0-test"
     assert len(result.listings) == 2
     assert {p["url"] for p in result.listings} == {

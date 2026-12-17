@@ -36,13 +36,13 @@
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
     <link rel="stylesheet" href="theme.css?v=20261212">
-    <link rel="stylesheet" href="styles.css?v=20261217">
+    <link rel="stylesheet" href="styles.css?v=20261217-1">
     <link rel="stylesheet" href="tour.css?v=20261212">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
             if (typeof location === 'undefined' || !location.protocol.startsWith('http') || typeof fetch !== 'function') return;
-            const url = 'properties.compact.json?v=20261209';
+            const url = 'properties.compact.json?v=20261209-1';
             try {
                 const controller = typeof AbortController === 'function' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), 60000) : null;
@@ -928,6 +928,7 @@
                         <span class="drawer-est-monthly mono" id="drawer-est-monthly">~$0/mo est.</span>
                         <button type="button" class="btn btn-secondary btn-sm" id="drawer-hide-home" title="Hidden homes are saved in this browser">Hide home</button>
                     </div>
+                    <div class="listing-observed" id="drawer-observed"></div>
                     <div class="listing-change" id="drawer-change"></div>
                     <div class="home-actions">
                         <label for="home-stage">My progress</label>
@@ -1632,6 +1633,6 @@
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261028"></script>
     <script defer src="internet.js?v=20261217"></script>
-    <script defer src="app.js?v=20261217" data-listings-fallback="data.js?v=20261209"></script>
+    <script defer src="app.js?v=20261217-1" data-listings-fallback="data.js?v=20261209-1"></script>
 </body>
 </html>

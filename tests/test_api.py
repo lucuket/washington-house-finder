@@ -8,6 +8,7 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient  # noqa: E402
 
 import app as app_module  # noqa: E402
+from scraper_service import ScrapeResult  # noqa: E402
 from conftest import make_listing  # noqa: E402
 from datastore import PropertyStore  # noqa: E402
 
@@ -221,9 +222,9 @@ def test_search_without_authorization_reports_error_and_frees_slot(client):
 def test_search_rejects_concurrent_jobs_and_merges_results(client, monkeypatch):
     async def slow_scraper(criteria, log_callback, progress_callback, **_):
         await asyncio.sleep(0.3)
-        return [make_listing(id="new", url="https://x/new")]
+        return ScrapeResult([make_listing(id="new", url="https://x/new")])
 
-    monkeypatch.setattr(app_module, "run_live_scraper", slow_scraper)
+    monkeypatch.setattr(app_module, "run_live_scraper_detailed", slow_scraper)
     assert client.post("/api/search", json={}).status_code == 200
     assert client.post("/api/search", json={}).status_code == 409
     status = _wait_idle(client)

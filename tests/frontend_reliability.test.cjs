@@ -18,6 +18,18 @@ function context(names, values = {}) {
     return ctx;
 }
 
+test('older, carried-forward and undated prices prompt verification', () => {
+    const { observationLabel } = context(['observationLabel']);
+    const label = p => observationLabel(p, '2026-12-17');
+    assert.equal(label({ snapshot_date: '2026-12-11' }), 'Seen 2026-12-11');
+    assert.equal(label({ snapshot_date: '2026-12-10' }), 'Seen 2026-12-10 · Verify listing');
+    assert.equal(label({ snapshot_date: '2026-12-17', last_observed: '2026-12-16' }), 'Seen 2026-12-16 · Verify listing');
+    assert.equal(label({ snapshot_date: '2026-12-09', last_observed: '2026-12-17' }), 'Seen 2026-12-17');
+    for (const day of [undefined, '2026-02-30', '2026-12-18', '<img>']) {
+        assert.equal(label({snapshot_date: day}), 'Date unknown · Verify listing');
+    }
+});
+
 function filterStateContext() {
     const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
     const ctx = context(['validBoundary', 'projectedY', 'insideBoundary', 'finiteNumberOrNull', 'normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {

@@ -4,11 +4,26 @@ from unittest.mock import Mock
 
 import pytest
 
-from daily_refresh import Budget, StopRefresh, check_result, record_changes, weekly_window
+from daily_refresh import Budget, StopRefresh, check_result, reconcile, record_changes, weekly_window
 from coverage_data import read_fcc
 from scraper_service import ScrapeResult
 
 URL = "https://www.realtor.com/frontdoor/graphql"
+
+
+def test_partial_refresh_retires_only_confirmed_inactive_listing():
+    before = [dict(url=url, source_listing_id="current", last_observed="2026-12-09")
+              for url in ("removed", "unseen", "relisted", "changed")]
+    result = ScrapeResult([dict(url="changed", price=239000)],
+                          inactive_listings={("removed", "current"), ("relisted", "older")})
+    partial = reconcile(result, before, "2026-12-15", False)
+    assert {p["url"]: p["last_observed"] for p in partial} == {
+        "unseen": "2026-12-09", "relisted": "2026-12-09", "changed": "2026-12-15"}
+    assert all(p["snapshot_date"] == "2026-12-15" for p in partial)
+    assert reconcile(result, before, "2026-12-15", True) == partial[:1]
+    old = [dict(before[0], id="a", price=200000)]
+    history = record_changes(old, [], "2026-12-15", False, {}, result.inactive_listings)
+    assert history["a"][-1] == ["2026-12-15", "reported inactive", None]
 
 
 @pytest.mark.parametrize("day,hour,minute,allowed", [
@@ -23,6 +38,8 @@ def test_weekly_collection_window(day, hour, minute, allowed):
     assert weekly_window(now, date(2026, 12, 9)) is allowed
     assert not weekly_window(now, date(2026, 12, 14))
     assert not weekly_window(now, date(2026, 12, 16))
+    assert weekly_window(now, date(2026, 12, 14), date(2026, 12, 9)) is allowed
+    assert not weekly_window(now, now.date(), date(2026, 12, 9))
     # Thursday rollover (Dec 17) must not block next Wednesday (Dec 23, 6 days later)
     assert weekly_window(datetime(2026, 12, 23, 8, 37, tzinfo=timezone.utc), date(2026, 12, 17)) is True
 

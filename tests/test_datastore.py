@@ -175,6 +175,19 @@ def test_merge_preserves_ids_and_research_and_retains_absent(make_store):
     assert all(p["favorite"] is False and p["user_notes"] == "" for p in on_disk)  # publishable
 
 
+def test_partial_removal_preserves_relisting_and_private_research(make_store):
+    a = make_listing(id="a", url="https://x/a", source_listing_id="current")
+    b = make_listing(id="b", url="https://x/b", source_listing_id="b")
+    store = make_store([a, b])
+    store.update_user("b", user_notes="keep")
+    result = store.merge([], inactive_listings={(a["url"], "older"), (b["url"], "b")})
+    assert result.removed == 1 and store.get("b") is None and store.get("a")
+    with pytest.raises(ValueError, match="entire inventory"):
+        store.merge([], inactive_listings={(a["url"], "current")})
+    store.merge([b])
+    assert store.get("b")["user_notes"] == "keep"
+
+
 def test_merge_with_nothing_does_not_write(make_store):
     store = make_store([make_listing()])
     before = os.path.getmtime(store.properties_file)

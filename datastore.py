@@ -234,10 +234,11 @@ def write_listings(listings: Iterable[Dict[str, Any]], path: str = PROPERTIES_FI
 class MergeResult:
     added: int = 0
     updated: int = 0
+    removed: int = 0
 
     @property
     def total(self) -> int:
-        return self.added + self.updated
+        return self.added + self.updated + self.removed
 
 
 @dataclass
@@ -422,12 +423,12 @@ class PropertyStore:
             target = (not current["favorite"]) if value is None else value
             return self.update_user(listing_id, favorite=target)
 
-    def merge(self, scraped: Iterable[Dict[str, Any]]) -> MergeResult:
+    def merge(self, scraped: Iterable[Dict[str, Any]], *, inactive_listings=frozenset()) -> MergeResult:
         """Merge freshly collected listings, matched by listing URL.
 
         Matches keep their existing ID and personal research; new URLs are
-        appended. Listings absent from ``scraped`` are retained (a partial
-        scrape is not evidence that a listing is gone). Persists
+        appended. Unseen homes stay unless the source explicitly reports
+        their exact URL and listing ID as inactive. Persists
         ``properties.json`` atomically.
         """
         result = MergeResult()
@@ -435,10 +436,12 @@ class PropertyStore:
             self._require_writable()
             by_url = {p["url"]: i for i, p in enumerate(self._listings) if p["url"]}
             merged = list(self._listings)
+            refreshed = set()
             for raw in scraped:
                 new = normalize_property(raw)
                 if not new["url"]:
                     continue  # Cannot be matched or linked back to its source.
+                refreshed.add(new["url"])
                 pos = by_url.get(new["url"])
                 if pos is not None:
                     old = merged[pos]
@@ -451,6 +454,13 @@ class PropertyStore:
                     by_url[new["url"]] = len(merged)
                     merged.append(self._with_user_state(new))
                     result.added += 1
+            if inactive_listings:
+                kept = [p for p in merged if p["url"] in refreshed or
+                        (p["url"], p.get("source_listing_id")) not in inactive_listings]
+                if not kept and merged:
+                    raise ValueError("Refusing to remove the entire inventory on a partial refresh")
+                result.removed = len(merged) - len(kept)
+                merged = kept
             if result.total:
                 write_listings(merged, self.properties_file)
                 self._listings = merged

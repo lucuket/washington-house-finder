@@ -54,9 +54,9 @@
     "Yakima": 295
   },
   "source_record_count": 4167,
-  "listing_count": 3728,
+  "listing_count": 3727,
   "previous_listing_count": 4225,
-  "previous_ids_preserved": 2493,
+  "previous_ids_preserved": 2492,
   "rejected": {
     "not_active": 30,
     "missing_core_data": 30,
@@ -66,9 +66,9 @@
   "unknown_field_counts": {
     "garage": 1982,
     "lot_sqft": 351,
-    "hoa": 1220,
+    "hoa": 1219,
     "year_built": 274,
     "baths": 51
   },
-  "note": "Snapshot of returned active single-family listings in the specified markets and price range, not a complete MLS feed. Recheck availability at source. Unknown numeric fields use zero internally and are identified by unknown_fields."
+  "note": "Snapshot of returned active single-family listings in the specified markets and price range, not a complete MLS feed. Recheck availability at source. Unknown numeric fields use zero internally and are identified by unknown_fields. Dec 17 spot check removed off-market 2927 E Wabash Ave and updated 804 Davenport St. Other records retain their original observation dates."
 }

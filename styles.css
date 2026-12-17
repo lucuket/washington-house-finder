@@ -3880,6 +3880,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 #change-block[hidden], .listing-change:empty { display: none; }
 #change-dates { display: block; margin-top: 5px; color: var(--text-muted); font-size: 12px; }
 .listing-change { color: var(--accent-emerald); font-weight: 700; font-size: 12px; line-height: 1.5; }
+.listing-observed { color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
 
 #research-backup .btn { width: 100%; margin-top: 8px; min-height: 44px; }
 #research-backup p { margin-bottom: 8px; }

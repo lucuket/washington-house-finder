@@ -19,7 +19,8 @@ from datastore import BASE_DIR
 
 
 def test_cli_refresh_rebuilds_both_bundles(make_store, monkeypatch, tmp_path):
-    store = make_store([make_listing(id="original")])
+    store = make_store([make_listing(id="original"),
+                        make_listing(id="gone", url="https://x/old", source_listing_id="123")])
     bundle = tmp_path / "data.js"
     compact = tmp_path / "compact.json"
     monkeypatch.setattr(scraper, "PropertyStore", lambda: store)
@@ -27,9 +28,10 @@ def test_cli_refresh_rebuilds_both_bundles(make_store, monkeypatch, tmp_path):
     monkeypatch.setattr(scraper, "COMPACT_FILE", str(compact))
 
     async def collect(*args, **kwargs):
-        return [make_listing(id="new", url="https://x/new")]
+        return svc.ScrapeResult([make_listing(id="new", url="https://x/new")],
+                                inactive_listings={("https://x/old", "123")})
 
-    monkeypatch.setattr(scraper, "run_live_scraper", collect)
+    monkeypatch.setattr(scraper, "run_live_scraper_detailed", collect)
     assert asyncio.run(scraper.refresh(scraper.build_parser().parse_args([]))) == 0
     rows = json.loads(open(store.properties_file, encoding="utf-8").read())
     assert {row['id'] for row in rows} == {'original', 'new'}

@@ -99,7 +99,7 @@ def check_result(result, baseline, full):
         raise StopRefresh("Empty refresh, keeping prior data")
 
 
-def record_changes(before, after, day, full, history):
+def record_changes(before, after, day, full, history, inactive_listings=frozenset()):
     old = {p["id"]: p for p in before}
     new = {p["id"]: p for p in after}
     for key, p in new.items():
@@ -117,24 +117,33 @@ def record_changes(before, after, day, full, history):
         if prev and not events:
             events.append([prev["last_observed"], "observed", prev["price"]])
         events.append([day, kind, p["price"]])
-    if full:
-        for key in old.keys() - new.keys():
-            history.setdefault(key, [[old[key]["last_observed"], "observed", old[key]["price"]]]).append(
-                [day, "absent from full snapshot", None])
+    for key in old.keys() - new.keys():
+        p = old[key]
+        inactive = (p.get("url"), p.get("source_listing_id")) in inactive_listings
+        if full or inactive:
+            kind = "reported inactive" if inactive else "absent from full snapshot"
+            history.setdefault(key, [[p["last_observed"], "observed", p["price"]]]).append(
+                [day, kind, None])
     return history
+
+
+def reconcile(result, before, day, full):
+    incoming = [dict(p, last_observed=day) for p in result.listings]
+    if not full:
+        urls = {p["url"] for p in incoming}
+        sources = {p["source_property_id"] for p in incoming if p.get("source_property_id")}
+        # An inactive older listing at the same address must not retire a relisting.
+        incoming.extend(dict(p) for p in before if p["url"] not in urls
+                        and p.get("source_property_id") not in sources
+                        and (p["url"], p.get("source_listing_id")) not in result.inactive_listings)
+    return [dict(p, snapshot_date=day) for p in incoming]
 
 
 def stage(result, before, meta, day, full, fiber_map=None):
     baseline = meta.get("last_full_counts", meta["market_source_counts"])
     check_result(result, baseline, full)
     before_copy = [dict(p, last_observed=p.get("last_observed") or p.get("snapshot_date") or meta["snapshot_date"]) for p in before]
-    incoming = [dict(p, last_observed=day) for p in result.listings]
-    if not full:
-        urls = {p["url"] for p in incoming}
-        sources = {p["source_property_id"] for p in incoming if p.get("source_property_id")}
-        incoming += [dict(p) for p in before_copy if p["url"] not in urls and p.get("source_property_id") not in sources]
-    for p in incoming:
-        p["snapshot_date"] = day
+    incoming = reconcile(result, before_copy, day, full)
     if any(k in p for p in incoming for k in ("hidden", "stage", "internet", "broadband")):
         raise StopRefresh("Unexpected private fields")
     if ISOLATED_STATE_FILE.exists():
@@ -167,7 +176,7 @@ def stage(result, before, meta, day, full, fiber_map=None):
     write_listing_snapshot(snapshot)
     sync_index_snapshot(snapshot_date=day, market_count=len(baseline),
                         price_min=SNAPSHOT_PRICE_MIN, price_max=SNAPSHOT_PRICE_MAX)
-    history = record_changes(before_copy, homes, day, full, load(EVENTS_FILE))
+    history = record_changes(before_copy, homes, day, full, load(EVENTS_FILE), result.inactive_listings)
     atomic_write_text(str(EVENTS_FILE), json.dumps(history, sort_keys=True, separators=(",", ":")) + "\n")
     # Git retains the previous complete listing bundle. Every client compares the same two publications.
     previous = {"date": meta["snapshot_date"], "prices": {p["id"]: p["price"] for p in before_copy}}
@@ -182,10 +191,13 @@ def stage(result, before, meta, day, full, fiber_map=None):
     print(snapshot["refresh_mode"], len(homes), "listings,", changes.previous_ids_preserved, "IDs retained")
 
 
-def weekly_window(now, last):
+def weekly_window(now, last, last_full=None):
     """Allow scheduled runs once per ISO week, tolerating GitHub Actions cron delays."""
-    days_since = (now.date() - last).days
-    same_iso_week = now.isocalendar()[:2] == last.isocalendar()[:2]
+    if now.date() <= last:
+        return False
+    last_full = last_full or last
+    days_since = (now.date() - last_full).days
+    same_iso_week = now.isocalendar()[:2] == last_full.isocalendar()[:2]
     # Allow Wednesday UTC (any time) plus Thursday UTC rollover for heavy cron delays,
     # while preventing duplicate runs in the same ISO week or within 6 days.
     return now.weekday() in (2, 3) and not same_iso_week and days_since >= 6
@@ -230,7 +242,8 @@ def main():
                 fh.write(summary + "\n")
         return
     scheduled = os.getenv("GITHUB_EVENT_NAME") == "schedule"
-    if scheduled and not weekly_window(now, last):
+    last_full = date.fromisoformat(meta.get("last_full_date", meta["snapshot_date"]))
+    if scheduled and not weekly_window(now, last, last_full):
         print("::notice::Outside the weekly collection window or already refreshed this week. Skipping.")
         output_file = os.getenv("GITHUB_OUTPUT")
         if output_file:
@@ -239,7 +252,7 @@ def main():
         return
     if today <= last:
         raise StopRefresh("Snapshot already published today or clock is behind")
-    full = scheduled or (today - date.fromisoformat(meta.get("last_full_date", meta["snapshot_date"]))).days >= 7
+    full = scheduled or (today - last_full).days >= 7
     since = None if full else (last - timedelta(days=1)).isoformat()
     # One weekly public bulk file, never a query per home. No redirects or retries.
     fiber_map = None

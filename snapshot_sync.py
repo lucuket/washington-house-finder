@@ -106,9 +106,9 @@ def sync_index_snapshot(index_path: str = INDEX_FILE, *, snapshot_date: Any,
 
     day = _snapshot_day(snapshot_date)
     stamp = day.strftime("%Y%m%d")
-    updated = re.sub(r"properties\.compact\.json\?v=\d{8}",
+    updated = re.sub(r"properties\.compact\.json\?v=\d{8}(?:-\d+)?",
                      f"properties.compact.json?v={stamp}", html)
-    updated = re.sub(r'(data-listings-fallback=")data\.js\?v=\d{8}(")',
+    updated = re.sub(r'(data-listings-fallback=")data\.js\?v=\d{8}(?:-\d+)?(")',
                      rf"\g<1>data.js?v={stamp}\g<2>", updated)
     notice = (
         f'<p class="dataset-notice">Listing snapshot refreshed '

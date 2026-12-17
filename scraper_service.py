@@ -53,7 +53,8 @@ MARKET_DELAY_SECONDS = 10
 
 INACTIVE_STATUSES = {
     "SOLD", "CLOSED", "OFF_MARKET", "PENDING", "CONTINGENT", "NOT_FOR_SALE",
-    "UNDER CONTRACT", "OFF MARKET",
+    "UNDER CONTRACT", "OFF MARKET", "NOT FOR SALE", "INACTIVE", "WITHDRAWN",
+    "CANCELED", "CANCELLED", "EXPIRED", "REMOVED", "DELISTED", "TEMPORARILY OFF MARKET",
 }
 INACTIVE_STATUS_FRAGMENTS = ("SOLD", "CLOSED", "PENDING", "CONTINGENT", "UNDER CONTRACT")
 
@@ -91,6 +92,7 @@ class ScrapeResult:
     duplicates_removed: int = 0
     rejected: Counter = dataclass_field(default_factory=Counter)
     source_version: str = ""
+    inactive_listings: set = dataclass_field(default_factory=set)
 
 
 def scraping_authorized() -> bool:
@@ -167,7 +169,7 @@ def _status_reject(row: Mapping[str, Any]) -> bool:
         value = get_val(row, [key], None)
         if value is None:
             continue
-        text = str(value).upper().strip()
+        text = re.sub(r"[_\s-]+", " ", str(value).upper()).strip()
         if text in INACTIVE_STATUSES or any(f in text for f in INACTIVE_STATUS_FRAGMENTS):
             return True
     return False
@@ -541,6 +543,7 @@ async def run_live_scraper_detailed(
     )
 
     matched: List[Dict[str, Any]] = []
+    inactive = set()
     rejected: Counter = Counter()
     today = date.today().isoformat()
     for row in combined.to_dict("records"):
@@ -556,6 +559,11 @@ async def run_live_scraper_detailed(
                              f"{listing['garage']} Garage | {len(listing['photos'])} Photos")
         else:
             rejected[reason] += 1
+            if reason == "not_active":
+                url = str(get_val(row, ["property_url", "url"], "") or "").strip()
+                listing_id = str(get_val(row, ["listing_id"], "") or "")
+                if url and listing_id:
+                    inactive.add((url, listing_id))
 
     if rejected:
         detail = ", ".join(f"{k}={v}" for k, v in rejected.most_common())
@@ -563,7 +571,7 @@ async def run_live_scraper_detailed(
     progress_callback(95, f"Finalizing results: {len(matched)} matching listings.")
     log_callback(f"Completed! {len(matched)} properties meet all criteria.")
     return ScrapeResult(matched, market_source_counts, source_record_count,
-                        duplicates_removed, rejected, source_version)
+                        duplicates_removed, rejected, source_version, inactive)
 
 
 async def run_live_scraper(

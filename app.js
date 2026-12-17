@@ -1499,6 +1499,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let broadbandLoading = true;
     let broadbandVersion = 0;
     let loadGeneration = 0;
+    const fallbackSrc = document.querySelector('script[data-listings-fallback]')?.dataset.listingsFallback || 'data.js';
+    const dataVersionQuery = fallbackSrc.match(/\?v=\d{8}(?:-\d+)?/)?.[0] || '';
 
     async function loadProperties() {
         const generation = ++loadGeneration;
@@ -1506,7 +1508,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const filePreview = window.location.protocol === 'file:';
         broadbandLoading = !filePreview;
         const broadbandRequest = filePreview ? Promise.resolve({}) : fetchJson('data/fcc_wa_broadband_by_city.json', 5000).catch(() => ({}));
-        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + (document.querySelector('script[data-listings-fallback]').dataset.listingsFallback.match(/\?v=\d+/)?.[0] || ''), 10000).catch(() => ({}));
+        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + dataVersionQuery, 10000).catch(() => ({}));
         // Coverage enriches the workstation, but a slow optional file must not
         // hold all listings behind its timeout. Refresh only the affected UI.
         const coverageRequest = Promise.all([broadbandRequest, nearbyRequest]).then(([city, nearby]) => {
@@ -1526,10 +1528,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (resultsCountLabel) resultsCountLabel.textContent = "Loading Washington listings...";
             
             let data = null;
-
-            const fallbackSrc = document.querySelector('script[data-listings-fallback]')?.dataset.listingsFallback || 'data.js';
-            const dataVersionMatch = fallbackSrc.match(/\?v=(\d{8})/);
-            const dataVersionQuery = dataVersionMatch ? `?v=${dataVersionMatch[1]}` : '';
 
             // Prefer the lossless compact payload (reusing the early <head> prefetch when available).
             if (!filePreview) {
@@ -1694,6 +1692,18 @@ document.addEventListener('DOMContentLoaded', () => {
         changeFilter.options[2].textContent = `Price dropped (${counts.drop.toLocaleString()})`;
         document.getElementById('change-dates').textContent = `${shortDate(previous.date)} → ${shortDate(date)}`;
         block.hidden = false;
+    }
+
+    function observationLabel(p, today = new Date().toISOString().slice(0, 10)) {
+        const day = p.last_observed || p.snapshot_date;
+        const stamp = Date.parse(day + 'T00:00:00Z');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(stamp)
+            || new Date(stamp).toISOString().slice(0, 10) !== day || day > today) {
+            return 'Date unknown · Verify listing';
+        }
+        const retained = p.snapshot_date && day < p.snapshot_date;
+        const overdue = Date.parse(today) - stamp >= 7 * 86400000;
+        return 'Seen ' + day + (retained || overdue ? ' · Verify listing' : '');
     }
 
     function updateDatasetNotice() {
@@ -2117,6 +2127,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <button type="button" class="card-mortgage-badge mono" data-id="${p.id}" title="${hasHoa ? 'View payment assumptions and breakdown' : 'Estimate assumes $0 HOA because dues are unknown'}">Est. $${fmt(estMonthly.total)}/mo${hasHoa ? '' : '*'}</button>
                 </div>
                 <div class="card-address-block">
+                    <div class="listing-observed">${observationLabel(p)}</div>
                     <span class="score-dial mono" style="--score:${p._score?.total ?? 0}%">
                         <span class="card-score-badge" title="Smart score: ${scoreVal}/100" aria-label="Smart score ${scoreVal}">${scoreVal}</span>
                         <span>Score</span>
@@ -2771,7 +2782,7 @@ document.addEventListener('DOMContentLoaded', () => {
             facts.append(text);
         }
         if (location.protocol === 'file:') return;
-        eventHistory ||= fetchJson('data/listing_events.json?v=' + p.snapshot_date).catch(()=>({}));
+        eventHistory ||= fetchJson('data/listing_events.json' + dataVersionQuery).catch(()=>({}));
         const history = (await eventHistory)[p.id] || [];
         if (selectedPropId !== p.id) return;
         for (const [day,kind,price] of history.slice(-10).reverse()) {
@@ -2826,9 +2837,13 @@ document.addEventListener('DOMContentLoaded', () => {
         drawerThumbnailsStrip.replaceChildren(thumbFrag);
 
         // Price & Monthly Estimation
+        const comparisonDates = prop.last_observed && prop.last_observed !== prop.snapshot_date
+            ? '' : ' · ' + document.getElementById('change-dates').textContent;
         document.getElementById('drawer-change').textContent = prop._changeLabel
-            ? `${prop._changeLabel} · ${document.getElementById('change-dates').textContent}` : '';
+            ? prop._changeLabel + comparisonDates : '';
         drawerPrice.textContent = `$${prop.price.toLocaleString()}`;
+        document.getElementById('drawer-observed').textContent = observationLabel(prop)
+            .replace('Verify listing', 'Verify price and availability on Realtor.com');
         const estMonthly = calculateEstimatedMonthly(prop.price, prop.hoa);
         const hoaKnown = hasListingMetric(prop, 'hoa');
         drawerEstMonthly.textContent = `~$${estMonthly.total.toLocaleString()}/mo${hoaKnown ? '' : '*'} est.`;

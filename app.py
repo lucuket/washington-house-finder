@@ -43,7 +43,7 @@ from models import (
     ScrapeJobStatus,
     SearchCriteria,
 )
-from scraper_service import ScrapeError, run_live_scraper, scraping_authorized
+from scraper_service import ScrapeError, run_live_scraper_detailed, scraping_authorized
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("washington-home-search")
@@ -402,9 +402,10 @@ def export_properties_csv(filters: ListingFilter = Depends(listing_filters),
 async def run_scraper_job(criteria: Dict[str, Any]) -> None:
     """Collect listings, merge them into the store, and report progress."""
     try:
-        collected = await run_live_scraper(
+        result = await run_live_scraper_detailed(
             criteria=criteria, log_callback=scrape_job.log, progress_callback=scrape_job.progress)
-        merged = await asyncio.to_thread(store.merge, collected) if collected else None
+        collected = result.listings
+        merged = await asyncio.to_thread(store.merge, collected, inactive_listings=result.inactive_listings)
         if merged and merged.total:
             try:
                 await asyncio.to_thread(
@@ -417,7 +418,7 @@ async def run_scraper_job(criteria: Dict[str, Any]) -> None:
                 scrape_job.finish(f"Scraper error: could not rebuild listing bundles: {exc}")
                 return
             scrape_job.log(f"Merged {merged.total} listings ({merged.added} new, "
-                           f"{merged.updated} updated). Total active: {len(store)}")
+                           f"{merged.updated} updated, {merged.removed} removed). Total saved: {len(store)}")
         scrape_job.finish(f"Scan complete! {len(collected)} properties processed.", len(collected))
     except ScrapeError as exc:
         logger.warning("Live refresh stopped: %s", exc)

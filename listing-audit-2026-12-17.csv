@@ -1,0 +1,20 @@
+checked,snapshot,city,address,stored_usd,published_asking_usd,finding,evidence,notes
+2026-12-17,2026-12-09,Everett,1611 Oakes Ave,449000,449000,Price supported,https://www.realtor.com/realestateandhomes-detail/1611-Oakes-Ave_Everett_WA_98201_M22227-17254,Foreclosure.
+2026-12-17,2026-12-09,Everett,2917 Forest View Dr,750000,750000,Price supported,https://www.redfin.com/WA/Everett/2917-Forest-View-Dr-98203/home/2757621,MLS 2603270 active after March sale.
+2026-12-17,2026-12-09,Kennewick,22106 S Finley Rd,220000,220000,Price supported,https://www.realtor.com/realestateandhomes-detail/22106-S-Finley-Rd_Kennewick_WA_99337_M15472-03750,
+2026-12-17,2026-12-09,Kennewick,662 S Hawaii Pl,750000,750000,Price supported,https://windermeretricities.com/listing/PAC293371,Dec 12 listing supersedes older 775000 price.
+2026-12-17,2026-12-09,Olympia,2514 Columbia St SW,749999,749999,Price supported,https://www.nwmls.com/home-details/2514-columbia-st-sw-olympia-wa-98501/7omTknxKqEf,Northwest MLS supported asking price despite conflicting Realtor page.
+2026-12-17,2026-12-09,Olympia,722 S 4th Ave SW,245000,245000,Price supported,https://www.realtor.com/realestateandhomes-detail/722-4th-Ave-SW_Tumwater_WA_98512_M16857-12027,
+2026-12-17,2026-12-09,Richland,1642 Sicily Ln,750000,750000,Price supported,https://www.realtor.com/realestateandhomes-detail/1642-Sicily-Ln_Richland_WA_99352_M27342-14599,
+2026-12-17,2026-12-09,Richland,804 Davenport St,244000,239000,Reduced,https://www.redfin.com/WA/Richland/804-Davenport-St-99352/home/75196891,MLS 294724 updated Dec 13. Zillow also showed 239000.
+2026-12-17,2026-12-09,Spokane,1224 W Decatur Ave,299995,299995,Price supported,https://www.redfin.com/neighborhood/539693/WA/Spokane/North-Hill/cheap-homes,Redfin area results as of Dec 14.
+2026-12-17,2026-12-09,Spokane,1625 E 8th Ave,369900,369900,Price supported,https://www.realtor.com/realestateandhomes-detail/1625-E-8th-Ave_Spokane_WA_99202_M21610-04333,
+2026-12-17,2026-12-09,Spokane,225 W Pheasant Bluff Ave,449995,449995,Price supported,https://www.realtor.com/realestateandhomes-detail/225-W-Pheasant-Bluff-Ave_Spokane_WA_99224_M98684-17099,
+2026-12-17,2026-12-09,Spokane,2911 W Garland Ave,200000,200000,Price supported,https://www.redfin.com/WA/Spokane/2911-W-Garland-Ave-99205/home/117842582,
+2026-12-17,2026-12-09,Spokane,2927 E Wabash Ave,200000,,Off market,https://www.realtor.com/realestateandhomes-detail/2927-E-Wabash-Ave_Spokane_WA_99217_M15142-12783,Original report. Realtor.com shows removal Dec 17. Excluded from sample.
+2026-12-17,2026-12-09,Spokane,505 W Hazard Rd,540000,540000,Price supported,https://www.redfin.com/WA/Spokane/505-W-Hazard-Rd-99208/home/117319493,
+2026-12-17,2026-12-09,Spokane,6903 E Beverly Ave,750000,750000,Price supported,https://www.redfin.com/WA/Spokane-Valley/6903-E-Beverly-Ave-99212/home/199570231,
+2026-12-17,2026-12-09,Tacoma,11114 C St S,220000,220000,Price supported,https://www.realtor.com/realestateandhomes-detail/11114-C-St-S_Tacoma_WA_98444_M18232-55544,Short sale.
+2026-12-17,2026-12-09,Tacoma,1822 Copalis St NE,750000,750000,Price supported,https://www.redfin.com/WA/Tacoma/1822-Copalis-St-NE-98422/home/2846955,Realtor page unavailable. Redfin showed active.
+2026-12-17,2026-12-09,Yakima,1115 W Maclaren St,205000,205000,Price supported,https://www.redfin.com/zipcode/98902/cheap-homes,Redfin area results supported price despite conflicting older detail pages.
+2026-12-17,2026-12-09,Yakima,9505 Occidental Rd,750000,750000,Price supported,https://www.realtor.com/realestateandhomes-detail/9505-Occidental-Rd_Yakima_WA_98903_M16468-13902,

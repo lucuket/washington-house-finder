@@ -49,6 +49,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
   await page.goto(base); await ready(page);
   await check('compact source loads once; no full JSON or offline bundle downloaded', async () => {
     assert.equal(await page.locator('.property-card').count(),28);
+    assert.match(await page.locator('.card-address-block .listing-observed').first().innerText(), /^Seen \d{4}-\d{2}-\d{2}/);
     const names=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name));
     assert.equal(names.filter(n=>n.includes('properties.compact.json')).length,1);
     assert.ok(!names.some(n=>/\/(properties\.json|data\.js)(\?|$)/.test(n)));
@@ -90,6 +91,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await page.click('#tour-details');
     await hidden(page,'#home-tour');
     await visible(page,'#property-detail-drawer');
+    assert.match(await page.innerText('#drawer-observed'), /^Seen \d{4}-\d{2}-\d{2}/);
     await page.keyboard.press('Escape');
     await page.setViewportSize({width:1280,height:900});
   });
