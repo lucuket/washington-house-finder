@@ -1,0 +1,202 @@
+# Washington Home Search — UI Visual History
+
+Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
+
+- **Snapshots tracked:** 13
+- **Date range:** 2026-08-15 → 2026-12-17
+- **Last updated:** 2026-12-17T23:23:07.517Z
+- **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
+
+---
+
+## Timeline Index
+
+| # | Date | Commit | Milestone | Views |
+|---:|---|---|---|---|
+| 1 | 2026-08-15 | [`de8958a`](https://github.com/lucuket/washington-house-finder/commit/de8958a9251c8feec1106764ba285192d27499e7) | Initial House Finder Release | Desktop Light, Mobile |
+| 2 | 2026-08-21 | [`2a2dcca`](https://github.com/lucuket/washington-house-finder/commit/2a2dcca11b9030e7cad6a472f9284b1c0d220fad) | Washington Home Search Workstation | Desktop Light, Mobile |
+| 3 | 2026-08-21 | [`82342df`](https://github.com/lucuket/washington-house-finder/commit/82342df2a4198893aa9661135c8b08e83a06b008) | Top Value Deals & Scorecard | Desktop Light |
+| 4 | 2026-08-21 | [`1cad6ee`](https://github.com/lucuket/washington-house-finder/commit/1cad6ee7bd63eeaa25c737c50da01f747d8607ad) | FCC Broadband Badges & Mobile Layout | Desktop Light, Mobile |
+| 5 | 2026-09-03 | [`1fecff8`](https://github.com/lucuket/washington-house-finder/commit/1fecff8c5d85edf65b28ca32f7bcc826e752ff8e) | Keyless Esri GIS Maps & Modernized Topbar | Desktop Light, Mobile |
+| 6 | 2026-10-06 | [`5c0f5a3`](https://github.com/lucuket/washington-house-finder/commit/5c0f5a355153269c721b17bddd7f9d3fb5f84888) | UI/UX Overhaul & Badge Polish | Desktop Light, Mobile |
+| 7 | 2026-10-28 | [`89cc95d`](https://github.com/lucuket/washington-house-finder/commit/89cc95dc2e027964dc16c31b615c3e3babacbcfd) | Listings-First Layout & Resizable Map | Desktop Light, Mobile |
+| 8 | 2026-10-28 | [`eb721dc`](https://github.com/lucuket/washington-house-finder/commit/eb721dce80724d941931480e82cbca48298b87e3) | Odd Finds Collection | Desktop Light, Mobile |
+| 9 | 2026-10-29 | [`bca96ae`](https://github.com/lucuket/washington-house-finder/commit/bca96ae4fa0f923852aa230a614fc6ddf6414845) | Complete Dark Mode & Research UI Polish | Desktop Light, Desktop Dark, Mobile |
+| 10 | 2026-11-20 | [`c8c718d`](https://github.com/lucuket/washington-house-finder/commit/c8c718d276af4bb07fe53dfcf05d3493928e9879) | Workstation UI & Dark Mode Overhaul | Desktop Light, Desktop Dark, Mobile |
+| 11 | 2026-12-11 | [`ec283dd`](https://github.com/lucuket/washington-house-finder/commit/ec283ddc393b5b4c69af71a0da4b40b4b79f89e6) | Interactive Tours & Market Comparisons | Desktop Light, Desktop Dark, Mobile |
+| 12 | 2026-12-12 | [`aa61c22`](https://github.com/lucuket/washington-house-finder/commit/aa61c225ca90b8cd1adf87c9aae95f7b201cf8b0) | Coastal Artwork Redesign | Desktop Light, Desktop Dark, Mobile |
+| 13 | 2026-12-17 | [`7766abb`](https://github.com/lucuket/washington-house-finder/commit/7766abba3d9d59bc7814fafa55ffa1562418eae7) | Current Workstation & Fiber Verification | Desktop Light, Desktop Dark, Mobile |
+
+---
+
+## 1. Initial House Finder Release
+
+**Date:** 2026-08-15 · **Commit:** [`de8958a`](https://github.com/lucuket/washington-house-finder/commit/de8958a9251c8feec1106764ba285192d27499e7) — Deploy_HouseFinder
+
+![de8958a Desktop Light](screenshots/2026-08-15_de8958a/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-08-15_de8958a/mobile-light.jpg" alt="de8958a Mobile Light" width="320" />
+
+</details>
+
+## 2. Washington Home Search Workstation
+
+**Date:** 2026-08-21 · **Commit:** [`2a2dcca`](https://github.com/lucuket/washington-house-finder/commit/2a2dcca11b9030e7cad6a472f9284b1c0d220fad) — Transform into Washington Home Search high-density property research workstation
+
+![2a2dcca Desktop Light](screenshots/2026-08-21_2a2dcca/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-08-21_2a2dcca/mobile-light.jpg" alt="2a2dcca Mobile Light" width="320" />
+
+</details>
+
+## 3. Top Value Deals & Scorecard
+
+**Date:** 2026-08-21 · **Commit:** [`82342df`](https://github.com/lucuket/washington-house-finder/commit/82342df2a4198893aa9661135c8b08e83a06b008) — Add Top Value Deals & Excellent Finds workstation section with multi-factor property evaluation and drawer scorecard
+
+![82342df Desktop Light](screenshots/2026-08-21_82342df/desktop-light.jpg)
+
+## 4. FCC Broadband Badges & Mobile Layout
+
+**Date:** 2026-08-21 · **Commit:** [`1cad6ee`](https://github.com/lucuket/washington-house-finder/commit/1cad6ee7bd63eeaa25c737c50da01f747d8607ad) — Ingest official FCC broadband dataset: enrich all 1,122 listings with exact Cable/Fiber & Gigabit statistics, add prominent FCC map buttons on cards, map popups, and drawer header
+
+![1cad6ee Desktop Light](screenshots/2026-08-21_1cad6ee/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-08-21_1cad6ee/mobile-light.jpg" alt="1cad6ee Mobile Light" width="320" />
+
+</details>
+
+## 5. Keyless Esri GIS Maps & Modernized Topbar
+
+**Date:** 2026-09-03 · **Commit:** [`1fecff8`](https://github.com/lucuket/washington-house-finder/commit/1fecff8c5d85edf65b28ca32f7bcc826e752ff8e) — Modernize UI: resolve map tile API key watermark with keyless Esri GIS basemaps, add interactive Street/Satellite/Topo switcher, modernize topbar and property card buttons
+
+![1fecff8 Desktop Light](screenshots/2026-09-03_1fecff8/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-09-03_1fecff8/mobile-light.jpg" alt="1fecff8 Mobile Light" width="320" />
+
+</details>
+
+## 6. UI/UX Overhaul & Badge Polish
+
+**Date:** 2026-10-06 · **Commit:** [`5c0f5a3`](https://github.com/lucuket/washington-house-finder/commit/5c0f5a355153269c721b17bddd7f9d3fb5f84888) — Overhaul UI/UX: modernize modal designs, resolve badge overlap, enhance keyboard navigation, and replace stock photo fallbacks
+
+![5c0f5a3 Desktop Light](screenshots/2026-10-06_5c0f5a3/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-10-06_5c0f5a3/mobile-light.jpg" alt="5c0f5a3 Mobile Light" width="320" />
+
+</details>
+
+## 7. Listings-First Layout & Resizable Map
+
+**Date:** 2026-10-28 · **Commit:** [`89cc95d`](https://github.com/lucuket/washington-house-finder/commit/89cc95dc2e027964dc16c31b615c3e3babacbcfd) — Make listings primary with optional resizable map and clearer controls
+
+![89cc95d Desktop Light](screenshots/2026-10-28_89cc95d/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-10-28_89cc95d/mobile-light.jpg" alt="89cc95d Mobile Light" width="320" />
+
+</details>
+
+## 8. Odd Finds Collection
+
+**Date:** 2026-10-28 · **Commit:** [`eb721dc`](https://github.com/lucuket/washington-house-finder/commit/eb721dce80724d941931480e82cbca48298b87e3) — Add Odd Finds collection for unusual listing features
+
+![eb721dc Desktop Light](screenshots/2026-10-28_eb721dc/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-10-28_eb721dc/mobile-light.jpg" alt="eb721dc Mobile Light" width="320" />
+
+</details>
+
+## 9. Complete Dark Mode & Research UI Polish
+
+**Date:** 2026-10-29 · **Commit:** [`bca96ae`](https://github.com/lucuket/washington-house-finder/commit/bca96ae4fa0f923852aa230a614fc6ddf6414845) — Polish research UI and add complete dark mode
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![bca96ae Desktop Light](screenshots/2026-10-29_bca96ae/desktop-light.jpg) | ![bca96ae Desktop Dark](screenshots/2026-10-29_bca96ae/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-10-29_bca96ae/mobile-light.jpg" alt="bca96ae Mobile Light" width="320" />
+
+</details>
+
+## 10. Workstation UI & Dark Mode Overhaul
+
+**Date:** 2026-11-20 · **Commit:** [`c8c718d`](https://github.com/lucuket/washington-house-finder/commit/c8c718d276af4bb07fe53dfcf05d3493928e9879) — Refactor and overhaul workstation UI, dark mode, and rendering performance
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![c8c718d Desktop Light](screenshots/2026-11-20_c8c718d/desktop-light.jpg) | ![c8c718d Desktop Dark](screenshots/2026-11-20_c8c718d/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-11-20_c8c718d/mobile-light.jpg" alt="c8c718d Mobile Light" width="320" />
+
+</details>
+
+## 11. Interactive Tours & Market Comparisons
+
+**Date:** 2026-12-11 · **Commit:** [`ec283dd`](https://github.com/lucuket/washington-house-finder/commit/ec283ddc393b5b4c69af71a0da4b40b4b79f89e6) — Redesign Washington Home Search with interactive tours, market comparisons and deployment checks
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![ec283dd Desktop Light](screenshots/2026-12-11_ec283dd/desktop-light.jpg) | ![ec283dd Desktop Dark](screenshots/2026-12-11_ec283dd/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-11_ec283dd/mobile-light.jpg" alt="ec283dd Mobile Light" width="320" />
+
+</details>
+
+## 12. Coastal Artwork Redesign
+
+**Date:** 2026-12-12 · **Commit:** [`aa61c22`](https://github.com/lucuket/washington-house-finder/commit/aa61c225ca90b8cd1adf87c9aae95f7b201cf8b0) — Redesign Washington Home Search with coastal artwork and clearer property comparisons
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![aa61c22 Desktop Light](screenshots/2026-12-12_aa61c22/desktop-light.jpg) | ![aa61c22 Desktop Dark](screenshots/2026-12-12_aa61c22/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-12_aa61c22/mobile-light.jpg" alt="aa61c22 Mobile Light" width="320" />
+
+</details>
+
+## 13. Current Workstation & Fiber Verification
+
+**Date:** 2026-12-17 · **Commit:** [`7766abb`](https://github.com/lucuket/washington-house-finder/commit/7766abba3d9d59bc7814fafa55ffa1562418eae7) — Keep drawer scores and favorites current, preserve address drafts and reject malformed metadata
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![7766abb Desktop Light](screenshots/2026-12-17_7766abb/desktop-light.jpg) | ![7766abb Desktop Dark](screenshots/2026-12-17_7766abb/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-17_7766abb/mobile-light.jpg" alt="7766abb Mobile Light" width="320" />
+
+</details>
