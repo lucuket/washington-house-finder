@@ -1,0 +1,68 @@
+name: UI visual history
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'theme.css'
+      - 'tour.css'
+      - 'app.js'
+      - 'tour.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-history
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout ui-history branch
+        uses: actions/checkout@v6
+        with:
+          ref: ui-history
+          path: .ui-history
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.66.0
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Capture current UI screenshots and rebuild gallery
+        env:
+          WHS_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright
+        run: |
+          node scripts/ui_history.cjs --current --out .ui-history
+
+      - name: Commit and push updated ui-history
+        run: |
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          cd .ui-history
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No UI history changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Capture UI snapshot for ${SHORT_SHA}"
+          git push origin ui-history
