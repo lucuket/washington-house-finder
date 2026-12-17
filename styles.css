@@ -2161,7 +2161,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 }
 
 .property-detail-drawer.hidden { display: none !important; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .drawer-backdrop { display: none !important; }
 
 .drawer-panel {
@@ -2590,13 +2589,28 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .score-title-block strong { font-size: 12.5px; color: var(--text-primary); }
 .score-explain-text { font-size: 11px; color: var(--text-muted); }
 
-.score-breakdown-bars { display: flex; flex-direction: column; gap: 5px; }
+.score-breakdown-bars { display: flex; flex-direction: column; gap: 6px; }
 .score-factor-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(48px, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
     font-size: 11.5px;
     color: var(--text-secondary);
+}
+.score-factor-row small { color: var(--text-muted); font-size: 10px; }
+.score-factor-bar {
+    height: 5px;
+    border-radius: 99px;
+    background: var(--bg-surface-secondary);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+}
+.score-factor-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--brand-primary);
+    border-radius: 99px;
 }
 
 /* Drawer Mortgage Breakdown */
@@ -2625,7 +2639,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .d-dot, .dot-indicator { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 
 /* Drawer Broadband & FCC Card */
-.internet-broadband-card, .nearby-broadband-card {
+.internet-broadband-card {
     padding: 14px;
     background-color: var(--bg-surface);
     border: 1px solid var(--border-medium);
@@ -2652,10 +2666,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     background-color: var(--bg-surface-secondary);
     color: var(--text-secondary);
 }
-
-.drawer-bb-status-pill.status-both { background: var(--info-bg); color: var(--info-ink); border: 1px solid var(--info-border); }
-.drawer-bb-status-pill.status-cable-only { background: var(--warning-bg); color: var(--warning-ink); border: 1px solid var(--warning-border); }
-.drawer-bb-status-pill.status-fiber-only { background: var(--positive-bg); color: var(--positive-ink); border: 1px solid var(--positive-border); }
 
 .btn-fcc-link {
     background-color: var(--info-bg);
@@ -2775,13 +2785,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 }
 
 .fcc-notice-icon { flex-shrink: 0; color: var(--text-muted); margin-top: 1px; }
-
-.fcc-stats-metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.fcc-stat-tile { background: var(--bg-surface-secondary); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 7px 9px; display: flex; flex-direction: column; gap: 2px; }
-.fcc-stat-tile.highlight { background: var(--info-bg); border-color: var(--info-border); }
-.fcc-stat-lbl { font-size: 10px; font-weight: 600; color: var(--text-muted); }
-.fcc-stat-val { font-size: 15px; font-weight: 700; color: var(--info-ink); }
-.fcc-stat-sub { font-size: 9.5px; color: var(--text-muted); }
 
 /* Similar Homes */
 .similar-homes-list { display: flex; flex-direction: column; gap: 7px; }
@@ -3260,7 +3263,53 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .wc-slider-block { display: flex; align-items: center; gap: 10px; width: 164px; }
 .wc-slider-block input[type="range"] { flex: 1; cursor: pointer; }
 .wc-slider-block span { font-size: 12px; font-weight: 700; color: var(--brand-primary); width: 32px; text-align: right; }
-.scoring-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.scoring-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.scoring-actions-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.scoring-total { font-size: 12px; color: var(--text-secondary); }
+.scoring-total strong { color: var(--brand-primary); }
+.scoring-total strong.is-zero { color: var(--danger-ink, #b91c1c); }
+
+.shortcuts-popover {
+    margin: auto;
+    padding: 14px 16px;
+    width: min(380px, calc(100vw - 24px));
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-drawer);
+}
+.shortcuts-popover::backdrop { background: var(--bg-backdrop); }
+.shortcuts-popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 13px;
+}
+.shortcuts-popover-head button {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+.shortcuts-list { display: grid; gap: 6px; margin: 0; font-size: 12px; }
+.shortcuts-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shortcuts-list dt { display: flex; align-items: center; gap: 4px; color: var(--text-primary); }
+.shortcuts-list dd { margin: 0; color: var(--text-secondary); text-align: right; }
+.shortcuts-list kbd {
+    padding: 1px 6px;
+    font-size: 11px;
+    border: 1px solid var(--border-medium);
+    border-radius: 4px;
+    background: var(--bg-surface-secondary);
+    color: var(--text-primary);
+}
 
 /* Scraper Modal */
 .scraper-body { display: flex; flex-direction: column; gap: 12px; }
@@ -3528,10 +3577,9 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 
     .mobile-filter-btn { display: inline-flex; width: 44px; height: 44px; padding: 0; }
     .mobile-filter-btn span { display: none; }
-    #btn-theme-toggle { width: 44px; height: 44px; }
-    .cmd-palette-trigger { width: 44px; height: 44px; padding: 0; }
+    .cmd-palette-trigger { padding: 0; }
     .cmd-palette-trigger kbd { display: none; }
-    #btn-presets-menu { min-width: 44px; height: 44px; padding: 0 8px; }
+    #btn-presets-menu { height: 44px; padding: 0 8px; }
     #btn-presets-menu > svg { display: none; }
     #active-preset-label { max-width: 68px; font-size: 11px; }
 

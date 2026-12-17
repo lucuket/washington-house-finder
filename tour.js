@@ -160,17 +160,21 @@ function createHomeTour(app) {
     dialog.addEventListener('keydown', event => {
         event.stopPropagation();
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const target = shortcuts[event.key];
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        const target = shortcuts[key];
         if (typeof target !== 'string' || event.repeat && ['save', 'compare', 'fit'].includes(target)) return;
         event.preventDefault();
         el(target).click();
     });
-    let touchStart;
+    let touchStart = null;
     el('image').addEventListener('touchstart', e => { touchStart = e.touches[0]; }, { passive: true });
+    el('image').addEventListener('touchcancel', () => { touchStart = null; }, { passive: true });
     el('image').addEventListener('touchend', e => {
-        if (!touchStart || e.touches.length) return;
-        const dx = e.changedTouches[0].clientX - touchStart.clientX;
-        const dy = e.changedTouches[0].clientY - touchStart.clientY;
+        const start = touchStart;
+        touchStart = null;
+        if (!start || e.touches.length) return;
+        const dx = e.changedTouches[0].clientX - start.clientX;
+        const dy = e.changedTouches[0].clientY - start.clientY;
         if (Math.abs(dx) > Math.max(45, Math.abs(dy))) showPhoto(photo + (dx < 0 ? 1 : -1));
     });
     window.addEventListener('resize', () => { if (dialog.open) showReel(); });

@@ -25,7 +25,6 @@ def test_cli_refresh_rebuilds_both_bundles(make_store, monkeypatch, tmp_path):
     monkeypatch.setattr(scraper, "PropertyStore", lambda: store)
     monkeypatch.setattr(scraper, "DATA_JS_FILE", str(bundle))
     monkeypatch.setattr(scraper, "COMPACT_FILE", str(compact))
-    monkeypatch.setattr(scraper, "load_listings", lambda: json.loads(open(store.properties_file, encoding="utf-8").read()))
 
     async def collect(*args, **kwargs):
         return [make_listing(id="new", url="https://x/new")]

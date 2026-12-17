@@ -20,11 +20,9 @@ import sys
 from datetime import date
 
 import validate_data
-from build_data_js import DATA_JS_FILE, load_listings, publish_bundles, render_data_js
-from compact_data import COMPACT_FILE, render_compact_json
-from datastore import (
-    INDEX_FILE, SNAPSHOT_FILE, PropertyStore, atomic_write_text, publishable_listings,
-)
+from build_data_js import DATA_JS_FILE, publish_bundles
+from compact_data import COMPACT_FILE
+from datastore import INDEX_FILE, SNAPSHOT_FILE, PropertyStore, publishable_listings
 from models import SearchCriteria
 from scraper_service import (
     SOURCE_LABEL, ScrapeError, run_live_scraper, run_live_scraper_detailed, resolve_markets,
@@ -48,8 +46,9 @@ def build_parser() -> argparse.ArgumentParser:
     for name, field in SearchCriteria.model_fields.items():
         if name == "location":
             continue
+        extra = {"choices": ("strict", "snapshot")} if name == "mode" else {}
         parser.add_argument(f"--{name.replace('_', '-')}", dest=name, type=type(field.default),
-                            default=None, help=f"{field.description} (default {field.default})")
+                            default=None, help=f"{field.description} (default {field.default})", **extra)
     return parser
 
 
@@ -129,7 +128,10 @@ async def refresh(args: argparse.Namespace) -> int:
                 INDEX_FILE, snapshot_date=metadata["snapshot_date"],
                 market_count=len(metadata["query"]["cities"]),
                 price_min=criteria["price_min"], price_max=criteria["price_max"])
-            errors, warnings = validate_data.check_repository(publishable)
+            errors, warnings = validate_data.check_dataset(publishable)
+            repo_errors, repo_warnings = validate_data.check_repository(publishable)
+            errors += repo_errors
+            warnings += repo_warnings
             for line in warnings:
                 print(f"warning: {line}")
             for line in errors:

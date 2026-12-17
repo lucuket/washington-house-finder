@@ -8,6 +8,8 @@ const Internet = (() => {
     const speed = n => Number.isFinite(n) && n > 0 && n <= 100000;
     let cache = new Map();
     let providerNames = new Set();
+    let knownProviders = new Set();
+    let providersDirty = true;
 
     function valid(check) {
         return check === null || (check && Object.hasOwn(names,check.result) &&
@@ -33,6 +35,7 @@ const Internet = (() => {
             for (const row of data.isp[hex] || []) add(row,'ISPMap',data.isp_date);
             if (providers.length) cache.set(key, {location, providers, location_method: !location[3]});
         }
+        providersDirty = true;
         byId('net-info').textContent = data.lookup
             ? 'Fiber footprint ' + data.fiber_date + ' · ISPMap ' + data.isp_date + '. Missing speeds are unknown.'
             : 'Neighborhood reports unavailable.';
@@ -77,15 +80,19 @@ const Internet = (() => {
     }
 
     function sync(query, homes) {
-        const providers = new Set(providerNames);
-        for (const p of homes) if (p._internet) providers.add(p._internet.provider);
-        if (query?.provider) providers.add(query.provider);
-        const select = byId('net-provider');
-        const sorted = [...providers].sort();
-        const key = JSON.stringify(sorted);
-        if (select.dataset.key !== key) {
-            select.replaceChildren(new Option('Any provider',''), ...sorted.map(name=>new Option(name,name)));
-            select.dataset.key = key;
+        if (providersDirty || (query?.provider && !knownProviders.has(query.provider))) {
+            const providers = new Set(providerNames);
+            for (const p of homes) if (p._internet) providers.add(p._internet.provider);
+            if (query?.provider) providers.add(query.provider);
+            knownProviders = providers;
+            providersDirty = false;
+            const select = byId('net-provider');
+            const sorted = [...providers].sort();
+            const key = JSON.stringify(sorted);
+            if (select.dataset.key !== key) {
+                select.replaceChildren(new Option('Any provider',''), ...sorted.map(name=>new Option(name,name)));
+                select.dataset.key = key;
+            }
         }
         for (const name of fields) {
             const el = byId('net-'+name);
@@ -136,6 +143,12 @@ const Internet = (() => {
         }
     }
 
+    function syncSpeedInputs(form) {
+        const declined = form.elements.result.value === 'unavailable';
+        form.elements.down.disabled = declined;
+        form.elements.up.disabled = declined;
+    }
+
     function open(p) {
         const form = byId('net-form');
         form.reset();
@@ -146,6 +159,7 @@ const Internet = (() => {
         for (const key of ['provider','tech','result','down','up','day','unit','notes']) {
             if (p._internet?.[key] != null) form.elements[key].value = p._internet[key];
         }
+        syncSpeedInputs(form);
         byId('net-record').open = false;
         byId('net-clear').hidden = !p._internet;
     }
@@ -153,6 +167,7 @@ const Internet = (() => {
     function setup(onFilter,selected,onCheck) {
         const form = byId('net-form');
         form.elements.tech.replaceChildren(new Option('Unknown','Unknown'), ...technologies.map(x=>new Option(x,x)));
+        form.elements.result.addEventListener('change', () => syncSpeedInputs(form));
         const update = () => onFilter(normalize(Object.fromEntries(fields.map(k=>{
             const el=byId('net-'+k);
             return [k,k==='symmetric'?el.checked:el.value];
@@ -165,9 +180,10 @@ const Internet = (() => {
             data.provider = data.provider.trim();
             for (const key of ['down','up']) data[key] = data.result === 'unavailable' ? null : +data[key] || null;
             if (!valid(data)) { form.elements.provider.focus(); return; }
+            providersDirty = true;
             onCheck(data);
         };
-        byId('net-clear').onclick = ()=>onCheck(null);
+        byId('net-clear').onclick = () => { providersDirty = true; onCheck(null); };
     }
-    return {index,nearby,valid,identity,matches,matchesRow,normalize,sync,label,render,open,setup,names};
+    return {index,nearby,valid,identity,matches,matchesRow,normalize,sync,markDirty:()=>{providersDirty=true;},label,render,open,setup,names};
 })();

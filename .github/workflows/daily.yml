@@ -42,7 +42,7 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Do not retry. Review and use resume."; exit 1; }
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=completed&per_page=100" \
-              --jq '[.workflow_runs[] | select(.display_title != "replay Washington refresh")][0].conclusion // "first"')
+              --jq '[.workflow_runs[] | select(.display_title == "scheduled Washington refresh" or .display_title == "resume Washington refresh")][0].conclusion // "first"')
             case "$previous" in
               first|success) ;;
               *) echo "::error::Paused after $previous. Review the last live run and manually resume."; exit 1 ;;
@@ -63,6 +63,7 @@ jobs:
           python build_data_js.py --check
           python -m pytest tests/test_daily_refresh.py -q
       - name: Rehearse or collect in the disposable checkout
+        id: collect
         env:
           REALTOR_SCRAPING_AUTHORIZED: ${{ vars.REALTOR_SCRAPING_AUTHORIZED }}
         run: |
@@ -74,10 +75,9 @@ jobs:
             python daily_refresh.py
           fi
       - name: Verify staged data, privacy and browser workflows
-        if: env.PROBE != 'true'
+        if: env.PROBE != 'true' && steps.collect.outputs.skipped != 'true'
         run: |
           python validate_data.py
-          python build_data_js.py --check
           python -m pytest -q
           node --test tests/frontend_*.test.cjs
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.66.0
@@ -85,7 +85,7 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
           node tests/browser_qa.cjs
       - name: Publish one validated snapshot and request branch-based Pages build
-        if: env.REPLAY != 'true' && env.PROBE != 'true'
+        if: env.REPLAY != 'true' && env.PROBE != 'true' && steps.collect.outputs.skipped != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

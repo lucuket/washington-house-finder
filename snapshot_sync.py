@@ -9,11 +9,10 @@ styles.css).
 from __future__ import annotations
 
 import json
-import os
 import re
 from collections import Counter
 from datetime import date, datetime, timezone
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, Mapping, Optional
 
 from datastore import INDEX_FILE, SNAPSHOT_FILE, atomic_write_text
 

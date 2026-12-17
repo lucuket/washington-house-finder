@@ -47,6 +47,9 @@ def _at_most(listing: Listing, field: str, maximum: Optional[float]) -> bool:
     return maximum is None or ((field == "price" or has_metric(listing, field)) and listing[field] <= maximum)
 
 
+_SEARCH_FIELDS = ("address", "city", "zip", "description", "user_notes")
+
+
 def matches(listing: Listing, f: ListingFilter, *, city: Optional[str], query: Optional[str] = None,
             query_terms: Optional[tuple[str, ...]] = None) -> bool:
     if city is not None and listing["city"].lower() != city:
@@ -69,9 +72,8 @@ def matches(listing: Listing, f: ListingFilter, *, city: Optional[str], query: O
         return False
     terms = query_terms if query_terms is not None else (tuple(query.split()) if query else ())
     if terms:
-        corpus = " ".join(str(listing.get(field, "")) for field in
-                          ("address", "city", "zip", "description", "user_notes")).lower()
-        if not all(term in corpus for term in terms):
+        fields = [str(listing.get(k, "")).lower() for k in _SEARCH_FIELDS]
+        if not all(any(term in val for val in fields) for term in terms):
             return False
     return True
 
@@ -79,9 +81,8 @@ def matches(listing: Listing, f: ListingFilter, *, city: Optional[str], query: O
 def apply_filters(listings: Iterable[Listing], f: ListingFilter) -> List[Listing]:
     """Return listings satisfying every active filter (input order preserved)."""
     city = f.city.strip().lower() if f.city and f.city.strip().lower() != "all" else None
-    query = f.search.strip().lower() if f.search and f.search.strip() else None
-    query_terms = tuple(query.split()) if query else ()
-    return [p for p in listings if matches(p, f, city=city, query=query, query_terms=query_terms)]
+    query_terms = tuple(f.search.strip().lower().split()) if f.search and f.search.strip() else ()
+    return [p for p in listings if matches(p, f, city=city, query_terms=query_terms)]
 
 
 def price_per_sqft(listing: Listing) -> Optional[float]:

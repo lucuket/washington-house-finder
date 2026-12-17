@@ -135,7 +135,6 @@ document.addEventListener('DOMContentLoaded', () => {
         minRating: 0,
         favoritesOnly: false,
         hiddenOnly: false,
-        fiberOnly: false,
         broadbandType: 'all',
         internet: null,
         sortBy: 'smart_score',
@@ -354,7 +353,6 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const option of [...homeStage.options].slice(1)) stageFilter.add(option.cloneNode(true));
     const validStage = value => [...homeStage.options].some(option => option.value === value);
     const drawerHideHome = document.getElementById('drawer-hide-home');
-    const filterFiberToggle = document.getElementById('filter-fiber-toggle');
     const btnResetFilters = document.getElementById('btn-reset-filters');
     const sortDropdown = document.getElementById('sort-dropdown');
 
@@ -396,7 +394,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const oddFindsCache = new Map();
 
     // Top Deals View Elements
-    const dealsViewWrapper = document.getElementById('deals-view-wrapper');
     const dealsEvaluationGrid = document.getElementById('deals-evaluation-grid');
     const dealsTotalCount = document.getElementById('deals-total-count');
     const dealsAvgDiscount = document.getElementById('deals-avg-discount');
@@ -438,7 +435,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const drawerDealMetricsGrid = document.getElementById('drawer-deal-metrics-grid');
 
     const drawerScoreVal = document.getElementById('drawer-score-val');
-    const drawerScoreSummary = document.getElementById('drawer-score-summary');
     const drawerScoreBars = document.getElementById('drawer-score-bars');
     const dSpecBeds = document.getElementById('d-spec-beds');
     const dSpecBaths = document.getElementById('d-spec-baths');
@@ -465,7 +461,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Drawer Broadband & Internet (FCC National Broadband Map)
     const btnDrawerFccHeader = document.getElementById('btn-drawer-fcc-header');
-    const drawerInternetCard = document.getElementById('drawer-internet-card');
     const drawerFccBroadbandLink = document.getElementById('drawer-fcc-broadband-link');
     const drawerBbMainStatus = document.getElementById('drawer-bb-main-status');
     const drawerFiberCell = document.getElementById('drawer-fiber-cell');
@@ -664,9 +659,17 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         map.on('click', event => addCorner(event.latlng));
         map.getContainer().addEventListener('keydown', event => {
-            if (!draftArea || event.target !== map.getContainer()) return;
-            if (event.key === 'Enter') addCorner(map.getCenter());
-            if (event.key === 'Escape') toggleDrawing(false);
+            if (!draftArea) return;
+            if (event.key === 'Enter' && event.target === map.getContainer()) addCorner(map.getCenter());
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                toggleDrawing(false);
+            }
+        });
+        map.getContainer().addEventListener('click', event => {
+            if (event.target.closest('a')) return;
+            const popupCard = event.target.closest('.map-popup-card[data-drawer-id]');
+            if (popupCard) openPropertyDrawer(popupCard.dataset.drawerId);
         });
         document.getElementById('draw-area').onclick = () => {
             hideMobileMapPreview();
@@ -814,10 +817,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (map) map.invalidateSize();
         }, 150);
 
-        window.addEventListener('resize', () => {
-            if (map) map.invalidateSize();
-        });
-
         // Setup Region Quick Jump Pills
         const regionPills = document.querySelectorAll('.map-region-pill');
         regionPills.forEach(pill => {
@@ -844,15 +843,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const safeFcc = safeUrl(getRegionalBroadbandDetails(p).fccMapUrl);
         const safePhoto = safePhotoSrc(p.photos?.[0] || '', 600);
         return `
-            <div class="map-popup-card" onclick="window.HouseFinderApp.openDrawerById('${escapeHtml(p.id)}')" style="cursor: pointer;">
-                <img src="${safePhoto}" alt="${safeAddr}" class="popup-img" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+            <div class="map-popup-card" data-drawer-id="${escapeHtml(p.id)}" style="cursor: pointer;">
+                <img src="${safePhoto}" alt="${safeAddr}" class="popup-img" loading="lazy" data-photo-fallback="1">
                 <div class="popup-info">
                     <span class="popup-price">$${p.price.toLocaleString()}</span>
                     <strong class="popup-address">${safeAddr}</strong>
                     <span class="popup-specs">${listingMetric(p, 'beds')} Beds • ${listingMetric(p, 'baths')} Baths • ${listingMetric(p, 'sqft', ' sqft')}</span>
                     <div style="margin-top: 5px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-subtle); padding-top: 4px;">
                         <span style="font-size: 9.5px; color: var(--info-ink); font-weight: 700;">${escapeHtml(bbSummary.badgeText)}</span>
-                        <a href="${safeFcc}" target="_blank" rel="noopener noreferrer" style="font-size: 10px; color: var(--brand-primary); font-weight: 700; text-decoration: underline;" onclick="event.stopPropagation();">FCC Map ↗</a>
+                        <a href="${safeFcc}" target="_blank" rel="noopener noreferrer" style="font-size: 10px; color: var(--brand-primary); font-weight: 700; text-decoration: underline;">FCC Map ↗</a>
                     </div>
                 </div>
             </div>
@@ -952,7 +951,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const safeFcc = safeUrl(getRegionalBroadbandDetails(p).fccMapUrl);
         
         mobilePreviewContent.innerHTML = `
-            <img src="${safePhoto}" alt="${safeAddr}" class="mob-prev-img" loading="lazy" onerror="this.onerror=null;this.src='${PHOTO_PLACEHOLDER}'">
+            <img src="${safePhoto}" alt="${safeAddr}" class="mob-prev-img" loading="lazy" data-photo-fallback="1">
             <div class="mob-prev-details">
                 <div class="mob-prev-price mono">$${p.price.toLocaleString()} <span class="mob-prev-mo">~$${estMonthly.total.toLocaleString()}/mo</span></div>
                 <strong class="mob-prev-addr" title="${safeAddr}">${safeAddr}</strong>
@@ -1165,7 +1164,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return signals;
     }
 
-    function computeSmartScore(p) {
+    function computeSmartScore(p, currentYear = new Date().getFullYear()) {
         const ppsqft = listingPpsqftValue(p);
         const cityMed = cityMedians[p.city] || marketMedians;
 
@@ -1186,7 +1185,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const scoreGarage = !hasListingMetric(p, 'garage') ? 50 : p.garage >= 3 ? 100 : (p.garage === 2 ? 75 : 40);
 
         // 5. Year built score (0 - 100)
-        const currentYear = new Date().getFullYear();
         const age = Math.max(0, currentYear - (p.year_built || 1980));
         const scoreYear = hasListingMetric(p, 'year_built') ? Math.max(0, Math.min(100, Math.round(100 - (age / 50) * 100))) : 50;
 
@@ -1212,13 +1210,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return {
             total: Math.round(composite),
             factors: {
-                ppsqft: { score: scorePpsqft, weight: w.ppsqft, label: `$/sqft vs Median: ${scorePpsqft}/100` },
-                sqft: { score: scoreSqft, weight: w.sqft, label: `Living Area: ${scoreSqft}/100` },
-                lot: { score: scoreLot, weight: w.lot, label: `Lot Size: ${scoreLot}/100` },
-                garage: { score: scoreGarage, weight: w.garage, label: `Garage Spaces: ${scoreGarage}/100` },
-                year: { score: scoreYear, weight: w.year, label: `Construction Age: ${scoreYear}/100` },
-                hoa: { score: scoreHoa, weight: w.hoa, label: `Low HOA Benefit: ${scoreHoa}/100` },
-                rating: { score: Math.round(scoreRating), weight: w.rating, label: `Personal Rating: ${Math.round(scoreRating)}/100` }
+                ppsqft: { score: scorePpsqft, weight: w.ppsqft, label: '$/sqft vs Median' },
+                sqft: { score: scoreSqft, weight: w.sqft, label: 'Living Area' },
+                lot: { score: scoreLot, weight: w.lot, label: 'Lot Size' },
+                garage: { score: scoreGarage, weight: w.garage, label: 'Garage Spaces' },
+                year: { score: scoreYear, weight: w.year, label: 'Construction Age' },
+                hoa: { score: scoreHoa, weight: w.hoa, label: 'Low HOA Benefit' },
+                rating: { score: Math.round(scoreRating), weight: w.rating, label: 'Personal Rating' }
             }
         };
     }
@@ -1777,7 +1775,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function applyFilters(resetLimit = true) {
+    function applyFilters(resetLimit = true, syncUrl = true) {
         if (filterState.change && document.getElementById('change-block').hidden) filterState.change = '';
         updateDualRangeTracks();
         const searchTerms = filterState.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -1831,13 +1829,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (filterState.favoritesOnly && !p.favorite) return false;
 
             if (filterState.internet && !Internet.matches(p, filterState.internet)) return false;
-            // Fiber & High-Speed Internet Filter
-            if (filterState.fiberOnly || filterState.broadbandType === 'fiber') {
-                const regional = getRegionalBroadbandDetails(p);
-                if (!regional.hasFiber) return false;
+            // Fiber & High-Speed Internet Filter (fast city-table lookup, no URL allocation)
+            if (filterState.broadbandType === 'fiber') {
+                const city = cityBroadband[p._cityLower || (p.city || '').trim().toLowerCase()];
+                if (!city || !(city.fiber_100mbps_pct > 0)) return false;
             } else if (filterState.broadbandType === 'gigabit') {
-                const regional = getRegionalBroadbandDetails(p);
-                if (!regional.hasGigabit) return false;
+                const city = cityBroadband[p._cityLower || (p.city || '').trim().toLowerCase()];
+                if (!city || !(city.wired_gigabit_pct > 0)) return false;
             }
 
             if (boundary && !insideBoundary(boundary, p.latitude, p.longitude)) return false;
@@ -1861,10 +1859,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Filters do not change score inputs. Reuse scores until assumptions,
         // the calendar year, the listing snapshot, or the personal rating changes.
-        const scoreVersion = `${Object.values(scoreWeights).join(',')}:${new Date().getFullYear()}`;
+        const currentYear = new Date().getFullYear();
+        const scoreVersion = `${Object.values(scoreWeights).join(',')}:${currentYear}`;
         filteredProperties.forEach(p => {
             if (!p._score || p._scoreVersion !== scoreVersion || p._scoreRating !== p.rating) {
-                p._score = computeSmartScore(p);
+                p._score = computeSmartScore(p, currentYear);
                 p._scoreVersion = scoreVersion;
                 p._scoreRating = p.rating;
             }
@@ -1893,7 +1892,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateHeaderAndMarketStats();
         if (activeView === 'deals') renderDealsView();
         if (activeView === 'odd') renderOddFinds();
-        syncStateToUrl();
+        if (syncUrl) syncStateToUrl();
     }
 
     function changeSort(sortBy) {
@@ -2004,8 +2003,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     previous._photoIndex = index;
                 }
             }
-            const researchKey = filterState.favoritesOnly ? JSON.stringify([p._stage, p.user_notes]) : '';
-            const renderKey = `${p._internet ? JSON.stringify(p._internet) : ''}${researchKey}${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
+            const net = p._internet;
+            const netKey = net ? `${net.result}|${net.provider}|${net.tech}|${net.down}|${net.up}|${net.day}|` : '';
+            const researchKey = filterState.favoritesOnly ? `1|${p._stage || ''}|${p.user_notes || ''}|` : '';
+            const renderKey = `${netKey}${researchKey}${!!p.favorite}:${p.rating || 0}:${!!p.user_notes}:${p._score?.total}:${assumptionsKey}:${broadbandVersion}`;
             if (previous?._listing === p) {
                 if (previous._renderKey !== renderKey) updateExistingCard(previous, p);
                 previous._renderKey = renderKey;
@@ -2091,7 +2092,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         card.innerHTML = `
             <div class="card-media">
-                <img src="${currentPhoto}" alt="${safeAddr}" class="card-img" id="img-${p.id}" loading="lazy" decoding="async" width="600" height="375" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                <img src="${currentPhoto}" alt="${safeAddr}" class="card-img" id="img-${p.id}" loading="lazy" decoding="async" width="600" height="375" data-photo-fallback="1">
                 <div class="card-media-tags-top">
                     ${isTopDeal ? `<span class="card-deal-badge" aria-label="Top deal" title="${escapeHtml(dealEval.gradeLabel)}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9Z M2 9h20M9 9l3 12 3-12-3-6Z"/></svg><span>Top deal</span></span>` : ''}
                 </div>
@@ -2167,7 +2168,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </details>
 
-                <div class="saved-research">${filterState.favoritesOnly ? savedResearchHtml(p) : ''}</div>
+                <div class="saved-research">${savedResearchHtml(p)}</div>
                 <div class="card-actions">
                     <div class="card-star-rating" data-id="${p.id}" title="Set rating">
                         ${starsHtml}
@@ -2205,13 +2206,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function savedResearchHtml(p) {
+        if (!filterState.favoritesOnly) return '';
         const notes = p.user_notes?.trim();
         return `<strong>${escapeHtml(p._stage || 'Not tracked')}</strong>${notes ? `<p>${escapeHtml(notes)}</p>` : ''}`;
     }
 
     function updateExistingCard(card, p) {
         const research = card.querySelector('.saved-research');
-        if (filterState.favoritesOnly) research.innerHTML = savedResearchHtml(p);
+        const html = savedResearchHtml(p);
+        if (html) research.innerHTML = html;
         else research.replaceChildren();
         if (card._broadbandVersion !== broadbandVersion || card._internet !== p._internet) {
             card._internet = p._internet;
@@ -2383,101 +2386,60 @@ document.addEventListener('DOMContentLoaded', () => {
             tags.push({ label: 'Hidden homes only', key: 'hidden', reset: () => { filterState.hiddenOnly = false; } });
         }
         if (filterState.city !== 'all') {
-            tags.push({ label: `City: ${filterState.city.toUpperCase()}`, key: 'city', reset: () => { filterState.city = 'all'; citySelect.value = 'all'; } });
+            tags.push({ label: `City: ${filterState.city.toUpperCase()}`, key: 'city', reset: () => { filterState.city = 'all'; } });
         }
         if (filterState.minPrice > FILTER_DEFAULTS.minPrice || filterState.maxPrice < FILTER_DEFAULTS.maxPrice) {
             tags.push({ label: `$${Math.round(filterState.minPrice/1000)}k–$${Math.round(filterState.maxPrice/1000)}k`, key: 'price', reset: () => {
                 filterState.minPrice = FILTER_DEFAULTS.minPrice; filterState.maxPrice = FILTER_DEFAULTS.maxPrice;
-                priceMinSlider.value = FILTER_DEFAULTS.minPrice; priceMaxSlider.value = FILTER_DEFAULTS.maxPrice;
-                priceRangeDisplay.textContent = '$200k – $750k';
             }});
         }
         if (filterState.minBeds > 0) {
-            tags.push({ label: `${filterState.minBeds}+ Beds`, key: 'beds', reset: () => {
-                filterState.minBeds = 0;
-                bedsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-beds') === '0'));
-            }});
+            tags.push({ label: `${filterState.minBeds}+ Beds`, key: 'beds', reset: () => { filterState.minBeds = 0; } });
         }
         if (filterState.minBaths > 0) {
-            tags.push({ label: `${filterState.minBaths}+ Baths`, key: 'baths', reset: () => {
-                filterState.minBaths = 0;
-                bathsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-baths') === '0'));
-            }});
+            tags.push({ label: `${filterState.minBaths}+ Baths`, key: 'baths', reset: () => { filterState.minBaths = 0; } });
         }
         if (filterState.minGarage > 0) {
-            tags.push({ label: `${filterState.minGarage}+ Garage`, key: 'garage', reset: () => {
-                filterState.minGarage = 0;
-                garagePillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-garage') === '0'));
-            }});
+            tags.push({ label: `${filterState.minGarage}+ Garage`, key: 'garage', reset: () => { filterState.minGarage = 0; } });
         }
         if (filterState.minSqft > FILTER_DEFAULTS.minSqft || filterState.maxSqft < FILTER_DEFAULTS.maxSqft) {
             tags.push({ label: `${filterState.minSqft.toLocaleString()}–${filterState.maxSqft >= FILTER_DEFAULTS.maxSqft ? '6,000+' : filterState.maxSqft.toLocaleString()} sqft`, key: 'sqft', reset: () => {
                 filterState.minSqft = FILTER_DEFAULTS.minSqft; filterState.maxSqft = FILTER_DEFAULTS.maxSqft;
-                sqftMinSlider.value = FILTER_DEFAULTS.minSqft; sqftMaxSlider.value = FILTER_DEFAULTS.maxSqft;
-                sqftRangeDisplay.textContent = '0 – 6,000+ sqft';
             }});
         }
         if (filterState.maxMonthly) {
-            tags.push({ label: `Est. ≤ $${filterState.maxMonthly.toLocaleString()}/mo`, key: 'payment', reset: () => {
-                filterState.maxMonthly = 0;
-                monthlyLimit.value = '';
-            }});
+            tags.push({ label: `Est. ≤ $${filterState.maxMonthly.toLocaleString()}/mo`, key: 'payment', reset: () => { filterState.maxMonthly = 0; } });
         }
         if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa) {
-            tags.push({ label: `HOA ≤ $${filterState.maxHoa}/mo`, key: 'hoa', reset: () => {
-                filterState.maxHoa = FILTER_DEFAULTS.maxHoa; hoaSlider.value = FILTER_DEFAULTS.maxHoa; hoaDisplay.textContent = 'No Limit';
-            }});
+            tags.push({ label: `HOA ≤ $${filterState.maxHoa}/mo`, key: 'hoa', reset: () => { filterState.maxHoa = FILTER_DEFAULTS.maxHoa; } });
         }
         if (filterState.minLot > FILTER_DEFAULTS.minLot) {
-            tags.push({ label: `Lot ≥ ${filterState.minLot.toLocaleString()} sqft`, key: 'lot', reset: () => {
-                filterState.minLot = FILTER_DEFAULTS.minLot; lotSlider.value = FILTER_DEFAULTS.minLot; lotDisplay.textContent = 'Any Lot';
-            }});
+            tags.push({ label: `Lot ≥ ${filterState.minLot.toLocaleString()} sqft`, key: 'lot', reset: () => { filterState.minLot = FILTER_DEFAULTS.minLot; } });
         }
         if (filterState.minYear > 0) {
-            tags.push({ label: `Built ≥ ${filterState.minYear}`, key: 'year', reset: () => {
-                filterState.minYear = 0; yearSelect.value = '0';
-            }});
+            tags.push({ label: `Built ≥ ${filterState.minYear}`, key: 'year', reset: () => { filterState.minYear = 0; } });
         }
         if (filterState.maxPpsqft < FILTER_DEFAULTS.maxPpsqft) {
-            tags.push({ label: `≤ $${filterState.maxPpsqft}/sqft`, key: 'ppsqft', reset: () => {
-                filterState.maxPpsqft = FILTER_DEFAULTS.maxPpsqft; maxPpsqftSlider.value = FILTER_DEFAULTS.maxPpsqft; maxPpsqftDisplay.textContent = 'No Limit';
-            }});
+            tags.push({ label: `≤ $${filterState.maxPpsqft}/sqft`, key: 'ppsqft', reset: () => { filterState.maxPpsqft = FILTER_DEFAULTS.maxPpsqft; } });
         }
         if (!draftArea) paintBoundary();
         if (filterState.area) tags.push({ label: 'Drawn area', key: 'area', reset: () => { filterState.area = null; } });
         if (filterState.mapBoundsOnly) {
-            tags.push({ label: 'Visible map area', key: 'map', reset: () => {
-                filterState.mapBoundsOnly = false;
-                if (mapBoundsFilterToggle) mapBoundsFilterToggle.checked = false;
-            }});
+            tags.push({ label: 'Visible map area', key: 'map', reset: () => { filterState.mapBoundsOnly = false; } });
         }
         if (filterState.minRating > 0) {
-            tags.push({ label: `${filterState.minRating}+ Stars`, key: 'rating', reset: () => {
-                filterState.minRating = 0; ratingFilter.value = '0';
-            }});
+            tags.push({ label: `${filterState.minRating}+ Stars`, key: 'rating', reset: () => { filterState.minRating = 0; } });
         }
         if (filterState.favoritesOnly) {
-            tags.push({ label: 'Shortlist Only', key: 'favorites', reset: () => {
-                filterState.favoritesOnly = false; filterFavoritesToggle.checked = false;
-            }});
+            tags.push({ label: 'Shortlist Only', key: 'favorites', reset: () => { filterState.favoritesOnly = false; } });
         }
-        if (filterState.fiberOnly || filterState.broadbandType === 'fiber') {
-            tags.push({ label: 'City fiber coverage', key: 'fiber', reset: () => {
-                filterState.fiberOnly = false;
-                filterState.broadbandType = 'all';
-                if (filterFiberToggle) filterFiberToggle.checked = false;
-                if (broadbandFilter) broadbandFilter.value = 'all';
-            }});
+        if (filterState.broadbandType === 'fiber') {
+            tags.push({ label: 'City fiber coverage', key: 'fiber', reset: () => { filterState.broadbandType = 'all'; } });
         } else if (filterState.broadbandType === 'gigabit') {
-            tags.push({ label: 'City gigabit coverage', key: 'broadband', reset: () => {
-                filterState.broadbandType = 'all';
-                if (broadbandFilter) broadbandFilter.value = 'all';
-            }});
+            tags.push({ label: 'City gigabit coverage', key: 'broadband', reset: () => { filterState.broadbandType = 'all'; } });
         }
         if (filterState.search) {
-            tags.push({ label: `"${filterState.search}"`, key: 'search', reset: () => {
-                filterState.search = ''; searchInput.value = ''; clearSearchBtn.classList.add('hidden');
-            }});
+            tags.push({ label: `"${filterState.search}"`, key: 'search', reset: () => { filterState.search = ''; } });
         }
 
         if (tags.length === 0) return;
@@ -2488,6 +2450,7 @@ document.addEventListener('DOMContentLoaded', () => {
             tagEl.innerHTML = `${escapeHtml(t.label)} <button class="filter-tag-remove" aria-label="Remove filter ${escapeHtml(t.label)}">✕</button>`;
             tagEl.querySelector('.filter-tag-remove').addEventListener('click', () => {
                 t.reset();
+                syncFilterControls();
                 applyFilters();
             });
             activeFilterTags.appendChild(tagEl);
@@ -2602,11 +2565,6 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // Results are tied to the listing identity and coordinates used for the lookup.
-    function getNearbyBroadband(prop) {
-        return Internet.nearby(prop);
-    }
-
     function nearbyProviders(data, technology) {
         return data.providers.filter(p => typeof p.technology === 'string' &&
             p.technology.toLowerCase().includes(technology));
@@ -2625,9 +2583,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return {
                 blockClass: available ? 'fiber-ready-block' : 'unverified-block',
                 isCableOnly: false, badgeClass: available ? 'badge-fiber-ready' : 'badge-unverified',
-                badgeText: Internet.names[check.result], badgeTitle: escapeHtml(check.provider + ' · ' + check.day),
-                providersText: escapeHtml(check.provider + ' · ' + check.tech), fccUrl: regional.fccMapUrl,
-                speedText: available && check.down ? `${check.down}↓ ${check.up || '?'}↑ Mbps` : escapeHtml(check.day)
+                badgeText: Internet.names[check.result], badgeTitle: `${check.provider} · ${check.day}`,
+                providersText: `${check.provider} · ${check.tech}`, fccUrl: regional.fccMapUrl,
+                speedText: available && check.down ? `${check.down}↓ ${check.up || '?'}↑ Mbps` : check.day
             };
         }
         if (broadbandLoading) return {
@@ -2635,7 +2593,7 @@ document.addEventListener('DOMContentLoaded', () => {
             badgeTitle: 'Loading saved broadband coverage; address service remains unverified.',
             speedText: '', providersText: 'Saved coverage loading', fccUrl: regional.fccMapUrl
         };
-        const nearby = getNearbyBroadband(prop);
+        const nearby = Internet.nearby(prop);
         if (nearby) {
             const fiber = nearbyProviders(nearby, 'fiber');
             const cable = nearbyProviders(nearby, 'cable');
@@ -2650,7 +2608,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 badgeText: hasFiber ? 'Fiber nearby' : hasCable ? 'Cable nearby' : 'Wireline unverified',
                 badgeTitle: 'ISPMap neighborhood cell; service at this address is unverified',
                 speedText: best ? `${best.download_mbps.toLocaleString()}↓ ${best.upload_mbps?.toLocaleString() || '?'}↑ Mbps` : 'Speed unknown',
-                providersText: wireline.length ? escapeHtml([...new Set(wireline.map(p => p.name))].join(', ')) : 'Verify at address',
+                providersText: wireline.length ? [...new Set(wireline.map(p => p.name))].join(', ') : 'Verify at address',
                 chipLabel: 'Nearby broadband', chipTitle: 'ISPMap neighborhood coverage',
                 fccUrl: safeUrl(regional.fccMapUrl)
             };
@@ -2697,18 +2655,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnDrawerFccHeader) btnDrawerFccHeader.href = bbInfo.fccMapUrl;
         const drawerFccBottom = document.getElementById('drawer-fcc-btn-bottom');
         if (drawerFccBottom) drawerFccBottom.href = bbInfo.fccMapUrl;
-
-        const drawerBbMainStatus = document.getElementById('drawer-bb-main-status');
-        const drawerFiberAvail = document.getElementById('drawer-fiber-avail');
-        const drawerFiberDown = document.getElementById('drawer-fiber-down');
-        const drawerFiberUp = document.getElementById('drawer-fiber-up');
-        const drawerFiberProviders = document.getElementById('drawer-fiber-providers');
-        const drawerCableAvail = document.getElementById('drawer-cable-avail');
-        const drawerCableDown = document.getElementById('drawer-cable-down');
-        const drawerCableUp = document.getElementById('drawer-cable-up');
-        const drawerCableProviders = document.getElementById('drawer-cable-providers');
-        const drawerFiberCell = document.getElementById('drawer-fiber-cell');
-        const drawerCableCell = document.getElementById('drawer-cable-cell');
 
         if (drawerBbMainStatus) {
             drawerBbMainStatus.textContent = 'Address availability unverified';
@@ -2764,7 +2710,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (drawerCableProviders) drawerCableProviders.textContent = 'Verify at address';
 
-        const nearby = getNearbyBroadband(prop);
+        const nearby = Internet.nearby(prop);
         const notice = document.getElementById('drawer-broadband-notice');
         const fiberLabels = drawerFiberCell?.querySelectorAll('.speed-lbl');
         const cableLabels = drawerCableCell?.querySelectorAll('.speed-lbl');
@@ -2850,6 +2796,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (drawerCityZip) drawerCityZip.textContent = `${prop.city}, WA ${prop.zip || ''}`;
         if (btnDrawerFavorite) {
             btnDrawerFavorite.classList.toggle('favorited', !!prop.favorite);
+            btnDrawerFavorite.setAttribute('aria-pressed', String(!!prop.favorite));
             btnDrawerFavorite.innerHTML = `
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="${prop.favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
                     <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
@@ -2939,19 +2886,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const scoreObj = computeSmartScore(prop);
         drawerScoreVal.textContent = scoreObj.total;
         drawerScoreBars.innerHTML = '';
-        for (const [k, f] of Object.entries(scoreObj.factors)) {
+        for (const [, f] of Object.entries(scoreObj.factors)) {
             const row = document.createElement('div');
             row.className = 'score-factor-row';
             row.innerHTML = `
-                <span>${f.label}</span>
+                <span>${f.label} <small class="mono">(${f.weight}%)</small></span>
+                <span class="score-factor-bar" aria-hidden="true"><span style="width:${f.score}%"></span></span>
                 <strong class="mono">${f.score}/100</strong>
             `;
             drawerScoreBars.appendChild(row);
         }
 
         // Specs Grid
-        const ppsqftValue = listingPpsqftValue(prop);
-        const ppsqft = ppsqftValue === null ? null : Math.round(ppsqftValue);
         dSpecBeds.textContent = listingMetric(prop, 'beds');
         dSpecBaths.textContent = listingMetric(prop, 'baths');
         dSpecSqft.textContent = listingMetric(prop, 'sqft', ' sqft');
@@ -3134,13 +3080,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (dValIns) dValIns.textContent = `$${est.ins.toLocaleString()}/mo`;
         if (dValHoa) dValHoa.textContent = hoaKnown ? `$${est.hoa.toLocaleString()}/mo` : 'Unknown ($0 assumed)';
 
-        if (dMortgageBar && est.total > 0) {
-            dMortgageBar.innerHTML = renderMortgageSegments([
+        if (dMortgageBar) {
+            dMortgageBar.innerHTML = est.total > 0 ? renderMortgageSegments([
                 { amount: est.pi, className: 'd-seg d-seg-pi', title: `P&I: $${est.pi}` },
                 { amount: est.tax, className: 'd-seg d-seg-tax', title: `Tax: $${est.tax}` },
                 { amount: est.ins, className: 'd-seg d-seg-ins', title: `Insurance: $${est.ins}` },
                 { amount: est.hoa, className: 'd-seg d-seg-hoa', title: `HOA: $${est.hoa}` }
-            ], est.total);
+            ], est.total) : '';
         }
     }
 
@@ -3156,20 +3102,23 @@ document.addEventListener('DOMContentLoaded', () => {
         similar.forEach(p => {
             const item = document.createElement('div');
             item.className = 'similar-home-item';
+            item.tabIndex = 0;
+            item.setAttribute('role', 'button');
             const safeAddr = escapeHtml(p.address);
             const safeCity = escapeHtml(p.city);
             const safePhoto = safePhotoSrc(p.photos?.[0] || '', 400);
             item.innerHTML = `
-                <img src="${safePhoto}" alt="${safeAddr}" class="sim-thumb" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                <img src="${safePhoto}" alt="${safeAddr}" class="sim-thumb" loading="lazy" data-photo-fallback="1">
                 <div class="sim-info">
                     <span class="sim-price mono">$${p.price.toLocaleString()} • ${safeCity}</span>
                     <strong class="sim-address">${safeAddr}</strong>
                     <span style="font-size: 10.5px; color: var(--text-secondary);">${listingMetric(p, 'beds')}b / ${listingMetric(p, 'baths')}ba • ${listingMetric(p, 'sqft', ' sqft')}</span>
                 </div>
             `;
-            item.addEventListener('click', () => {
-                openPropertyDrawer(p.id);
-                highlightCard(p.id);
+            const open = () => { openPropertyDrawer(p.id); highlightCard(p.id); };
+            item.addEventListener('click', open);
+            item.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
             });
             drawerSimilarHomes.appendChild(item);
         });
@@ -3193,6 +3142,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (selectedPropId === propId && btnDrawerFavorite) {
                 btnDrawerFavorite.classList.toggle('favorited', !!prop.favorite);
+                btnDrawerFavorite.setAttribute('aria-pressed', String(!!prop.favorite));
                 const svg = btnDrawerFavorite.querySelector('svg');
                 if (svg) svg.setAttribute('fill', prop.favorite ? 'currentColor' : 'none');
             }
@@ -3268,7 +3218,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const safePhoto = safePhotoSrc(p.photos?.[0] || '', 600);
                 slot.classList.add('filled');
                 slot.innerHTML = `
-                    <img src="${safePhoto}" alt="${safeAddr}" class="dock-thumb-img" title="${safeAddr} ($${p.price.toLocaleString()})" decoding="async" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                    <img src="${safePhoto}" alt="${safeAddr}" class="dock-thumb-img" title="${safeAddr} ($${p.price.toLocaleString()})" decoding="async" data-photo-fallback="1">
                     <button class="dock-thumb-remove" data-id="${escapeHtml(p.id)}" title="Remove" aria-label="Remove">✕</button>
                 `;
             } else {
@@ -3317,7 +3267,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             const safePhoto = cleanPhoto !== '#' ? cleanPhoto : PHOTO_PLACEHOLDER;
                             return `
                             <th scope="col">
-                                <img src="${safePhoto}" class="comp-img-header" alt="${safeAddr}" decoding="async" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                                <img src="${safePhoto}" class="comp-img-header" alt="${safeAddr}" decoding="async" data-photo-fallback="1">
                                 <div class="comp-price">$${p.price.toLocaleString()}</div>
                                 <strong>${safeAddr}</strong><br>
                                 <span style="font-size: 11px; color: var(--text-secondary);">${safeCity}, WA ${safeZip}</span>
@@ -3399,7 +3349,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <th>Action</th>
                         ${props.map(p => `
                             <td>
-                                <button class="btn btn-secondary btn-sm" onclick="window.HouseFinderApp.openDrawerById('${escapeHtml(p.id)}'); document.getElementById('comparison-modal').classList.add('hidden');">
+                                <button type="button" class="btn btn-secondary btn-sm matrix-view-home-btn" data-id="${escapeHtml(p.id)}">
                                     View home
                                 </button>
                             </td>
@@ -3410,6 +3360,12 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
 
         comparisonTableWrapper.innerHTML = tableHtml;
+        comparisonTableWrapper.querySelectorAll('.matrix-view-home-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                comparisonModal?.classList.add('hidden');
+                openPropertyDrawer(btn.dataset.id);
+            });
+        });
         // Compare the displayed values. Always retain property actions and source links.
         for (const row of comparisonTableWrapper.querySelectorAll('tbody tr')) {
             if (row.querySelector('button, a')) continue;
@@ -3735,7 +3691,7 @@ document.addEventListener('DOMContentLoaded', () => {
             { category: 'Navigation', title: 'Open Market Analytics Dashboard', action: () => setViewMode('analytics'), badge: '5' },
             { category: 'Navigation', title: 'Open Odd Finds: unusual homes and delightful plot twists', action: () => setViewMode('odd'), badge: '6' },
             { category: 'Filters', title: 'Show Saved Shortlist Properties Only', action: () => { filterState.favoritesOnly = true; filterFavoritesToggle.checked = true; applyFilters(); }, badge: 'F' },
-            { category: 'Filters', title: 'Filter for Cities with Fiber Coverage', action: () => { filterState.fiberOnly = true; if (filterFiberToggle) filterFiberToggle.checked = true; if (broadbandFilter) broadbandFilter.value = 'fiber'; applyFilters(); }, badge: 'FIBER' },
+            { category: 'Filters', title: 'Filter for Cities with Fiber Coverage', action: () => { filterState.broadbandType = 'fiber'; if (broadbandFilter) broadbandFilter.value = 'fiber'; applyFilters(); }, badge: 'FIBER' },
             { category: 'Filters', title: 'Reset All Search Filters to Default', action: () => resetAllFilters(), badge: 'R' },
             { category: 'Sorting', title: 'Sort by Smart Shortlist Score', action: () => { changeSort('smart_score'); } },
             { category: 'Sorting', title: 'Sort by Price: Low to High', action: () => { changeSort('price_asc'); } },
@@ -3783,6 +3739,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const item = document.createElement('div');
             item.className = `cmd-item ${idx === 0 ? 'selected' : ''}`;
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', String(idx === 0));
             item.innerHTML = `
                 <div class="cmd-item-left">
                     <span>${escapeHtml(cmd.title)}</span>
@@ -3910,8 +3868,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (['new', 'drop'].includes(state.change)) normalized.change = state.change;
         normalized.city = typeof state.city === 'string' && (state.city === 'all' || allProperties.some(p => p._cityLower === state.city.toLowerCase())) ? state.city.toLowerCase() : 'all';
         normalized.search = typeof state.search === 'string' ? state.search.slice(0, 1000) : '';
-        for (const key of ['favoritesOnly', 'fiberOnly', 'hiddenOnly']) normalized[key] = state[key] === true;
+        for (const key of ['favoritesOnly', 'hiddenOnly']) normalized[key] = state[key] === true;
         if (['all', 'fiber', 'gigabit'].includes(state.broadbandType)) normalized.broadbandType = state.broadbandType;
+        else if (state.fiberOnly === true) normalized.broadbandType = 'fiber';
         if (['smart_score', 'default', 'price_asc', 'price_desc', 'price_per_sqft_asc', 'sqft_desc', 'lot_desc', 'year_desc', 'rating_desc'].includes(state.sortBy)) normalized.sortBy = state.sortBy;
         return normalized;
     }
@@ -3939,8 +3898,7 @@ document.addEventListener('DOMContentLoaded', () => {
         yearSelect.value = String(filterState.minYear || 0);
         ratingFilter.value = String(filterState.minRating || 0);
         filterFavoritesToggle.checked = !!filterState.favoritesOnly;
-        if (filterFiberToggle) filterFiberToggle.checked = filterState.fiberOnly || filterState.broadbandType === 'fiber';
-        if (broadbandFilter) broadbandFilter.value = filterState.broadbandType !== 'all' ? filterState.broadbandType : (filterState.fiberOnly ? 'fiber' : 'all');
+        if (broadbandFilter) broadbandFilter.value = filterState.broadbandType || 'all';
 
         bedsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-beds') === String(filterState.minBeds)));
         bathsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-baths') === String(filterState.minBaths)));
@@ -3957,34 +3915,46 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Smart Score Weights Modal
     // -------------------------------------------------------------------------
-    function openScoringModal() {
-        document.getElementById('w-ppsqft').value = scoreWeights.ppsqft;
-        document.getElementById('w-ppsqft-val').textContent = `${scoreWeights.ppsqft}%`;
-        document.getElementById('w-sqft').value = scoreWeights.sqft;
-        document.getElementById('w-sqft-val').textContent = `${scoreWeights.sqft}%`;
-        document.getElementById('w-lot').value = scoreWeights.lot;
-        document.getElementById('w-lot-val').textContent = `${scoreWeights.lot}%`;
-        document.getElementById('w-garage').value = scoreWeights.garage;
-        document.getElementById('w-garage-val').textContent = `${scoreWeights.garage}%`;
-        document.getElementById('w-year').value = scoreWeights.year;
-        document.getElementById('w-year-val').textContent = `${scoreWeights.year}%`;
-        document.getElementById('w-hoa').value = scoreWeights.hoa;
-        document.getElementById('w-hoa-val').textContent = `${scoreWeights.hoa}%`;
-        document.getElementById('w-rating').value = scoreWeights.rating;
-        document.getElementById('w-rating-val').textContent = `${scoreWeights.rating}%`;
+    const DEFAULT_SCORE_WEIGHTS = Object.freeze({ ppsqft: 30, sqft: 15, lot: 15, garage: 10, year: 10, hoa: 10, rating: 10 });
 
+    function updateScoringTotal() {
+        const total = Object.keys(DEFAULT_SCORE_WEIGHTS).reduce((sum, key) => sum + (parseInt(document.getElementById(`w-${key}`)?.value, 10) || 0), 0);
+        const totalEl = document.getElementById('scoring-total-val');
+        if (totalEl) {
+            totalEl.textContent = `${total}%`;
+            totalEl.classList.toggle('is-zero', total === 0);
+        }
+        return total;
+    }
+
+    function populateScoringModal(weights = scoreWeights) {
+        for (const key of Object.keys(DEFAULT_SCORE_WEIGHTS)) {
+            const el = document.getElementById(`w-${key}`);
+            const valEl = document.getElementById(`w-${key}-val`);
+            if (el) el.value = weights[key];
+            if (valEl) valEl.textContent = `${weights[key]}%`;
+        }
+        updateScoringTotal();
+    }
+
+    function openScoringModal() {
+        populateScoringModal(scoreWeights);
         scoringModal.classList.remove('hidden');
     }
 
     function saveScoringWeights() {
-        scoreWeights.ppsqft = parseInt(document.getElementById('w-ppsqft').value, 10);
-        scoreWeights.sqft = parseInt(document.getElementById('w-sqft').value, 10);
-        scoreWeights.lot = parseInt(document.getElementById('w-lot').value, 10);
-        scoreWeights.garage = parseInt(document.getElementById('w-garage').value, 10);
-        scoreWeights.year = parseInt(document.getElementById('w-year').value, 10);
-        scoreWeights.hoa = parseInt(document.getElementById('w-hoa').value, 10);
-        scoreWeights.rating = parseInt(document.getElementById('w-rating').value, 10);
-
+        const next = {};
+        let total = 0;
+        for (const key of Object.keys(DEFAULT_SCORE_WEIGHTS)) {
+            const val = parseInt(document.getElementById(`w-${key}`)?.value, 10) || 0;
+            next[key] = Math.max(0, Math.min(100, val));
+            total += next[key];
+        }
+        if (total <= 0) {
+            showToast('Set at least one Smart Score weight above 0%.', 'error');
+            return;
+        }
+        scoreWeights = next;
         try {
             localStorage.setItem(STORAGE_WEIGHTS_KEY, JSON.stringify(scoreWeights));
         } catch (e) {}
@@ -4019,7 +3989,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filterState.minRating > 0) params.set('minRating', filterState.minRating);
         if (filterState.favoritesOnly) params.set('favorites', '1');
         if (filterState.hiddenOnly) params.set('hidden', '1');
-        if (filterState.fiberOnly) params.set('fiber', '1');
         if (filterState.broadbandType && filterState.broadbandType !== 'all') params.set('broadband', filterState.broadbandType);
         if (filterState.sortBy !== 'smart_score') params.set('sort', filterState.sortBy);
         if (activeView !== 'grid') params.set('view', activeView);
@@ -4048,7 +4017,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         state.favoritesOnly = params.get('favorites') === '1';
         state.hiddenOnly = params.get('hidden') === '1';
-        state.fiberOnly = params.get('fiber') === '1';
+        if (params.get('fiber') === '1' && !state.broadbandType) state.broadbandType = 'fiber';
         Object.assign(filterState, normalizeFilterState(state));
         syncFilterControls();
         const requestedView = params.get('view') || 'grid';
@@ -4107,9 +4076,43 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     let currentDealCityFilter = 'all';
 
+    function renderDealsFilterPills(cityFilter) {
+        if (!dealsFilterPills) return;
+        const counts = new Map();
+        const triCities = new Set(['kennewick', 'pasco', 'richland']);
+        let triCount = 0;
+        for (const p of filteredProperties) {
+            if (!p.city) continue;
+            counts.set(p.city, (counts.get(p.city) || 0) + 1);
+            if (triCities.has(p.city.toLowerCase())) triCount++;
+        }
+        const sortedCities = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+        const pills = [{ value: 'all', label: `All Markets (${filteredProperties.length})` }];
+        if (triCount > 0) pills.push({ value: 'tri-cities', label: `Tri-Cities (${triCount})` });
+        for (const [city, count] of sortedCities) pills.push({ value: city, label: `${city} (${count})` });
+        const validValues = new Set(pills.map(p => p.value.toLowerCase()));
+        const activeVal = validValues.has(cityFilter.toLowerCase()) ? cityFilter.toLowerCase() : 'all';
+        const frag = document.createDocumentFragment();
+        for (const pill of pills) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `deal-pill${pill.value.toLowerCase() === activeVal ? ' active' : ''}`;
+            btn.dataset.city = pill.value;
+            btn.textContent = pill.label;
+            frag.appendChild(btn);
+        }
+        dealsFilterPills.replaceChildren(frag);
+        return activeVal;
+    }
+
     function renderDealsView(cityFilter = currentDealCityFilter) {
-        currentDealCityFilter = cityFilter;
         if (!dealsEvaluationGrid) return;
+        if (typeof renderDealsFilterPills === 'function') {
+            currentDealCityFilter = renderDealsFilterPills(cityFilter) || cityFilter;
+        } else {
+            currentDealCityFilter = cityFilter;
+        }
+        cityFilter = currentDealCityFilter;
 
         // Filter properties based on current global filters + deal city filter
         let candidates = filteredProperties;
@@ -4180,12 +4183,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const safeZip = escapeHtml(p.zip || '');
             const safeId = escapeHtml(p.id);
 
+            const nearbyBb = Internet.nearby(p);
+            const bbSummary = nearbyBb ? getCardBroadbandSummary(p) : null;
             const card = document.createElement('div');
             card.className = 'deal-eval-card-item';
             card.innerHTML = `
                 <div class="deal-card-top">
                     <button type="button" class="deal-thumb-box deal-open-drawer-btn" data-id="${safeId}" aria-label="Open listing for ${safeAddr}, ${safeCity}">
-                        <img src="${primaryPhoto}" alt="${safeAddr}" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                        <img src="${primaryPhoto}" alt="${safeAddr}" loading="lazy" data-photo-fallback="1">
                         <span class="deal-rank-badge">#${index + 1} TOP VALUE</span>
                     </button>
                     <div class="deal-top-info">
@@ -4257,7 +4262,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
 
                     <p class="deal-narrative-text">${escapeHtml(ev.narrative)}</p>
-                    ${getNearbyBroadband(p) ? `<p class="deal-narrative-text"><strong>${escapeHtml(getCardBroadbandSummary(p).badgeText)}:</strong> ${escapeHtml(getCardBroadbandSummary(p).providersText)} · ${escapeHtml(getCardBroadbandSummary(p).speedText)}. Address unverified.</p>` : ''}
+                    ${bbSummary ? `<p class="deal-narrative-text"><strong>${escapeHtml(bbSummary.badgeText)}:</strong> ${escapeHtml(bbSummary.providersText)} · ${escapeHtml(bbSummary.speedText)}. Address unverified.</p>` : ''}
                 </div>
 
                 <div class="deal-card-footer">
@@ -4354,7 +4359,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const monthly = calculateEstimatedMonthly(p.price, p.hoa);
             card.innerHTML = `
                 <button type="button" class="odd-photo odd-open-details" data-id="${escapeHtml(p.id)}" aria-label="Open listing for ${address}, ${escapeHtml(p.city)}">
-                    <img src="${photo}" alt="${address}" loading="lazy" decoding="async" width="600" height="400" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${PHOTO_PLACEHOLDER}';}">
+                    <img src="${photo}" alt="${address}" loading="lazy" decoding="async" width="600" height="400" data-photo-fallback="1">
                     <span class="odd-feature-label">${escapeHtml(feature.label)}</span>
                 </button>
                 <div class="odd-card-body">
@@ -4513,41 +4518,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Reset Filters
     // -------------------------------------------------------------------------
-    function resetAllFilters() {
+    function resetAllFilters(silent = false) {
+        const isSilent = silent === true;
         if (draftArea) toggleDrawing(false);
         Object.assign(filterState, FILTER_DEFAULTS);
-
-        searchInput.value = '';
-        clearSearchBtn.classList.add('hidden');
-        citySelect.value = 'all';
-        priceMinSlider.value = FILTER_DEFAULTS.minPrice;
-        priceMaxSlider.value = FILTER_DEFAULTS.maxPrice;
-        priceRangeDisplay.textContent = '$200k – $750k';
-        sqftMinSlider.value = FILTER_DEFAULTS.minSqft;
-        sqftMaxSlider.value = FILTER_DEFAULTS.maxSqft;
-        sqftRangeDisplay.textContent = '0 – 6,000+ sqft';
-        hoaSlider.value = FILTER_DEFAULTS.maxHoa;
-        hoaDisplay.textContent = 'No Limit';
-        monthlyLimit.value = '';
-        lotSlider.value = FILTER_DEFAULTS.minLot;
-        lotDisplay.textContent = 'Any Lot';
-        yearSelect.value = '0';
-        maxPpsqftSlider.value = FILTER_DEFAULTS.maxPpsqft;
-        maxPpsqftDisplay.textContent = 'No Limit';
-        ratingFilter.value = '0';
-        filterFavoritesToggle.checked = false;
-        if (filterFiberToggle) filterFiberToggle.checked = false;
-        if (broadbandFilter) broadbandFilter.value = 'all';
-        if (mapBoundsFilterToggle) mapBoundsFilterToggle.checked = false;
-        sortDropdown.value = 'smart_score';
         activePresetLabel.textContent = 'Saved searches';
-
-        bedsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-beds') === '0'));
-        bathsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-baths') === '0'));
-        garagePillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-garage') === '0'));
-
-        applyFilters();
-        showToast("Filters reset to default.");
+        syncFilterControls();
+        if (!isSilent) {
+            applyFilters();
+            showToast("Filters reset to default.");
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -4656,7 +4636,8 @@ document.addEventListener('DOMContentLoaded', () => {
             "Property ID", "Address", "City", "State", "Zip Code",
             "Price ($)", "Bedrooms", "Bathrooms", "Living SqFt", "Lot Size (sqft)",
             "Lot Size (acres)", "Price/SqFt ($)", "Year Built", "HOA Monthly ($)",
-            "Garage Spaces", "User Rating", "Shortlist", "Private Notes",
+            "Garage Spaces", "Smart Score", "Deal Score", "User Rating", "Shortlist",
+            "Progress Stage", "Private Notes", "Internet Check",
             "Latitude", "Longitude", "Listing URL"
         ];
 
@@ -4666,6 +4647,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const ppsqftValue = listingPpsqftValue(p);
             const ppsqft = ppsqftValue === null ? '' : Math.round(ppsqftValue);
             const acres = (p.lot_sqft / 43560).toFixed(3);
+            const deal = computeExecutiveDealEvaluation(p);
+            const net = p._internet;
+            const netText = net
+                ? `${Internet.names[net.result]} · ${net.provider} (${net.tech})${net.down ? ` ${net.down}/${net.up || '?'} Mbps` : ''} · ${net.day}`
+                : '';
 
             rows.push([
                 sanitizeCsvText(p.id),
@@ -4683,9 +4669,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 hasListingMetric(p, 'year_built') ? p.year_built : '',
                 hasListingMetric(p, 'hoa') ? p.hoa : '',
                 hasListingMetric(p, 'garage') ? p.garage : '',
+                p._score?.total ?? '',
+                deal?.dealScore ?? '',
                 p.rating || 0,
                 p.favorite ? "Yes" : "No",
+                sanitizeCsvText(p._stage || ''),
                 sanitizeCsvText(p.user_notes || ''),
+                sanitizeCsvText(netText),
                 p.latitude || '',
                 p.longitude || '',
                 sanitizeCsvText(p.url || '')
@@ -4701,7 +4691,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
 
         showToast(`Exported ${filteredProperties.length} listings to CSV!`);
     }
@@ -4871,6 +4861,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         layers.filter(Boolean).forEach(layer => observer.observe(layer, { attributes: true, attributeFilter: ['class'] }));
         document.addEventListener('keydown', event => {
+            if (document.getElementById?.('home-tour')?.open) return;
             const top = opened[opened.length - 1];
             if (!top) return;
             if (event.key === 'Tab' && isModal(top)) {
@@ -4963,124 +4954,62 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let sliderRafId = null;
         function finishSliderChange() {
-            if (sliderRafId === null) return;
-            cancelAnimationFrame(sliderRafId);
-            sliderRafId = null;
-            applyFilters();
+            if (sliderRafId !== null) {
+                cancelAnimationFrame(sliderRafId);
+                sliderRafId = null;
+            }
+            applyFilters(true, true);
         }
         function scheduleSliderUpdate() {
             if (sliderRafId !== null) return;
             sliderRafId = requestAnimationFrame(() => {
                 sliderRafId = null;
+                applyFilters(true, false);
+            });
+        }
+
+        function bindDualRange(minEl, maxEl, displayEl, minKey, maxKey, gap, zMid, format) {
+            if (!minEl || !maxEl) return;
+            const handle = (isMin) => {
+                let min = parseInt(minEl.value, 10);
+                let max = parseInt(maxEl.value, 10);
+                if (isMin && min > max - gap) { min = max - gap; minEl.value = min; }
+                else if (!isMin && max < min + gap) { max = min + gap; maxEl.value = max; }
+                filterState[minKey] = min;
+                filterState[maxKey] = max;
+                if (displayEl) displayEl.textContent = format(min, max);
+                minEl.style.zIndex = min > zMid ? '3' : '2';
+                updateDualRangeTracks();
+                scheduleSliderUpdate();
+            };
+            minEl.addEventListener('input', () => handle(true));
+            maxEl.addEventListener('input', () => handle(false));
+            minEl.addEventListener('change', finishSliderChange);
+            maxEl.addEventListener('change', finishSliderChange);
+        }
+
+        bindDualRange(priceMinSlider, priceMaxSlider, priceRangeDisplay, 'minPrice', 'maxPrice', 10000, 500000,
+            (min, max) => `$${Math.round(min / 1000)}k – $${Math.round(max / 1000)}k`);
+        bindDualRange(sqftMinSlider, sqftMaxSlider, sqftRangeDisplay, 'minSqft', 'maxSqft', 100, 2400,
+            (min, max) => `${min.toLocaleString()} – ${max >= FILTER_DEFAULTS.maxSqft ? '6,000+' : max.toLocaleString()} sqft`);
+
+        function bindPillGroup(group, attr, stateKey, parse) {
+            if (!group) return;
+            group.addEventListener('click', (e) => {
+                const btn = e.target.closest('.pill-btn');
+                if (!btn) return;
+                group.querySelectorAll('.pill-btn').forEach(b => {
+                    const active = b === btn;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-pressed', String(active));
+                });
+                filterState[stateKey] = parse(btn.getAttribute(attr));
                 applyFilters();
             });
         }
-
-        // Price Dual Sliders
-        if (priceMinSlider) {
-            priceMinSlider.addEventListener('input', () => {
-                let min = parseInt(priceMinSlider.value, 10);
-                let max = parseInt(priceMaxSlider.value, 10);
-                if (min > max - 10000) {
-                    min = max - 10000;
-                    priceMinSlider.value = min;
-                }
-                filterState.minPrice = min;
-                if (priceRangeDisplay) priceRangeDisplay.textContent = `$${Math.round(min/1000)}k – $${Math.round(max/1000)}k`;
-                priceMinSlider.style.zIndex = min > 500000 ? '3' : '2';
-                updateDualRangeTracks();
-                scheduleSliderUpdate();
-            });
-            priceMinSlider.addEventListener('change', finishSliderChange);
-        }
-
-        if (priceMaxSlider) {
-            priceMaxSlider.addEventListener('input', () => {
-                let min = parseInt(priceMinSlider.value, 10);
-                let max = parseInt(priceMaxSlider.value, 10);
-                if (max < min + 10000) {
-                    max = min + 10000;
-                    priceMaxSlider.value = max;
-                }
-                filterState.maxPrice = max;
-                if (priceRangeDisplay) priceRangeDisplay.textContent = `$${Math.round(min/1000)}k – $${Math.round(max/1000)}k`;
-                priceMinSlider.style.zIndex = min > 500000 ? '3' : '2';
-                updateDualRangeTracks();
-                scheduleSliderUpdate();
-            });
-            priceMaxSlider.addEventListener('change', finishSliderChange);
-        }
-
-        // SqFt Dual Sliders
-        if (sqftMinSlider) {
-            sqftMinSlider.addEventListener('input', () => {
-                let min = parseInt(sqftMinSlider.value, 10);
-                let max = parseInt(sqftMaxSlider.value, 10);
-                if (min > max - 100) {
-                    min = max - 100;
-                    sqftMinSlider.value = min;
-                }
-                filterState.minSqft = min;
-                if (sqftRangeDisplay) sqftRangeDisplay.textContent = `${min.toLocaleString()} – ${max >= FILTER_DEFAULTS.maxSqft ? '6,000+' : max.toLocaleString()} sqft`;
-                sqftMinSlider.style.zIndex = min > 2400 ? '3' : '2';
-                updateDualRangeTracks();
-                scheduleSliderUpdate();
-            });
-            sqftMinSlider.addEventListener('change', finishSliderChange);
-        }
-
-        if (sqftMaxSlider) {
-            sqftMaxSlider.addEventListener('input', () => {
-                let min = parseInt(sqftMinSlider.value, 10);
-                let max = parseInt(sqftMaxSlider.value, 10);
-                if (max < min + 100) {
-                    max = min + 100;
-                    sqftMaxSlider.value = max;
-                }
-                filterState.maxSqft = max;
-                if (sqftRangeDisplay) sqftRangeDisplay.textContent = `${min.toLocaleString()} – ${max >= FILTER_DEFAULTS.maxSqft ? '6,000+' : max.toLocaleString()} sqft`;
-                sqftMinSlider.style.zIndex = min > 2400 ? '3' : '2';
-                updateDualRangeTracks();
-                scheduleSliderUpdate();
-            });
-            sqftMaxSlider.addEventListener('change', finishSliderChange);
-        }
-
-        // Bedrooms Pills
-        if (bedsPillGroup) {
-            bedsPillGroup.querySelectorAll('.pill-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    bedsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    filterState.minBeds = parseInt(btn.getAttribute('data-beds'), 10);
-                    applyFilters();
-                });
-            });
-        }
-
-        // Bathrooms Pills
-        if (bathsPillGroup) {
-            bathsPillGroup.querySelectorAll('.pill-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    bathsPillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    filterState.minBaths = parseFloat(btn.getAttribute('data-baths'));
-                    applyFilters();
-                });
-            });
-        }
-
-        // Garage Pills
-        if (garagePillGroup) {
-            garagePillGroup.querySelectorAll('.pill-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    garagePillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    filterState.minGarage = parseInt(btn.getAttribute('data-garage'), 10);
-                    applyFilters();
-                });
-            });
-        }
+        bindPillGroup(bedsPillGroup, 'data-beds', 'minBeds', v => parseInt(v, 10));
+        bindPillGroup(bathsPillGroup, 'data-baths', 'minBaths', v => parseFloat(v));
+        bindPillGroup(garagePillGroup, 'data-garage', 'minGarage', v => parseInt(v, 10));
 
         // HOA Slider
         changeFilter.addEventListener('change', () => {
@@ -5171,24 +5100,10 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Fiber Footprint Filter Toggle & Broadband Dropdown
-        if (filterFiberToggle) {
-            filterFiberToggle.addEventListener('change', (e) => {
-                filterState.fiberOnly = e.target.checked;
-                if (broadbandFilter) {
-                    broadbandFilter.value = e.target.checked ? 'fiber' : 'all';
-                }
-                filterState.broadbandType = e.target.checked ? 'fiber' : 'all';
-                applyFilters();
-            });
-        }
+        // Broadband Dropdown
         if (broadbandFilter) {
             broadbandFilter.addEventListener('change', (e) => {
                 filterState.broadbandType = e.target.value;
-                filterState.fiberOnly = (e.target.value === 'fiber');
-                if (filterFiberToggle) {
-                    filterFiberToggle.checked = (e.target.value === 'fiber');
-                }
                 applyFilters();
             });
         }
@@ -5242,53 +5157,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     const presetKey = item.getAttribute('data-preset');
                     setPresetMenuOpen(false, true);
 
-                    switch (presetKey) {
-                        case 'all':
-                            resetAllFilters();
-                            break;
-                        case 'best-value':
-                            resetAllFilters();
-                            filterState.maxPpsqft = 275;
-                            if (maxPpsqftSlider) maxPpsqftSlider.value = 275;
-                            if (maxPpsqftDisplay) maxPpsqftDisplay.textContent = '≤ $275/sqft';
-                            filterState.sortBy = 'price_per_sqft_asc';
-                            if (sortDropdown) sortDropdown.value = 'price_per_sqft_asc';
-                            applyFilters();
-                            break;
-                        case 'large-lots':
-                            resetAllFilters();
-                            filterState.minLot = 8000;
-                            if (lotSlider) lotSlider.value = 8000;
-                            if (lotDisplay) lotDisplay.textContent = '8,000+ sqft';
-                            filterState.sortBy = 'lot_desc';
-                            if (sortDropdown) sortDropdown.value = 'lot_desc';
-                            applyFilters();
-                            break;
-                        case 'three-garage':
-                            resetAllFilters();
-                            filterState.minGarage = 3;
-                            if (garagePillGroup) {
-                                garagePillGroup.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-garage') === '3'));
-                            }
-                            applyFilters();
-                            break;
-                        case 'low-hoa':
-                            resetAllFilters();
-                            filterState.maxHoa = 25;
-                            if (hoaSlider) hoaSlider.value = 25;
-                            if (hoaDisplay) hoaDisplay.textContent = '≤ $25/mo';
-                            applyFilters();
-                            break;
-                        case 'newer-homes':
-                            resetAllFilters();
-                            filterState.minYear = 2000;
-                            if (yearSelect) yearSelect.value = '2000';
-                            filterState.sortBy = 'year_desc';
-                            if (sortDropdown) sortDropdown.value = 'year_desc';
-                            applyFilters();
-                            break;
+                    const builtinPresets = {
+                        'best-value': { maxPpsqft: 275, sortBy: 'price_per_sqft_asc' },
+                        'large-lots': { minLot: 8000, sortBy: 'lot_desc' },
+                        'three-garage': { minGarage: 3 },
+                        'low-hoa': { maxHoa: 25 },
+                        'newer-homes': { minYear: 2000, sortBy: 'year_desc' }
+                    };
+                    if (presetKey === 'all') {
+                        resetAllFilters();
+                    } else if (builtinPresets[presetKey]) {
+                        resetAllFilters(true);
+                        Object.assign(filterState, builtinPresets[presetKey]);
+                        syncFilterControls();
+                        applyFilters();
+                        if (activePresetLabel) activePresetLabel.textContent = item.textContent;
                     }
-                    if (activePresetLabel && presetKey !== 'all') activePresetLabel.textContent = item.textContent;
                 });
             });
         }
@@ -5323,17 +5207,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 const items = Array.from(cmdPaletteResults.querySelectorAll('.cmd-item'));
                 if (!items.length) return;
                 let currentIdx = items.findIndex(item => item.classList.contains('selected'));
-                if (e.key === 'ArrowDown') {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                     e.preventDefault();
-                    if (currentIdx >= 0) items[currentIdx].classList.remove('selected');
-                    currentIdx = (currentIdx + 1) % items.length;
+                    if (currentIdx >= 0) {
+                        items[currentIdx].classList.remove('selected');
+                        items[currentIdx].setAttribute('aria-selected', 'false');
+                    }
+                    currentIdx = e.key === 'ArrowDown'
+                        ? (currentIdx + 1) % items.length
+                        : (currentIdx - 1 + items.length) % items.length;
                     items[currentIdx].classList.add('selected');
-                    items[currentIdx].scrollIntoView({ block: 'nearest' });
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    if (currentIdx >= 0) items[currentIdx].classList.remove('selected');
-                    currentIdx = (currentIdx - 1 + items.length) % items.length;
-                    items[currentIdx].classList.add('selected');
+                    items[currentIdx].setAttribute('aria-selected', 'true');
                     items[currentIdx].scrollIntoView({ block: 'nearest' });
                 } else if (e.key === 'Enter') {
                     e.preventDefault();
@@ -5347,19 +5231,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // Smart Scoring Trigger & Weight Sliders
         if (btnOpenScoring) btnOpenScoring.addEventListener('click', openScoringModal);
         if (btnCloseScoring) btnCloseScoring.addEventListener('click', () => scoringModal && scoringModal.classList.add('hidden'));
-        ['w-ppsqft', 'w-sqft', 'w-lot', 'w-garage', 'w-year', 'w-hoa', 'w-rating'].forEach(id => {
-            const el = document.getElementById(id);
-            const valEl = document.getElementById(`${id}-val`);
+        Object.keys(DEFAULT_SCORE_WEIGHTS).forEach(key => {
+            const el = document.getElementById(`w-${key}`);
+            const valEl = document.getElementById(`w-${key}-val`);
             if (el && valEl) {
-                el.addEventListener('input', () => { valEl.textContent = `${el.value}%`; });
+                el.addEventListener('input', () => {
+                    valEl.textContent = `${el.value}%`;
+                    updateScoringTotal();
+                });
             }
         });
         if (btnSaveWeights) btnSaveWeights.addEventListener('click', saveScoringWeights);
         if (btnResetWeights) {
-            btnResetWeights.addEventListener('click', () => {
-                scoreWeights = { ppsqft: 30, sqft: 15, lot: 15, garage: 10, year: 10, hoa: 10, rating: 10 };
-                openScoringModal();
-            });
+            btnResetWeights.addEventListener('click', () => populateScoringModal(DEFAULT_SCORE_WEIGHTS));
         }
 
         const panelToggle = document.getElementById('toggle-filter-panel');
@@ -5401,15 +5285,12 @@ document.addEventListener('DOMContentLoaded', () => {
             focusGridTab();
         });
 
-        // Deals Area Filter Pills
+        // Deals Area Filter Pills (delegated for dynamic city list)
         if (dealsFilterPills) {
-            dealsFilterPills.querySelectorAll('.deal-pill').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    dealsFilterPills.querySelectorAll('.deal-pill').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    const city = btn.getAttribute('data-city') || 'all';
-                    renderDealsView(city);
-                });
+            dealsFilterPills.addEventListener('click', (e) => {
+                const btn = e.target.closest('.deal-pill');
+                if (!btn) return;
+                renderDealsView(btn.dataset.city || 'all');
             });
         }
 
@@ -5417,6 +5298,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mapBoundsFilterToggle) {
             mapBoundsFilterToggle.addEventListener('change', (e) => {
                 filterState.mapBoundsOnly = e.target.checked;
+                if (filterState.mapBoundsOnly && filterState.area) filterState.area = null;
                 applyFilters();
             });
         }
@@ -5597,22 +5479,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Escape key closes modals / drawers
             if (e.key === 'Escape') {
                 setPresetMenuOpen(false);
-                closeMobileSidebar();
-                closePropertyDrawer();
-                closeCommandPalette();
-                [comparisonModal, mortgageModal, photoLightboxModal, scraperModal, scoringModal]
-                    .filter(Boolean)
-                    .forEach(m => m.classList.add('hidden'));
                 return;
             }
 
-            // Ignore typing shortcuts inside inputs
-            if (isTyping) return;
-            if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey &&
-                !selectedPropId && !document.querySelector('.modal-backdrop:not(.hidden), .mobile-open')) {
+            // Ignore typing shortcuts inside inputs or with modifier keys (never hijack Ctrl+F / Ctrl+1..6)
+            if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+            const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+            if (key === '?' && !document.querySelector('.modal-backdrop:not(.hidden)')) {
+                const help = document.getElementById('shortcuts-popover');
+                if (help?.togglePopover) { e.preventDefault(); help.togglePopover(); }
+                return;
+            }
+            if (key === 't' && !selectedPropId && !document.querySelector('.modal-backdrop:not(.hidden), .mobile-open')) {
                 openTour();
                 return;
             }
@@ -5645,40 +5525,45 @@ document.addEventListener('DOMContentLoaded', () => {
                     stepDrawerPhoto(1);
                     return;
                 }
-                if (e.key === 'j' || e.key === 'ArrowDown') {
+                if (key === 'j' || e.key === 'ArrowDown') {
                     e.preventDefault();
                     stepDrawerProperty(1);
                     return;
                 }
-                if (e.key === 'k' || e.key === 'ArrowUp') {
+                if (key === 'k' || e.key === 'ArrowUp') {
                     e.preventDefault();
                     stepDrawerProperty(-1);
                     return;
                 }
-                if (e.key === 'f' && selectedPropId) {
+                if (key === 'f' && selectedPropId) {
                     toggleFavorite(selectedPropId);
                     return;
                 }
-                if (e.key === 'c' && selectedPropId) {
+                if (key === 'c' && selectedPropId) {
                     toggleComparison(selectedPropId, !comparisonSet.has(selectedPropId));
                     return;
                 }
                 return;
             }
 
-            if (e.key === 'f') {
+            if (key === 'f') {
                 favoritesBadgeBtn?.click();
                 return;
             }
 
             // Quick View mode numbers
-            if (e.key === '1') setViewMode('split');
-            if (e.key === '2') setViewMode('grid');
-            if (e.key === '3') setViewMode('map');
-            if (e.key === '4') setViewMode('deals');
-            if (e.key === '5') setViewMode('analytics');
-            if (e.key === '6') setViewMode('odd');
+            const viewKeys = { '1': 'split', '2': 'grid', '3': 'map', '4': 'deals', '5': 'analytics', '6': 'odd' };
+            if (viewKeys[key]) setViewMode(viewKeys[key]);
         });
+
+        // Capture-phase fallback for broken listing photos (replaces repeated inline SVG onerror strings)
+        document.addEventListener('error', (e) => {
+            const img = e.target;
+            if (img instanceof HTMLImageElement && img.dataset.photoFallback && !img.dataset.fallback) {
+                img.dataset.fallback = '1';
+                img.src = PHOTO_PLACEHOLDER;
+            }
+        }, true);
 
         // Mobile & iPhone Navigation & Drawer Handlers
         if (btnMobileFilters) btnMobileFilters.addEventListener('click', openMobileSidebar);
@@ -5773,7 +5658,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = registry[property.id];
                 const check = data?.internet;
                 property._internet = check && Internet.valid(check) && check.id === Internet.identity(property) ? check : null;
-                if (selectedPropId === property.id) renderDrawerBroadband(property);
+                if (selectedPropId === property.id) {
+                    Internet.open(property);
+                    renderDrawerBroadband(property);
+                }
                 property._stage = data?.stage || '';
                 if (selectedPropId === property.id) homeStage.value = property._stage;
                 property._hidden = data?.hidden === true;
@@ -5784,6 +5672,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof data.user_notes === 'string') property.user_notes = data.user_notes;
                 delete property._searchCorpus;
             });
+            Internet.markDirty();
             renderRecentHomes();
             applyFilters(false);
         }

@@ -12,12 +12,17 @@ from unittest.mock import patch
 
 from build_data_js import publish_bundles
 from coverage_data import load, refresh
-from datastore import PropertyStore, atomic_write_text, publishable_listings
+from datastore import BASE_DIR, INDEX_FILE, PROPERTIES_FILE, SNAPSHOT_FILE, PropertyStore, atomic_write_text, publishable_listings
 from models import SearchCriteria
-from scraper_service import (SNAPSHOT_RESULT_LIMIT, SOURCE_LABEL, ScrapeResult,
-                             run_live_scraper_detailed)
+from scraper_service import (SNAPSHOT_PRICE_MAX, SNAPSHOT_PRICE_MIN, SNAPSHOT_RESULT_LIMIT,
+                             SOURCE_LABEL, ScrapeResult, run_live_scraper_detailed)
 from snapshot_sync import build_snapshot_metadata, sync_index_snapshot, write_listing_snapshot
 from validate_data import check_dataset, check_repository
+
+EVENTS_FILE = Path(BASE_DIR) / "data" / "listing_events.json"
+PREVIOUS_PRICES_FILE = Path(BASE_DIR) / "previous-prices.js"
+ISOLATED_STATE_FILE = Path(BASE_DIR) / "qa-artifacts" / "isolated-state.json"
+MIN_MARKET_DROP_BASELINE = 25
 
 
 class StopRefresh(RuntimeError):
@@ -83,7 +88,8 @@ def check_result(result, baseline, full):
     if set(counts) != set(baseline) or sum(counts.values()) != result.source_record_count:
         raise StopRefresh("Market set or totals changed")
     for city, n in counts.items():
-        if n >= SNAPSHOT_RESULT_LIMIT or (full and (not n or n < baseline[city] * .60)):
+        drop = full and (not n or (baseline[city] >= MIN_MARKET_DROP_BASELINE and n < baseline[city] * .60))
+        if n >= SNAPSHOT_RESULT_LIMIT or drop:
             raise StopRefresh(f"Review incomplete market {city}")
     if result.rejected.get("error") or result.duplicates_removed > max(10, result.source_record_count * .20):
         raise StopRefresh("Unexpected row errors or duplicate spike")
@@ -121,22 +127,23 @@ def record_changes(before, after, day, full, history):
 def stage(result, before, meta, day, full, fiber_map=None):
     baseline = meta.get("last_full_counts", meta["market_source_counts"])
     check_result(result, baseline, full)
-    for p in before:
-        p.setdefault("last_observed", p["snapshot_date"])
+    before_copy = [dict(p, last_observed=p.get("last_observed") or p.get("snapshot_date") or meta["snapshot_date"]) for p in before]
     incoming = [dict(p, last_observed=day) for p in result.listings]
     if not full:
         urls = {p["url"] for p in incoming}
         sources = {p["source_property_id"] for p in incoming if p.get("source_property_id")}
-        incoming += [p for p in before if p["url"] not in urls and p.get("source_property_id") not in sources]
+        incoming += [dict(p) for p in before_copy if p["url"] not in urls and p.get("source_property_id") not in sources]
     for p in incoming:
         p["snapshot_date"] = day
     if any(k in p for p in incoming for k in ("hidden", "stage", "internet", "broadband")):
         raise StopRefresh("Unexpected private fields")
-    store = PropertyStore(user_state_file="qa-artifacts/isolated-state.json")
+    if ISOLATED_STATE_FILE.exists():
+        ISOLATED_STATE_FILE.unlink()
+    store = PropertyStore(user_state_file=str(ISOLATED_STATE_FILE))
     store.load()
     changes = store.replace(incoming)
     homes = publishable_listings(store.all())
-    if changes.previous_ids_preserved < len(before)*.80 or len(homes) > len(before)*1.30:
+    if changes.previous_ids_preserved < len(before_copy)*.80 or len(homes) > len(before_copy)*1.30:
         raise StopRefresh("Large inventory or ID change")
     errors, _ = check_dataset(homes)
     if errors or any(p["state"] != "WA" for p in homes):
@@ -144,28 +151,29 @@ def stage(result, before, meta, day, full, fiber_map=None):
     for metric in ["latitude", "photos", "sqft", "beds", "garage", "year_built", "hoa"]:
         def present(p):
             return metric not in p["unknown_fields"] and (metric not in ("latitude", "photos") or bool(p[metric]))
-        if sum(map(present, homes)) < .80 * sum(map(present, before)):
+        if sum(map(present, homes)) < .80 * sum(map(present, before_copy)):
             raise StopRefresh(f"Unexpected loss of {metric}")
     previous_full = meta.get("last_full_date", meta["snapshot_date"])
     snapshot = build_snapshot_metadata(
-        homes, snapshot_date=day, source=f"{SOURCE_LABEL} {result.source_version}",
-        cities=baseline, price_min=200000, price_max=750000,
+        homes, snapshot_date=day, source=f"{SOURCE_LABEL} {result.source_version}".rstrip(),
+        cities=baseline, price_min=SNAPSHOT_PRICE_MIN, price_max=SNAPSHOT_PRICE_MAX,
         market_source_counts=result.market_source_counts, source_record_count=result.source_record_count,
-        previous_listing_count=len(before), previous_ids_preserved=changes.previous_ids_preserved,
+        previous_listing_count=len(before_copy), previous_ids_preserved=changes.previous_ids_preserved,
         rejected=result.rejected, duplicate_records_removed=result.duplicates_removed)
     snapshot.update(last_full_counts=result.market_source_counts if full else baseline,
                     last_full_date=day if full else previous_full, refresh_mode="full" if full else "incremental")
     if not full:
         snapshot["note"] = "Changed active listings merged. Unseen homes retained until the next full snapshot."
     write_listing_snapshot(snapshot)
-    sync_index_snapshot(snapshot_date=day, market_count=len(baseline), price_min=200000, price_max=750000)
-    history = record_changes(before, homes, day, full, load("data/listing_events.json"))
-    atomic_write_text("data/listing_events.json", json.dumps(history, sort_keys=True, separators=(",", ":")) + "\n")
+    sync_index_snapshot(snapshot_date=day, market_count=len(baseline),
+                        price_min=SNAPSHOT_PRICE_MIN, price_max=SNAPSHOT_PRICE_MAX)
+    history = record_changes(before_copy, homes, day, full, load(EVENTS_FILE))
+    atomic_write_text(str(EVENTS_FILE), json.dumps(history, sort_keys=True, separators=(",", ":")) + "\n")
     # Git retains the previous complete listing bundle. Every client compares the same two publications.
-    previous = {"date": meta["snapshot_date"], "prices": {p["id"]: p["price"] for p in before}}
-    atomic_write_text("previous-prices.js", "window.WHS_PREVIOUS = " + json.dumps(previous, separators=(",", ":")) + ";\n")
-    html = Path("index.html").read_text(encoding="utf-8")
-    atomic_write_text("index.html", re.sub(r"previous-prices.js\?v=\d+", "previous-prices.js?v=" + day.replace("-", ""), html))
+    previous = {"date": meta["snapshot_date"], "prices": {p["id"]: p["price"] for p in before_copy}}
+    atomic_write_text(str(PREVIOUS_PRICES_FILE), "window.WHS_PREVIOUS = " + json.dumps(previous, separators=(",", ":")) + ";\n")
+    html = Path(INDEX_FILE).read_text(encoding="utf-8")
+    atomic_write_text(INDEX_FILE, re.sub(r"previous-prices\.js\?v=\d+", "previous-prices.js?v=" + day.replace("-", ""), html))
     publish_bundles(homes)
     refresh(fiber_map)
     errors, _ = check_repository(homes)
@@ -175,9 +183,12 @@ def stage(result, before, meta, day, full, fiber_map=None):
 
 
 def weekly_window(now, last):
-    """Leave room for the 40-minute job before 10:00 UTC."""
-    return (now.weekday() == 2 and 8 * 60 + 37 <= now.hour * 60 + now.minute < 9 * 60 + 20
-            and (now.date() - last).days >= 7)
+    """Allow scheduled runs once per ISO week, tolerating GitHub Actions cron delays."""
+    days_since = (now.date() - last).days
+    same_iso_week = now.isocalendar()[:2] == last.isocalendar()[:2]
+    # Allow Wednesday UTC (any time) plus Thursday UTC rollover for heavy cron delays,
+    # while preventing duplicate runs in the same ISO week or within 6 days.
+    return now.weekday() in (2, 3) and not same_iso_week and days_since >= 6
 
 
 def main():
@@ -188,8 +199,8 @@ def main():
     import os
     if os.getenv("GITHUB_ACTIONS") != "true":
         raise StopRefresh("Use an isolated Actions checkout")
-    meta = load("data/listing_snapshot.json")
-    before = load("properties.json")
+    meta = load(SNAPSHOT_FILE)
+    before = load(PROPERTIES_FILE)
     now = datetime.now(timezone.utc)
     today = now.date()
     last = date.fromisoformat(meta["snapshot_date"])
@@ -220,7 +231,11 @@ def main():
         return
     scheduled = os.getenv("GITHUB_EVENT_NAME") == "schedule"
     if scheduled and not weekly_window(now, last):
-        print("::notice::Outside the weekly collection window or refreshed within seven days. Skipping.")
+        print("::notice::Outside the weekly collection window or already refreshed this week. Skipping.")
+        output_file = os.getenv("GITHUB_OUTPUT")
+        if output_file:
+            with open(output_file, "a", encoding="utf-8") as fh:
+                fh.write("skipped=true\n")
         return
     if today <= last:
         raise StopRefresh("Snapshot already published today or clock is behind")

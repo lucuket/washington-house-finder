@@ -4,14 +4,13 @@ import csv
 import json
 import math
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
-import h3
+from datastore import BASE_DIR, PROPERTIES_FILE, atomic_write_text
 
-from datastore import atomic_write_text
-
-OUTPUT = Path("data/coverage.json")
+OUTPUT = Path(BASE_DIR) / "data" / "coverage.json"
+ISPMAP_ARCHIVE = Path(BASE_DIR) / "data" / "ispmap_top_deals.json"
 FIBER_SOURCE = "https://roblevinson-cloud.github.io/Broadbandmap/wa_fiber_hex_map.html"
 TECH = {"10": "DSL", "40": "Cable", "50": "Fiber", "70": "Fixed Wireless",
         "71": "Fixed Wireless", "72": "Fixed Wireless"}
@@ -21,14 +20,21 @@ def load(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def _utc_today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
 def fiber_cells(html):
+    import h3
     # Only consume the published aggregate FCC facts. Never execute remote JS.
-    row = next(line for line in html.splitlines() if line.startswith("const D = "))
+    row = next((line for line in html.splitlines() if line.startswith("const D = ")), None)
+    if row is None:
+        raise ValueError("Missing fiber dataset marker in HTML")
     data = json.loads(row.removeprefix("const D = ").strip().rstrip(";"))
     if data["state"] != "WA" or data["res"] != 8:
         raise ValueError("Unexpected state or resolution")
     vintage = date.fromisoformat(data["period"])
-    if vintage > date.today():
+    if vintage > _utc_today():
         raise ValueError("Future FCC vintage")
     names = {p["i"]: p["name"] for p in data["providers"]}
     cells = {}
@@ -68,6 +74,7 @@ def read_fcc(rows, wanted):
 
 
 def build(homes, archive, prior, fiber=None, fcc=None):
+    import h3
     old = archive["listings"]
     archived_cells = {}
     for r in old.values():
@@ -90,6 +97,8 @@ def build(homes, archive, prior, fiber=None, fcc=None):
             archived_cells.setdefault(key, r["providers"])
         lookup[p["id"]] = [key, *identity]
     wanted = sorted({v[0] for v in lookup.values()})
+    if fiber is None and ("fiber_date" not in prior or "fiber" not in prior):
+        raise ValueError("Missing prior fiber baseline; supply fiber_map HTML")
     vintage, footprint = fiber or (prior["fiber_date"], prior["fiber"])
     if vintage < prior.get("fiber_date", ""):
         raise ValueError("Fiber vintage regression")
@@ -106,11 +115,11 @@ def build(homes, archive, prior, fiber=None, fcc=None):
 
 def refresh(html=None, csv_files=None, vintage=None):
     prior = load(OUTPUT) if OUTPUT.exists() else {}
-    data = build(load("properties.json"), load("data/ispmap_top_deals.json"), prior,
+    data = build(load(PROPERTIES_FILE), load(ISPMAP_ARCHIVE), prior,
                  fiber_cells(html) if html else None)
     if csv_files:
         day = date.fromisoformat(vintage)
-        if day > date.today() or vintage < (prior.get("fcc_date") or ""):
+        if day > _utc_today() or vintage < (prior.get("fcc_date") or ""):
             raise ValueError("Invalid FCC vintage")
         def rows():
             for path in csv_files:

@@ -12,13 +12,19 @@ URL = "https://www.realtor.com/frontdoor/graphql"
 
 
 @pytest.mark.parametrize("day,hour,minute,allowed", [
-    (16, 8, 36, False), (16, 8, 37, True), (16, 9, 19, True),
-    (16, 9, 20, False), (17, 8, 37, False),
+    (15, 23, 59, False),  # Tuesday UTC
+    (16, 8, 37, True),    # Wednesday on schedule
+    (16, 19, 5, True),    # Wednesday delayed by GitHub Actions cron queue
+    (17, 2, 15, True),    # Thursday rollover after severe cron delay
+    (18, 8, 37, False),   # Friday UTC
 ])
 def test_weekly_collection_window(day, hour, minute, allowed):
     now = datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
     assert weekly_window(now, date(2026, 12, 9)) is allowed
     assert not weekly_window(now, date(2026, 12, 14))
+    assert not weekly_window(now, date(2026, 12, 16))
+    # Thursday rollover (Dec 17) must not block next Wednesday (Dec 23, 6 days later)
+    assert weekly_window(datetime(2026, 12, 23, 8, 37, tzinfo=timezone.utc), date(2026, 12, 17)) is True
 
 
 @pytest.mark.parametrize("status", [301, 401, 403, 429, 500, 503])
@@ -57,7 +63,7 @@ def test_budget_caps_and_waits(monkeypatch):
 
 
 def test_pinned_transport_is_used_without_network(monkeypatch):
-    import homeharvest
+    homeharvest = pytest.importorskip("homeharvest")
     from homeharvest.core.scrapers.http import HttpClient
     from daily_refresh import collect
     assert homeharvest.__version__ == "2.1.0"
@@ -77,6 +83,10 @@ def test_quality_gates_and_partial_history():
     with pytest.raises(StopRefresh):
         check_result(result, {"Everett": 100}, True)
     check_result(result, {"Everett": 100}, False)
+    # Small markets below baseline floor tolerate natural inventory swings if non-empty
+    check_result(ScrapeResult([{}], {"Reardan": 2}, 2), {"Reardan": 4}, True)
+    with pytest.raises(StopRefresh):
+        check_result(ScrapeResult([{}], {"Reardan": 0}, 0), {"Reardan": 4}, True)
     result.duplicates_removed = 18
     with pytest.raises(StopRefresh):
         check_result(result, {"Everett": 100}, False)

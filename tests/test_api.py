@@ -241,3 +241,11 @@ def test_search_rejects_concurrent_jobs_and_merges_results(client, monkeypatch):
 
 def test_invalid_search_criteria_rejected(client):
     assert client.post("/api/search", json={"price_min": -5}).status_code == 422
+
+
+def test_data_js_supports_etag_and_multi_etag_if_none_match(client):
+    first = client.get("/data.js")
+    assert first.status_code == 200
+    etag = first.headers["etag"]
+    assert client.get("/data.js", headers={"If-None-Match": f'W/"other", {etag}'}).status_code == 304
+    assert client.get("/data.js", headers={"If-None-Match": "*"}).status_code == 304

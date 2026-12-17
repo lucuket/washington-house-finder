@@ -137,9 +137,9 @@ def normalize_property(item: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(item, dict):
         raise ValueError("listing record must be an object")
 
-    address = str(item.get("address") or "Address Available On Request")
-    city = str(item.get("city") or "Washington").title()
-    price = to_int(item.get("price"))
+    address = str(item.get("address") or "").strip() or "Address Available On Request"
+    city = (str(item.get("city") or "").strip() or "Washington").title()
+    price = max(0, to_int(item.get("price")))
     baths = to_float(item.get("baths"))
     if baths.is_integer():
         baths = int(baths)  # keep whole-number baths as "2", not "2.0", in JSON
@@ -178,7 +178,7 @@ def normalize_property(item: Dict[str, Any]) -> Dict[str, Any]:
             res[field] = item[field]
     # An omitted/invalid metric must never become a reported zero during coercion.
     supplied_unknown = item.get("unknown_fields")
-    unknown = [f for f in supplied_unknown if f in METRIC_FIELDS] if isinstance(supplied_unknown, list) else []
+    unknown = list(dict.fromkeys(f for f in supplied_unknown if f in METRIC_FIELDS)) if isinstance(supplied_unknown, list) else []
     for field in METRIC_FIELDS:
         raw = to_float(item.get(field), float("nan"))
         invalid = (not math.isfinite(raw) or raw < 0
@@ -201,11 +201,15 @@ def atomic_write_text(path: str, text: str) -> None:
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".part")
+    handle = None
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+        handle = os.fdopen(fd, "w", encoding="utf-8", newline="\n")
+        with handle:
             handle.write(text)
         os.replace(tmp, path)
     except BaseException:
+        if handle is None:
+            os.close(fd)
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise

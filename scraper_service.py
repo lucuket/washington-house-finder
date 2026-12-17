@@ -203,101 +203,46 @@ def _row_photos(row: Mapping[str, Any]) -> List[str]:
     return clean_photos(photos)
 
 
-def _evaluate_snapshot_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
-                           snapshot_date: Optional[str] = None) -> Tuple[Optional[Dict[str, Any]], str]:
-    """Snapshot row validation: core data required, other specs may be unknown."""
-    if _status_reject(row):
-        return None, "not_active"
+STREET_UNIT_RE = re.compile(r"\b(?:apt|unit|ste)\b|#\s*\w", re.IGNORECASE)
 
-    price = _known_nonnegative(get_val(row, ["list_price", "price", "list_price_min", "price_min"], None))
-    sqft = _known_nonnegative(get_val(row, ["sqft", "building_size", "sqft_min"], None))
-    url = str(get_val(row, ["property_url", "url"], "") or "").strip()
-    if price is None or price <= 0 or sqft is None or sqft <= 0 or not url:
-        return None, "missing_core_data"
-    if not criteria.get("price_min", 0) <= price <= criteria.get("price_max", math.inf):
-        return None, "price"
 
-    description = str(get_val(row, ["description", "text"], "") or "")
+def _is_non_house(row: Mapping[str, Any], description: str) -> bool:
     style = str(get_val(row, ["style", "property_type", "prop_type"], "") or "")
     street = str(get_val(row, ["full_street_line", "street", "address", "formatted_address"], "") or "")
-    if (NON_HOUSE_STYLE.search(style) or NON_HOUSE_DESCRIPTION.search(description)
-            or re.search(r"\b(?:apt|unit|ste)\b|#\s*\w", street, re.IGNORECASE)):
-        return None, "property_type"
+    return bool(NON_HOUSE_STYLE.search(style) or NON_HOUSE_DESCRIPTION.search(description)
+                or STREET_UNIT_RE.search(street))
 
-    unknown_fields: List[str] = []
 
-    beds_raw = _known_nonnegative(get_val(row, ["beds", "bedrooms", "beds_min"], None))
-    if beds_raw is None:
-        beds = 0
-        unknown_fields.append("beds")
-    else:
-        beds = int(beds_raw)
+def _extract_int_metric(row: Mapping[str, Any], keys: Sequence[str], field: str,
+                        unknown_fields: List[str], *, reject_zero: bool = False) -> int:
+    val = _known_nonnegative(get_val(row, keys, None))
+    if val is None or (reject_zero and val == 0):
+        unknown_fields.append(field)
+        return 0
+    return int(val)
 
-    full = get_val(row, ["full_baths", "baths_full"], None)
-    if full is not None:
-        full_val = _known_nonnegative(full)
-        if full_val is None:
-            baths_val: Optional[float] = None
-        else:
-            half_val = _known_nonnegative(get_val(row, ["half_baths", "baths_half"], None)) or 0.0
-            baths_val = full_val + 0.5 * half_val
-    else:
-        baths_val = _known_nonnegative(get_val(row, ["baths", "bathrooms", "baths_min"], None))
-    if baths_val is None:
-        baths: Any = 0
-        unknown_fields.append("baths")
-    else:
-        baths = int(baths_val) if float(baths_val).is_integer() else baths_val
 
-    lot_raw = _known_nonnegative(get_val(row, ["lot_sqft", "lot_size", "lot_size_min"], None))
-    if lot_raw is None:
-        lot = 0
-        unknown_fields.append("lot_sqft")
-    else:
-        lot = int(lot_raw)
-
-    year_raw = _known_nonnegative(get_val(row, ["year_built", "year_built_min"], None))
-    if year_raw is None or year_raw == 0:
-        year = 0
-        unknown_fields.append("year_built")
-    else:
-        year = int(year_raw)
-
-    hoa_raw = _known_nonnegative(get_val(row, ["hoa_fee", "hoa", "hoa_fees"], None))
-    if hoa_raw is None:
-        hoa = 0
-        unknown_fields.append("hoa")
-    else:
-        hoa = int(hoa_raw)
-
-    # No garage guesswork from prose in snapshot mode; a reported 0 is known.
-    garage_raw = _known_nonnegative(get_val(row, ["garage", "parking_garage", "garage_spaces"], None))
-    if garage_raw is None:
-        garage = 0
-        unknown_fields.append("garage")
-    else:
-        garage = int(garage_raw)
-
-    address = str(get_val(row, ["full_street_line", "street", "address"], "") or "") or "Address Available On Request"
-    city = str(get_val(row, ["city"], "Washington") or "Washington").title()
-    price_int = int(price)
-
+def _build_listing(row: Mapping[str, Any], *, price: int, beds: int, baths: Any, sqft: int,
+                   lot_sqft: int, year_built: int, hoa: int, garage: int,
+                   unknown_fields: List[str], description: str, url: str,
+                   snapshot_date: Optional[str], include_features: bool = False) -> Dict[str, Any]:
+    address = str(get_val(row, ["full_street_line", "street", "address"], "") or "").strip() or "Address Available On Request"
+    city = (str(get_val(row, ["city"], "Washington") or "").strip() or "Washington").title()
     lat = to_float(get_val(row, ["latitude"], None), float("nan"))
     lng = to_float(get_val(row, ["longitude"], None), float("nan"))
     has_coords = not (math.isnan(lat) or math.isnan(lng))
-
     listing: Dict[str, Any] = {
-        "id": stable_listing_id(address, city, price_int),
+        "id": stable_listing_id(address, city, price),
         "address": address,
         "city": city,
         "state": str(get_val(row, ["state"], "WA") or "WA"),
         "zip": str(get_val(row, ["zip_code"], "") or ""),
-        "price": price_int,
+        "price": price,
         "beds": beds,
-        "baths": baths,
-        "sqft": int(sqft),
-        "lot_sqft": lot,
-        "year_built": year,
+        "baths": int(baths) if isinstance(baths, float) and baths.is_integer() else baths,
+        "sqft": sqft,
+        "lot_sqft": lot_sqft,
+        "year_built": year_built,
         "hoa": hoa,
         "garage": garage,
         "unknown_fields": unknown_fields,
@@ -314,21 +259,70 @@ def _evaluate_snapshot_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
         "source_listing_id": str(get_val(row, ["listing_id"], "") or ""),
         "status": str(get_val(row, ["status"], "FOR_SALE") or "FOR_SALE"),
         "mls_status": str(get_val(row, ["mls_status"], "") or ""),
-        "snapshot_date": snapshot_date or date.today().isoformat(),
+        "snapshot_date": snapshot_date or datetime.now(timezone.utc).date().isoformat(),
     }
-    updated_at = _format_source_updated_at(
-        get_val(row, ["last_update_date", "source_updated_at"], None))
-    # Preserve explicit fields only. Never infer a positive feature from a keyword.
-    features = {}
-    for key in ("heating", "cooling", "basement", "sewer", "water_source", "workshop", "garage_type"):
-        value = get_val(row, [key], None)
-        if isinstance(value, str) and value.strip():
-            features[key] = value.strip()[:200]
-    if features:
-        listing["features"] = features
+    if include_features:
+        features = {}
+        for key in ("heating", "cooling", "basement", "sewer", "water_source", "workshop", "garage_type"):
+            value = get_val(row, [key], None)
+            if isinstance(value, str) and value.strip():
+                features[key] = value.strip()[:200]
+        if features:
+            listing["features"] = features
+    updated_at = _format_source_updated_at(get_val(row, ["last_update_date", "source_updated_at"], None))
     if updated_at:
         listing["source_updated_at"] = updated_at
-    return listing, ""
+    return listing
+
+
+def _evaluate_snapshot_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
+                           snapshot_date: Optional[str] = None) -> Tuple[Optional[Dict[str, Any]], str]:
+    """Snapshot row validation: core data required, other specs may be unknown."""
+    if _status_reject(row):
+        return None, "not_active"
+
+    price = _known_nonnegative(get_val(row, ["list_price", "price", "list_price_min", "price_min"], None))
+    sqft = _known_nonnegative(get_val(row, ["sqft", "building_size", "sqft_min"], None))
+    url = str(get_val(row, ["property_url", "url"], "") or "").strip()
+    if price is None or price <= 0 or sqft is None or sqft <= 0 or not url:
+        return None, "missing_core_data"
+    if not criteria.get("price_min", 0) <= price <= criteria.get("price_max", math.inf):
+        return None, "price"
+
+    description = str(get_val(row, ["description", "text"], "") or "")
+    if _is_non_house(row, description):
+        return None, "property_type"
+
+    unknown_fields: List[str] = []
+    beds = _extract_int_metric(row, ["beds", "bedrooms", "beds_min"], "beds", unknown_fields)
+
+    full = get_val(row, ["full_baths", "baths_full"], None)
+    if full is not None:
+        full_val = _known_nonnegative(full)
+        baths_val: Optional[float] = (
+            None if full_val is None
+            else full_val + 0.5 * (_known_nonnegative(get_val(row, ["half_baths", "baths_half"], None)) or 0.0)
+        )
+    else:
+        baths_val = _known_nonnegative(get_val(row, ["baths", "bathrooms", "baths_min"], None))
+    if baths_val is None:
+        baths: Any = 0
+        unknown_fields.append("baths")
+    else:
+        baths = baths_val
+
+    lot = _extract_int_metric(row, ["lot_sqft", "lot_size", "lot_size_min"], "lot_sqft", unknown_fields)
+    year = _extract_int_metric(row, ["year_built", "year_built_min"], "year_built", unknown_fields, reject_zero=True)
+    hoa = _extract_int_metric(row, ["hoa_fee", "hoa", "hoa_fees"], "hoa", unknown_fields)
+    # No garage guesswork from prose in snapshot mode; a reported 0 is known.
+    garage = _extract_int_metric(row, ["garage", "parking_garage", "garage_spaces"], "garage", unknown_fields)
+
+    return _build_listing(
+        row, price=int(price), beds=beds, baths=baths, sqft=int(sqft),
+        lot_sqft=lot, year_built=year, hoa=hoa, garage=garage,
+        unknown_fields=unknown_fields, description=description, url=url,
+        snapshot_date=snapshot_date, include_features=True,
+    ), ""
 
 
 def evaluate_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
@@ -375,80 +369,33 @@ def evaluate_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
     if lot < criteria.get("lot_size_min", 0):
         return None, "lot_size"
 
-    hoa_raw = get_val(row, ["hoa_fee", "hoa", "hoa_fees"], None)
-    hoa = None if hoa_raw is None else to_float(hoa_raw, float("nan"))
-    if hoa is None or math.isnan(hoa):
+    hoa = _known_nonnegative(get_val(row, ["hoa_fee", "hoa", "hoa_fees"], None))
+    if hoa is None:
         return None, "hoa_unknown"
     if hoa > criteria.get("hoa_max", math.inf):
         return None, "hoa"
 
     description = str(get_val(row, ["description", "text"], ""))
-    garage_raw = get_val(row, ["garage", "parking_garage", "garage_spaces"], None)
-    garage = None if garage_raw is None else to_float(garage_raw, float("nan"))
-    if garage is None or math.isnan(garage):
+    garage = _known_nonnegative(get_val(row, ["garage", "parking_garage", "garage_spaces"], None))
+    if garage is None:
         # Description phrases establish a lower bound, not an exact count.
         garage = garage_from_text(description.lower())
     if garage is None or garage < criteria.get("garage_min", 2):
         return None, "garage"
 
-    style = str(get_val(row, ["style", "property_type", "prop_type"], ""))
-    street = str(get_val(row, ["full_street_line", "street", "address", "formatted_address"], ""))
-    if (NON_HOUSE_STYLE.search(style) or NON_HOUSE_DESCRIPTION.search(description)
-            or re.search(r"\b(?:apt|unit|ste)\b|#\s*\w", street, re.IGNORECASE)):
+    if _is_non_house(row, description):
         return None, "property_type"
 
-    url = str(get_val(row, ["property_url"], "")).strip()
+    url = str(get_val(row, ["property_url", "url"], "")).strip()
     if not url:
         return None, "missing_url"  # Cannot be linked back to its source.
 
-    photos: List[str] = []
-    primary = get_val(row, ["primary_photo"], None)
-    if primary is not None:
-        photos.append(str(primary))
-    for key in ("alt_photos", "photos"):
-        value = row[key] if key in row else None
-        if isinstance(value, (list, tuple)) or (value is not None and not _is_missing(value)):
-            photos.extend(clean_photos(value) if not isinstance(value, (list, tuple))
-                          else [str(x) for x in value])
-
-    address = str(get_val(row, ["full_street_line", "street", "address"], "")) or "Address Available On Request"
-    city = str(get_val(row, ["city"], "Washington")).title()
-    price_int = int(price)
-
-    lat = to_float(get_val(row, ["latitude"], None), float("nan"))
-    lng = to_float(get_val(row, ["longitude"], None), float("nan"))
-    has_coords = not (math.isnan(lat) or math.isnan(lng))
-
-    listing: Dict[str, Any] = {
-        "id": stable_listing_id(address, city, price_int),
-        "address": address,
-        "city": city,
-        "state": str(get_val(row, ["state"], "WA")),
-        "zip": str(get_val(row, ["zip_code"], "")),
-        "price": price_int,
-        "beds": beds,
-        "baths": baths,
-        "sqft": int(sqft),
-        "lot_sqft": int(lot),
-        "year_built": year,
-        "hoa": int(hoa),
-        "garage": int(garage),
-        "unknown_fields": [],
-        "description": description,
-        "url": url,
-        "photos": clean_photos(photos),
-        "latitude": lat if has_coords else None,
-        "longitude": lng if has_coords else None,
-        "favorite": False,
-        "rating": 0,
-        "user_notes": "",
-        "source": SOURCE_LABEL,
-        "source_property_id": str(get_val(row, ["property_id"], "")),
-        "source_listing_id": str(get_val(row, ["listing_id"], "")),
-        "status": str(get_val(row, ["status"], "FOR_SALE")),
-        "mls_status": str(get_val(row, ["mls_status"], "")),
-        "snapshot_date": snapshot_date or date.today().isoformat(),
-    }
+    listing = _build_listing(
+        row, price=int(price), beds=beds, baths=baths, sqft=int(sqft),
+        lot_sqft=int(lot), year_built=year, hoa=int(hoa), garage=int(garage),
+        unknown_fields=[], description=description, url=url,
+        snapshot_date=snapshot_date, include_features=False,
+    )
     # With an "Any" minimum, a missing specification can pass the filter. It
     # still remains unknown; coercion to zero is not evidence of a reported zero.
     for field, keys in {
@@ -461,10 +408,6 @@ def evaluate_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
         if raw is None or not math.isfinite(to_float(raw, float("nan"))) or (field == "year_built" and year == 0):
             listing["unknown_fields"].append(field)
             listing[field] = 0
-    updated_at = _format_source_updated_at(
-        get_val(row, ["last_update_date", "source_updated_at"], None))
-    if updated_at:
-        listing["source_updated_at"] = updated_at
     return listing, ""
 
 

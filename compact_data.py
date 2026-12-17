@@ -21,11 +21,11 @@ def pack_listings(listings: list) -> dict:
         photos = listing.get("photos", [])
         if len(photos) > 1:
             prefix = commonprefix(photos)
-            suffix = commonprefix([url[len(prefix):][::-1] for url in photos])[::-1]
-            end = -len(suffix) if suffix else None
-            packed = [prefix, suffix, [url[len(prefix):end] for url in photos]]
-            if len(json.dumps(packed, ensure_ascii=False)) < len(json.dumps(photos, ensure_ascii=False)):
-                record["photos"] = packed
+            plen = len(prefix)
+            suffix = commonprefix([url[plen:][::-1] for url in photos])[::-1]
+            if (len(photos) - 1) * (plen + len(suffix)) > 8:
+                end = -len(suffix) if suffix else None
+                record["photos"] = [prefix, suffix, [url[plen:end] for url in photos]]
         records.append(record)
     return {"format": FORMAT, "listings": records}
 

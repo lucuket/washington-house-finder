@@ -120,8 +120,15 @@ def check_repository(listings: List[Any]) -> Tuple[List[str], List[str]]:
 
     snapshot = None
     if os.path.exists(SNAPSHOT_FILE):
-        with open(SNAPSHOT_FILE, "r", encoding="utf-8") as handle:
-            snapshot = json.load(handle)
+        try:
+            with open(SNAPSHOT_FILE, "r", encoding="utf-8") as handle:
+                snapshot = json.load(handle)
+        except (OSError, ValueError) as exc:
+            errors.append(f"cannot read listing_snapshot.json: {exc}")
+            snapshot = None
+    else:
+        warnings.append("data/listing_snapshot.json not found")
+    if isinstance(snapshot, dict):
         if snapshot.get("listing_count") != len(listings):
             errors.append(f"listing_snapshot.json lists {snapshot.get('listing_count')} "
                           f"listings but properties.json has {len(listings)}")
@@ -129,8 +136,6 @@ def check_repository(listings: List[Any]) -> Tuple[List[str], List[str]]:
         if dates != {snapshot.get("snapshot_date")}:
             warnings.append(f"listing snapshot_date values {sorted(map(str, dates))} differ "
                             f"from listing_snapshot.json ({snapshot.get('snapshot_date')})")
-    else:
-        warnings.append("data/listing_snapshot.json not found")
 
     if snapshot and os.path.exists(INDEX_FILE):
         with open(INDEX_FILE, "r", encoding="utf-8") as handle:
@@ -156,13 +161,40 @@ def check_repository(listings: List[Any]) -> Tuple[List[str], List[str]]:
                 errors.append(f"cache-busting tokens {sorted(stale)} != {stamp}")
 
     if os.path.exists(BROADBAND_FILE):
-        with open(BROADBAND_FILE, "r", encoding="utf-8") as handle:
-            broadband = json.load(handle)
-        missing = sorted({p["city"] for p in listings if isinstance(p, dict) and "city" in p
-                          and p["city"].lower() not in broadband})
-        if missing:
-            warnings.append(f"no FCC broadband data for cities: {', '.join(missing)}")
+        try:
+            with open(BROADBAND_FILE, "r", encoding="utf-8") as handle:
+                broadband = json.load(handle)
+        except (OSError, ValueError) as exc:
+            errors.append(f"cannot read fcc_wa_broadband_by_city.json: {exc}")
+        else:
+            missing = sorted({p["city"] for p in listings if isinstance(p, dict) and "city" in p
+                              and p["city"].lower() not in broadband})
+            if missing:
+                warnings.append(f"no FCC broadband data for cities: {', '.join(missing)}")
     return errors, warnings
+
+
+def _emit_summary(count: int, errors: List[str], warnings: List[str], *, as_json: bool, strict: bool) -> int:
+    failed = bool(errors) or (strict and bool(warnings))
+    if as_json:
+        print(json.dumps({
+            "listings": count, "listing_count": count, "checked": count,
+            "errors": errors, "warnings": warnings,
+            "error_count": len(errors), "warning_count": len(warnings),
+            "ok": not failed,
+        }))
+        return 1 if failed else 0
+    for line in warnings[:20]:
+        print(f"warning: {line}")
+    if len(warnings) > 20:
+        print(f"warning: ... and {len(warnings) - 20} more")
+    for line in errors[:50]:
+        print(f"ERROR: {line}", file=sys.stderr)
+    if len(errors) > 50:
+        print(f"ERROR: ... and {len(errors) - 50} more", file=sys.stderr)
+    if count or not errors:
+        print(f"Checked {count} listings: {len(errors)} errors, {len(warnings)} warnings")
+    return 1 if failed else 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -177,23 +209,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         with open(PROPERTIES_FILE, "r", encoding="utf-8") as handle:
             listings = json.load(handle)
     except (OSError, ValueError) as exc:
-        if args.json:
-            print(json.dumps({"listings": 0, "listing_count": 0, "checked": 0,
-                              "errors": [f"cannot read properties.json: {exc}"],
-                              "warnings": [], "error_count": 1, "warning_count": 0,
-                              "ok": False}))
-        else:
-            print(f"ERROR: cannot read properties.json: {exc}", file=sys.stderr)
-        return 1
+        return _emit_summary(0, [f"cannot read properties.json: {exc}"], [], as_json=args.json, strict=args.strict)
     if not isinstance(listings, list):
-        if args.json:
-            print(json.dumps({"listings": 0, "listing_count": 0, "checked": 0,
-                              "errors": ["properties.json must contain a JSON array"],
-                              "warnings": [], "error_count": 1, "warning_count": 0,
-                              "ok": False}))
-        else:
-            print("ERROR: properties.json must contain a JSON array", file=sys.stderr)
-        return 1
+        return _emit_summary(0, ["properties.json must contain a JSON array"], [], as_json=args.json, strict=args.strict)
 
     errors, warnings = check_dataset(listings)
     if not errors:
@@ -201,31 +219,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         errors += repo_errors
         warnings += repo_warnings
 
-    failed = bool(errors) or (args.strict and bool(warnings))
-    if args.json:
-        print(json.dumps({
-            "listings": len(listings),
-            "listing_count": len(listings),
-            "checked": len(listings),
-            "errors": errors,
-            "warnings": warnings,
-            "error_count": len(errors),
-            "warning_count": len(warnings),
-            "ok": not failed,
-        }))
-        return 1 if failed else 0
-
-    for line in warnings[:20]:
-        print(f"warning: {line}")
-    if len(warnings) > 20:
-        print(f"warning: ... and {len(warnings) - 20} more")
-    for line in errors[:50]:
-        print(f"ERROR: {line}", file=sys.stderr)
-    if len(errors) > 50:
-        print(f"ERROR: ... and {len(errors) - 50} more", file=sys.stderr)
-
-    print(f"Checked {len(listings)} listings: {len(errors)} errors, {len(warnings)} warnings")
-    return 1 if failed else 0
+    return _emit_summary(len(listings), errors, warnings, as_json=args.json, strict=args.strict)
 
 
 if __name__ == "__main__":

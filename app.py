@@ -145,11 +145,19 @@ class ScrapeJobTracker:
             return self._state.model_copy(deep=True)
 
 
+def _new_payload_cache() -> Dict[str, Any]:
+    return {"lock": threading.Lock(), "key": None, "body": b"", "gzip_body": None, "etag": ""}
+
+
 scrape_job = ScrapeJobTracker()
 _background_tasks: set = set()
-_properties_cache: Dict[str, Any] = {"key": None, "body": b"", "gzip_body": None, "etag": ""}
-_compact_properties_cache: Dict[str, Any] = {"key": None, "body": b"", "gzip_body": None, "etag": ""}
-_properties_cache_lock = threading.Lock()
+_payload_caches: Dict[str, Dict[str, Any]] = {
+    "json": _new_payload_cache(),
+    "compact": _new_payload_cache(),
+    "data_js": _new_payload_cache(),
+}
+_properties_cache = _payload_caches["json"]
+_compact_properties_cache = _payload_caches["compact"]
 
 
 @asynccontextmanager
@@ -192,9 +200,9 @@ def serve_root():
 
 
 @app.get("/data.js", include_in_schema=False)
-def serve_offline_fallback():
+def serve_offline_fallback(request: Request):
     # Never return a stale disk bundle containing pre-migration research.
-    return Response(render_data_js(publishable_listings(store.all())), media_type="application/javascript")
+    return listing_payload_response(request, kind="data_js")
 
 
 def _static_route(url_path: str, relative: str, media_type: str) -> None:
@@ -230,45 +238,61 @@ for _relative in (
 @app.get("/properties.json", include_in_schema=False)
 def serve_raw_properties(request: Request):
     """Full listing set including personal research, cached until data changes."""
-    return listing_payload_response(request, compact=False)
+    return listing_payload_response(request, kind="json")
 
 
 @app.get("/properties.compact.json", include_in_schema=False)
 def serve_compact_properties(request: Request):
     """Lossless browser payload with the same privacy/version rules as the API."""
-    return listing_payload_response(request, compact=True)
+    return listing_payload_response(request, kind="compact")
 
 
-def listing_payload_response(request: Request, *, compact: bool):
-    # Serialization runs in FastAPI's worker pool; the event loop stays free for
-    # health/progress requests during large exports or initial dataset loading.
+def _etag_matches(header: Optional[str], etag: str) -> bool:
+    if not header:
+        return False
+    target = etag.removeprefix("W/").strip()
+    for part in header.split(","):
+        token = part.strip()
+        if token == "*" or token.removeprefix("W/").strip() == target:
+            return True
+    return False
+
+
+def listing_payload_response(request: Request, *, kind: str = "json", compact: Optional[bool] = None):
+    if compact is not None:
+        kind = "compact" if compact else "json"
     accepts_gzip = any(
         part.split(";", 1)[0].strip().lower() == "gzip"
         and not re.search(r";\s*q=0(?:\.0*)?\s*(?:;|$)", part, re.I)
         for part in request.headers.get("accept-encoding", "").split(",")
     )
-    cache = _compact_properties_cache if compact else _properties_cache
-    with _properties_cache_lock:
-        key = (id(store), store.version, read_only())
+    cache = _payload_caches[kind]
+    is_data_js = kind == "data_js"
+    media_type = "application/javascript" if is_data_js else "application/json"
+    with cache["lock"]:
+        key = (id(store), store.version, True if is_data_js else read_only())
         if cache["key"] != key:
-            listings = query_listings()
-            body = (render_compact_json(listings) if compact else json.dumps(listings, ensure_ascii=False)).encode("utf-8")
+            listings = publishable_listings(store.all()) if is_data_js else query_listings()
+            text = (render_data_js(listings) if is_data_js else
+                    render_compact_json(listings) if kind == "compact" else
+                    json.dumps(listings, ensure_ascii=False))
+            body = text.encode("utf-8")
             cache.update(key=key, body=body, gzip_body=None,
-                                     etag='W/"' + hashlib.sha256(body).hexdigest() + '"')
+                         etag='W/"' + hashlib.sha256(body).hexdigest() + '"')
         body, etag = cache["body"], cache["etag"]
         headers = {"Cache-Control": "private, no-cache", "ETag": etag, "Vary": "Accept-Encoding"}
-        if request.headers.get("if-none-match") == etag:
+        if _etag_matches(request.headers.get("if-none-match"), etag):
             return Response(status_code=304, headers=headers)
         if accepts_gzip:
             if cache["gzip_body"] is None:
                 cache["gzip_body"] = gzip.compress(body, compresslevel=4, mtime=0)
             body = cache["gzip_body"]
             headers["Content-Encoding"] = "gzip"
-    return Response(body, media_type="application/json", headers=headers)
+    return Response(body, media_type=media_type, headers=headers)
 
 
 @app.get("/api/health")
-async def health():
+def health():
     if not len(store) or (not read_only() and store.write_blocked):
         raise HTTPException(status_code=503, detail="Listing storage unavailable. Check the server log.")
     return {
@@ -321,7 +345,7 @@ def get_properties(filters: ListingFilter = Depends(listing_filters), sort_by: s
 
 
 @app.get("/api/properties/{property_id}", response_model=PropertyListing)
-async def get_property_by_id(property_id: str):
+def get_property_by_id(property_id: str):
     listing = store.get(property_id)
     if listing is None:
         raise HTTPException(status_code=404, detail="Property listing not found")

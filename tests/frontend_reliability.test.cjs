@@ -408,3 +408,17 @@ test('drawn areas round-trip, include edges and exclude unmapped or outside home
         assert.equal(ctx.normalizeFilterState({area:invalid}).area,null);
     }
 });
+
+test('broadband card rendering escapes provider ampersands once, never double-escaping', () => {
+    const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary', 'renderCardBroadbandHtml'], {
+        cityBroadband: {},
+        broadbandLoading: false,
+        Internet: {
+            names: { provider: 'Provider confirmed' },
+            nearby: () => ({ providers: [{ name: 'AT&T / Quantum Fiber', technology: 'Fiber', download_mbps: 1000, upload_mbps: 1000 }] })
+        }
+    });
+    const html = ctx.renderCardBroadbandHtml({ id: 'p1', address: '1 Main', city: 'Camas', zip: '98607', latitude: 45.58, longitude: -122.4 });
+    assert.ok(html.includes('AT&amp;T / Quantum Fiber'));
+    assert.ok(!html.includes('AT&amp;amp;T'));
+});

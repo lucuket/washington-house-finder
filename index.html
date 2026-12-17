@@ -1234,7 +1234,7 @@
                     <h3>Smart Shortlist Score Formula</h3>
                     <p>Customize the weights used to calculate the transparent property match score (0-100) based strictly on real listing attributes.</p>
                 </div>
-                <button class="modal-close-icon" id="btn-close-scoring">&times;</button>
+                <button class="modal-close-icon" id="btn-close-scoring" aria-label="Close Smart Score settings">&times;</button>
             </div>
 
             <div class="modal-body scoring-weights-body">
@@ -1316,8 +1316,11 @@
                 </div>
 
                 <div class="scoring-actions">
-                    <button class="btn btn-secondary btn-sm" id="btn-reset-weights">Reset to Defaults</button>
-                    <button class="btn btn-primary btn-sm" id="btn-save-weights">Apply &amp; Rescore</button>
+                    <span class="scoring-total">Total weight: <strong class="mono" id="scoring-total-val">100%</strong></span>
+                    <div class="scoring-actions-btns">
+                        <button class="btn btn-secondary btn-sm" id="btn-reset-weights">Reset to Defaults</button>
+                        <button class="btn btn-primary btn-sm" id="btn-save-weights">Apply &amp; Rescore</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1379,7 +1382,7 @@
                     <h3>Monthly Mortgage &amp; Cost Estimator</h3>
                     <p id="calc-prop-address">Estimated payment calculation</p>
                 </div>
-                <button class="modal-close-icon" id="btn-close-mortgage">&times;</button>
+                <button class="modal-close-icon" id="btn-close-mortgage" aria-label="Close Mortgage Estimator">&times;</button>
             </div>
 
             <div class="modal-body mortgage-calculator-grid">
@@ -1483,7 +1486,7 @@
     <!-- ================================================================= -->
     <div class="modal-backdrop hidden" id="photo-lightbox-modal" role="dialog" aria-modal="true" aria-label="Photo Lightbox">
         <div class="lightbox-container">
-            <button class="lightbox-close-btn" id="btn-close-lightbox" title="Close Lightbox (Esc)">&times;</button>
+            <button class="lightbox-close-btn" id="btn-close-lightbox" title="Close Lightbox (Esc)" aria-label="Close photo lightbox">&times;</button>
 
             <div class="lightbox-header-info">
                 <div class="l-info-main">
@@ -1526,7 +1529,7 @@
                         <h3>Live Washington MLS Scraper</h3>
                         <p>Scan active for-sale listings through the optional local Python backend.</p>
                 </div>
-                <button class="modal-close-icon" id="btn-close-scraper">&times;</button>
+                <button class="modal-close-icon" id="btn-close-scraper" aria-label="Close live scraper">&times;</button>
             </div>
 
             <div class="modal-body scraper-body">
@@ -1604,6 +1607,23 @@
             <button id="tour-next" aria-label="Next home">→</button>
         </footer>
     </dialog>
+    <div id="shortcuts-popover" popover class="shortcuts-popover" role="dialog" aria-label="Keyboard shortcuts">
+        <div class="shortcuts-popover-head">
+            <strong>Keyboard Shortcuts</strong>
+            <button type="button" popovertarget="shortcuts-popover" popovertargetaction="hide" aria-label="Close keyboard shortcuts">&times;</button>
+        </div>
+        <dl class="shortcuts-list">
+            <div><dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>Command palette</dd></div>
+            <div><dt><kbd>/</kbd></dt><dd>Focus search</dd></div>
+            <div><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Switch views (Split, Listings, Map, Deals, Analytics, Odd)</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd>Start Tour homes</dd></div>
+            <div><dt><kbd>F</kbd></dt><dd>Toggle Shortlist (or save open home)</dd></div>
+            <div><dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>Next / previous home in drawer</dd></div>
+            <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Previous / next photo</dd></div>
+            <div><dt><kbd>C</kbd></dt><dd>Compare open home</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Close active panel or dialog</dd></div>
+        </dl>
+    </div>
     <script defer src="tour.js?v=20261212"></script>
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="vendor/markercluster/leaflet.markercluster.js"></script>
