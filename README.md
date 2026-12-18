@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 24
+- **Snapshots tracked:** 25
 - **Date range:** 2026-08-15 → 2026-12-18
-- **Last updated:** 2026-12-18T21:24:29.687Z
+- **Last updated:** 2026-12-18T21:29:32.358Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -37,6 +37,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 22 | 2026-12-18 | [`d698c3c`](https://github.com/lucuket/washington-house-finder/commit/d698c3c2a457fd8072dbca58b742ff8aef377385) | Compact drawer provider table and collapse partial-coverage cell rows | Desktop Light, Mobile |
 | 23 | 2026-12-18 | [`5c6e367`](https://github.com/lucuket/washington-house-finder/commit/5c6e36710178436d5f46cafe7457c8a4090ddc73) | Simplify internet summaries and expand neighborhood provider details on demand | Desktop Light, Mobile |
 | 24 | 2026-12-18 | [`0b389ef`](https://github.com/lucuket/washington-house-finder/commit/0b389ef66e69a74ecb4304f4a47cfa0a6d42ab2e) | Add offline WA 2020 Census Block broadband precision and 50%+ fiber headlines | Desktop Light, Mobile |
+| 25 | 2026-12-18 | [`a115c4c`](https://github.com/lucuket/washington-house-finder/commit/a115c4cbbcf8d7ffa89a317f6cf299b53443a7a4) | Add automated monthly GitHub Actions FCC BDC refresh workflow | Desktop Light, Mobile |
 
 ---
 
@@ -358,5 +359,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-18_0b389ef/mobile-light.jpg" alt="0b389ef Mobile Light" width="320" />
+
+</details>
+
+## 25. Add automated monthly GitHub Actions FCC BDC refresh workflow
+
+**Date:** 2026-12-18 · **Commit:** [`a115c4c`](https://github.com/lucuket/washington-house-finder/commit/a115c4cbbcf8d7ffa89a317f6cf299b53443a7a4) — Add automated monthly GitHub Actions FCC BDC refresh workflow
+
+![a115c4c Desktop Light](screenshots/2026-12-18_a115c4c/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-18_a115c4c/mobile-light.jpg" alt="a115c4c Mobile Light" width="320" />
 
 </details>

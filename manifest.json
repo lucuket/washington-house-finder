@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T21:24:29.687Z",
+  "updatedAt": "2026-12-18T21:29:32.358Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -295,6 +295,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-18_0b389ef/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-18_0b389ef/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "a115c4c",
+      "fullSha": "a115c4cbbcf8d7ffa89a317f6cf299b53443a7a4",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18T15:28:43-06:00",
+      "subject": "Add automated monthly GitHub Actions FCC BDC refresh workflow",
+      "label": "Add automated monthly GitHub Actions FCC BDC refresh workflow",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-18_a115c4c/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-18_a115c4c/mobile-light.jpg"
       }
     }
   ]
