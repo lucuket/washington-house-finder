@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 20
+- **Snapshots tracked:** 21
 - **Date range:** 2026-08-15 → 2026-12-18
-- **Last updated:** 2026-12-18T20:52:49.763Z
+- **Last updated:** 2026-12-18T21:01:28.357Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -33,6 +33,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 18 | 2026-12-17 | [`b7a508c`](https://github.com/lucuket/washington-house-finder/commit/b7a508ccf471e619420c9e9a2f16c1a67520a7f1) | Fix Saved Searches overlay stacking and document dark mode deprecation | Desktop Light, Mobile |
 | 19 | 2026-12-18 | [`0e25a6b`](https://github.com/lucuket/washington-house-finder/commit/0e25a6bb38e8d1c275234b3e1fef9f64456c1129) | Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap | Desktop Light, Mobile |
 | 20 | 2026-12-18 | [`5fa938b`](https://github.com/lucuket/washington-house-finder/commit/5fa938b5729afc2e83664fcb777e4de9be05cbf9) | Optimize photo switching and import official WA FCC 2026-06-30 broadband data | Desktop Light, Mobile |
+| 21 | 2026-12-18 | [`4dd13fa`](https://github.com/lucuket/washington-house-finder/commit/4dd13fa3ef9159a9bc8bbc35263c29a19b4d0376) | Use modal FCC speeds, any-fiber union percentages, and coverage-tiered badges | Desktop Light, Mobile |
 
 ---
 
@@ -302,5 +303,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-18_5fa938b/mobile-light.jpg" alt="5fa938b Mobile Light" width="320" />
+
+</details>
+
+## 21. Use modal FCC speeds, any-fiber union percentages, and coverage-tiered badges
+
+**Date:** 2026-12-18 · **Commit:** [`4dd13fa`](https://github.com/lucuket/washington-house-finder/commit/4dd13fa3ef9159a9bc8bbc35263c29a19b4d0376) — Use modal FCC speeds, any-fiber union percentages, and coverage-tiered badges
+
+![4dd13fa Desktop Light](screenshots/2026-12-18_4dd13fa/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-18_4dd13fa/mobile-light.jpg" alt="4dd13fa Mobile Light" width="320" />
 
 </details>

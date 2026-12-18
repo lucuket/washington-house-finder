@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T20:52:49.763Z",
+  "updatedAt": "2026-12-18T21:01:28.357Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -247,6 +247,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-18_5fa938b/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-18_5fa938b/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "4dd13fa",
+      "fullSha": "4dd13fa3ef9159a9bc8bbc35263c29a19b4d0376",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18T15:00:47-06:00",
+      "subject": "Use modal FCC speeds, any-fiber union percentages, and coverage-tiered badges",
+      "label": "Use modal FCC speeds, any-fiber union percentages, and coverage-tiered badges",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-18_4dd13fa/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-18_4dd13fa/mobile-light.jpg"
       }
     }
   ]
