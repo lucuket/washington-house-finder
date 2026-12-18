@@ -3054,9 +3054,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateDrawerScore(prop) {
         const score = computeSmartScore(prop);
         drawerScoreVal.textContent = score.total;
-        drawerScoreBars.innerHTML = Object.values(score.factors).map(f => `
+        const factors = Object.values(score.factors);
+        const totalWeight = factors.reduce((sum, factor) => sum + factor.weight, 0);
+        drawerScoreBars.innerHTML = factors.map(f => `
             <div class="score-factor-row">
-                <span>${f.label} <small class="mono">(${f.weight}%)</small></span>
+                <span>${f.label} <small class="mono">(${Math.round(f.weight * 1000 / totalWeight) / 10}%)</small></span>
                 <span class="score-factor-bar" aria-hidden="true"><span style="width:${f.score}%"></span></span>
                 <strong class="mono">${f.score}/100</strong>
             </div>`).join('');
@@ -3934,7 +3936,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const total = Object.keys(DEFAULT_SCORE_WEIGHTS).reduce((sum, key) => sum + (parseInt(document.getElementById(`w-${key}`)?.value, 10) || 0), 0);
         const totalEl = document.getElementById('scoring-total-val');
         if (totalEl) {
-            totalEl.textContent = `${total}%`;
+            totalEl.textContent = String(total);
             totalEl.classList.toggle('is-zero', total === 0);
         }
         return total;
@@ -3945,7 +3947,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const el = document.getElementById(`w-${key}`);
             const valEl = document.getElementById(`w-${key}-val`);
             if (el) el.value = weights[key];
-            if (valEl) valEl.textContent = `${weights[key]}%`;
+            if (el && valEl) valEl.textContent = el.value;
         }
         updateScoringTotal();
     }
@@ -3964,7 +3966,7 @@ document.addEventListener('DOMContentLoaded', () => {
             total += next[key];
         }
         if (total <= 0) {
-            showToast('Set at least one Smart Score weight above 0%.', 'error');
+            showToast('Set at least one Smart Score weight above zero.', 'error');
             return;
         }
         scoreWeights = next;
@@ -5336,7 +5338,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const valEl = document.getElementById(`w-${key}-val`);
             if (el && valEl) {
                 el.addEventListener('input', () => {
-                    valEl.textContent = `${el.value}%`;
+                    valEl.textContent = el.value;
                     updateScoringTotal();
                 });
             }

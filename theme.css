@@ -129,39 +129,39 @@
     --masthead: #1b2423;
     --nav-accent: #f0b27a;
 
-    /* Canvas & Surfaces (Clean Obsidian & Neutral Charcoal Elevation Ramp) */
-    --bg-page: #101213;
-    --bg-surface: #171a1c;
-    --bg-surface-secondary: #1f2326;
-    --bg-surface-tertiary: #292f33;
-    --bg-elevated: #22272a;
+    /* Pine-tinted surfaces echo the shoreline in the night illustration. */
+    --bg-page: #101819;
+    --bg-surface: #1b2526;
+    --bg-surface-secondary: #232f30;
+    --bg-surface-tertiary: #304040;
+    --bg-elevated: #263435;
     --bg-backdrop: rgba(6, 8, 10, 0.72);
 
     /* Crisp Hairline Borders */
-    --border-subtle: #272d31;
-    --border-medium: #363e44;
-    --border-strong: #525e66;
-    --border-focus: #4fd1a5;
+    --border-subtle: #304041;
+    --border-medium: #425354;
+    --border-strong: #6c8180;
+    --border-focus: #99d9c5;
 
     /* Typography Ink (Warm Alabaster & Neutral Stone) */
-    --text-primary: #f2f3f0;
-    --text-secondary: #bec6cb;
-    --text-muted: #939da4;
+    --text-primary: #f5f2e9;
+    --text-secondary: #c9d4d0;
+    --text-muted: #a2b4b2;
     --text-inverse: #101213;
 
     /* Primary Brand & Interactive Accent (Refined PNW Evergreen) */
-    --action-primary: #1a7a64;
-    --brand-primary: #4fd1a5;
-    --brand-primary-hover: #218f76;
-    --brand-primary-light: #1c3a32;
-    --brand-primary-subtle: #152823;
+    --action-primary: #296e60;
+    --brand-primary: #91d2bd;
+    --brand-primary-hover: #317969;
+    --brand-primary-light: #355c53;
+    --brand-primary-subtle: #203b36;
     --brand-zillow-blue: #6cb0ff;
 
     /* Semantic Status Pairs (All ink/bg pairs verified >= 4.5:1 WCAG AA) */
     --positive-solid: #168a52;
     --positive-bg: #12261e;
     --positive-border: #234d3b;
-    --positive-ink: #6ee7b7;
+    --positive-ink: #9ad6b9;
 
     --warning-bg: #292114;
     --warning-border: #524020;
@@ -186,7 +186,7 @@
     --odd-ink: #e8c68a;
 
     /* Helper Accents */
-    --accent-emerald: #6ee7b7;
+    --accent-emerald: #9ad6b9;
     --accent-emerald-light: #12261e;
     --accent-emerald-border: #234d3b;
     --accent-amber: #f5c869;

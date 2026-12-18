@@ -35,9 +35,9 @@
     <link rel="preload" href="vendor/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
-    <link rel="stylesheet" href="theme.css?v=20261217-2">
-    <link rel="stylesheet" href="styles.css?v=20261217-2">
-    <link rel="stylesheet" href="tour.css?v=20261217-2">
+    <link rel="stylesheet" href="theme.css?v=20261217-3">
+    <link rel="stylesheet" href="styles.css?v=20261217-4">
+    <link rel="stylesheet" href="tour.css?v=20261217-3">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
@@ -547,7 +547,7 @@
                         </button>
 
                         <!-- Smart Score Weight Tuning -->
-                        <button class="btn btn-secondary btn-sm" id="btn-open-scoring" title="Configure Smart Shortlist Scoring Formula">
+                        <button class="btn btn-secondary btn-sm" id="btn-open-scoring" aria-label="Adjust Smart Score weights" title="Adjust Smart Score weights">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M12 20V10M18 20V4M6 20v-4"></path>
                             </svg>
@@ -909,7 +909,7 @@
                 <!-- Gallery Carousel -->
                 <div class="drawer-gallery-stage" id="drawer-photos">
                     <div class="gallery-image-wrapper">
-                        <img src="" alt="Property" id="drawer-active-img" class="drawer-main-img">
+                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Property" id="drawer-active-img" class="drawer-main-img">
                         <button class="gallery-arrow-btn prev" id="btn-drawer-img-prev" title="Previous Image (Left Arrow)">‹</button>
                         <button class="gallery-arrow-btn next" id="btn-drawer-img-next" title="Next Image (Right Arrow)">›</button>
                         <div class="gallery-counter-badge mono">
@@ -1050,7 +1050,7 @@
                         <div class="score-badge-large mono" id="drawer-score-val">85</div>
                         <div class="score-title-block">
                             <strong>Smart Shortlist Score</strong>
-                            <span class="score-explain-text" id="drawer-score-summary">Evaluated across 7 market value factors</span>
+                            <span class="score-explain-text" id="drawer-score-summary">Weights show each factor’s share of the score</span>
                         </div>
                     </div>
                     <div class="score-breakdown-bars" id="drawer-score-bars">
@@ -1235,8 +1235,8 @@
         <div class="modal-box modal-md">
             <div class="modal-header">
                 <div class="modal-header-info">
-                    <h3>Smart Shortlist Score Formula</h3>
-                    <p>Customize the weights used to calculate the transparent property match score (0-100) based strictly on real listing attributes.</p>
+                    <h3>Smart Shortlist weights</h3>
+                    <p>Give more weight to what matters most. We divide by the total weight to score each home out of 100.</p>
                 </div>
                 <button class="modal-close-icon" id="btn-close-scoring" aria-label="Close Smart Score settings">&times;</button>
             </div>
@@ -1244,87 +1244,87 @@
             <div class="modal-body scoring-weights-body">
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Price / SqFt Value</strong>
-                        <span>Bonus for $/sqft below city median</span>
+                        <strong>Price per sq ft</strong>
+                        <span>Lower prices relative to the local median</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-ppsqft" aria-label="Price per square foot weight" min="0" max="50" step="5" value="30">
-                        <span class="mono" id="w-ppsqft-val">30%</span>
+                        <span class="mono" id="w-ppsqft-val">30</span>
                     </div>
                 </div>
 
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Living Area Size</strong>
-                        <span>Higher score for larger living square footage</span>
+                        <strong>Living area</strong>
+                        <span>More space, up to 2,500 sq ft</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-sqft" aria-label="Living area weight" min="0" max="50" step="5" value="15">
-                        <span class="mono" id="w-sqft-val">15%</span>
+                        <span class="mono" id="w-sqft-val">15</span>
                     </div>
                 </div>
 
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Lot Size</strong>
-                        <span>Bonus for larger lot area (&gt; 7,000 sqft)</span>
+                        <strong>Lot size</strong>
+                        <span>More land, up to 20,000 sq ft</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-lot" aria-label="Lot size weight" min="0" max="50" step="5" value="15">
-                        <span class="mono" id="w-lot-val">15%</span>
+                        <span class="mono" id="w-lot-val">15</span>
                     </div>
                 </div>
 
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Garage Capacity</strong>
-                        <span>Bonus for 2+ and 3+ car workshops</span>
+                        <strong>Garage spaces</strong>
+                        <span>Two spaces score 75, three or more score 100</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-garage" aria-label="Garage weight" min="0" max="50" step="5" value="10">
-                        <span class="mono" id="w-garage-val">10%</span>
+                        <span class="mono" id="w-garage-val">10</span>
                     </div>
                 </div>
 
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Newer Construction</strong>
-                        <span>Higher score for homes built post-2000</span>
+                        <strong>Year built</strong>
+                        <span>Newer homes score higher</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-year" aria-label="Year built weight" min="0" max="50" step="5" value="10">
-                        <span class="mono" id="w-year-val">10%</span>
+                        <span class="mono" id="w-year-val">10</span>
                     </div>
                 </div>
 
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Low / Zero HOA</strong>
-                        <span>Bonus for $0 or low monthly HOA fees</span>
+                        <strong>HOA fees</strong>
+                        <span>Lower monthly fees score higher</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-hoa" aria-label="HOA weight" min="0" max="50" step="5" value="10">
-                        <span class="mono" id="w-hoa-val">10%</span>
+                        <span class="mono" id="w-hoa-val">10</span>
                     </div>
                 </div>
 
                 <div class="weight-control-row">
                     <div class="wc-label-block">
-                        <strong>Personal Star Rating</strong>
-                        <span>Prioritize homes you've personally rated 4-5 stars</span>
+                        <strong>Your rating</strong>
+                        <span>Unrated homes score 50 out of 100</span>
                     </div>
                     <div class="wc-slider-block">
                         <input type="range" id="w-rating" aria-label="Personal rating weight" min="0" max="50" step="5" value="10">
-                        <span class="mono" id="w-rating-val">10%</span>
+                        <span class="mono" id="w-rating-val">10</span>
                     </div>
                 </div>
+            </div>
 
-                <div class="scoring-actions">
-                    <span class="scoring-total">Total weight: <strong class="mono" id="scoring-total-val">100%</strong></span>
-                    <div class="scoring-actions-btns">
-                        <button class="btn btn-secondary btn-sm" id="btn-reset-weights">Reset to Defaults</button>
-                        <button class="btn btn-primary btn-sm" id="btn-save-weights">Apply &amp; Rescore</button>
-                    </div>
+            <div class="scoring-actions">
+                <span class="scoring-total">Total weight: <strong class="mono" id="scoring-total-val">100</strong></span>
+                <div class="scoring-actions-btns">
+                    <button class="btn btn-secondary btn-sm" id="btn-reset-weights">Reset weights</button>
+                    <button class="btn btn-primary btn-sm" id="btn-save-weights">Apply weights</button>
                 </div>
             </div>
         </div>
@@ -1509,7 +1509,7 @@
             <div class="lightbox-stage">
                 <button class="stage-nav-btn prev" id="btn-lightbox-prev" title="Previous Image (Left Arrow)">‹</button>
                 <div class="stage-image-wrapper">
-                    <img src="" alt="Property View" id="lightbox-active-img">
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Property View" id="lightbox-active-img">
                     <div class="lightbox-counter-pill mono">
                         <span id="lightbox-current-num">1</span> / <span id="lightbox-total-num">1</span>
                     </div>
@@ -1578,7 +1578,7 @@
             <button id="tour-compare" aria-pressed="false" title="Add to comparison (C)">＋ Compare</button>
         </header>
         <div class="tour-photo">
-            <img id="tour-image" alt="">
+            <img id="tour-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="">
             <span id="tour-count"></span>
             <button id="tour-fit" aria-pressed="false" title="Toggle full photo (I)">Fit photo</button>
             <button id="tour-left" aria-label="Previous photo">‹</button>
@@ -1636,6 +1636,6 @@
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261217"></script>
     <script defer src="internet.js?v=20261217"></script>
-    <script defer src="app.js?v=20261217-2" data-listings-fallback="data.js?v=20261217"></script>
+    <script defer src="app.js?v=20261217-3" data-listings-fallback="data.js?v=20261217"></script>
 </body>
 </html>
