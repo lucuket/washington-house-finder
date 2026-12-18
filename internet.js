@@ -160,21 +160,76 @@ const Internet = (() => {
             techRank(a) - techRank(b) ||
             (b.download_mbps || 0) - (a.download_mbps || 0)
         );
-        for (const row of orderedRows) {
+        const makeRow = row => {
             const line = document.createElement('div');
-            const url = Object.hasOwn(portals,row.name) && portals[row.name];
+            line.className = 'pr-row';
+            const left = document.createElement('span');
+            left.className = 'pr-main';
+            const url = Object.hasOwn(portals, row.name) && portals[row.name];
             const name = document.createElement(url ? 'a' : 'strong');
-            if (url) { name.href=url; name.target='_blank'; name.rel='noopener noreferrer'; }
+            if (url) { name.href = url; name.target = '_blank'; name.rel = 'noopener noreferrer'; }
             name.textContent = row.name + (url ? ' ↗' : '');
+            const tech = document.createElement('small');
+            tech.className = 'pr-tech';
+            tech.textContent = row.technology === 'Fixed Wireless' ? 'Fixed WL' : row.technology;
+            if (row.technology === 'Fixed Wireless') tech.title = 'Fixed Wireless';
+            left.append(name, tech);
+
+            const cov = document.createElement('span');
+            cov.className = 'pr-cov mono';
+            if (row.servedPct != null && row.totalLocs) {
+                cov.textContent = `${row.servedPct}%`;
+                cov.title = `${row.servedLocs} of ${row.totalLocs} FCC cell locations`;
+                if (row.servedPct < 20) cov.classList.add('pr-cov-trace');
+                else if (row.servedPct < 50) cov.classList.add('pr-cov-partial');
+            } else {
+                cov.textContent = '—';
+                cov.title = [row.source, row.day].filter(Boolean).join(' · ') || 'Cell share unknown';
+            }
+
             const rate = document.createElement('span');
-            rate.textContent = row.technology.includes(',') ? 'Mixed technologies' :
-                row.download_mbps || row.upload_mbps ? (row.download_mbps || '?').toLocaleString()+' ↓ / '+(row.upload_mbps || '?').toLocaleString()+' ↑ Mbps' : 'Speed unknown';
-            const detail = document.createElement('small');
-            const locText = row.servedLocs != null && row.totalLocs ? `${row.servedPct}% of cell (${row.servedLocs}/${row.totalLocs})` : '';
-            const maxText = row.max_download_mbps ? `up to ${row.max_download_mbps.toLocaleString()}/${(row.max_upload_mbps ?? '?').toLocaleString()}` : '';
-            detail.textContent = [row.technology, row.source, row.day, locText, maxText].filter(Boolean).join(' · ');
-            line.append(name,rate,detail);
-            list.append(line);
+            rate.className = 'pr-speed mono';
+            rate.textContent = row.technology.includes(',') ? 'Mixed' :
+                row.download_mbps || row.upload_mbps ? `${(row.download_mbps || '?').toLocaleString()}↓ / ${(row.upload_mbps || '?').toLocaleString()}↑` : 'Unknown';
+            const tips = [
+                row.technology,
+                row.source && row.day ? `${row.source} ${row.day}` : (row.source || row.day),
+                row.servedLocs != null && row.totalLocs ? `${row.servedLocs}/${row.totalLocs} cell locs` : '',
+                row.max_download_mbps ? `up to ${row.max_download_mbps.toLocaleString()}/${(row.max_upload_mbps ?? '?').toLocaleString()} Mbps` : ''
+            ].filter(Boolean);
+            rate.title = tips.join(' · ');
+            line.title = tips.join(' · ');
+            line.append(left, cov, rate);
+            return line;
+        };
+
+        const hasPct = orderedRows.some(r => r.servedPct != null);
+        let primary = orderedRows;
+        let secondary = [];
+        if (hasPct) {
+            primary = orderedRows.filter(r => r.servedPct == null || r.servedPct >= 50);
+            secondary = orderedRows.filter(r => r.servedPct != null && r.servedPct < 50);
+            if (!primary.length) {
+                primary = orderedRows.slice(0, 3);
+                secondary = orderedRows.slice(3);
+            }
+        }
+        if (primary.length) {
+            const head = document.createElement('div');
+            head.className = 'pr-head';
+            head.innerHTML = '<span>Provider</span><span>Cell</span><span>Typical Mbps</span>';
+            list.append(head);
+            for (const row of primary) list.append(makeRow(row));
+        }
+        if (secondary.length) {
+            const more = document.createElement('details');
+            more.className = 'pr-more';
+            const sum = document.createElement('summary');
+            const label = secondary.length === 1 ? '1 partial/edge provider (<50% of cell)' : `${secondary.length} partial/edge providers (<50% of cell)`;
+            sum.textContent = label;
+            more.append(sum);
+            for (const row of secondary) more.append(makeRow(row));
+            list.append(more);
         }
         const portalRank = row => {
             if (row.servedPct != null) {

@@ -4195,9 +4195,75 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     border-radius: 6px; border: 1px solid var(--border-medium); color: var(--text-primary); background: var(--bg-surface); font-size: 16px;
 }
 .net-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 10px; }
-#provider-reports > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; overflow-wrap: anywhere; }
-#provider-reports small { grid-column: 1/-1; color: var(--text-muted); font-size: 12px; }
-#provider-reports a { color: var(--brand-primary); font-weight: 700; }
+#provider-reports { margin: 8px 0 6px; border-top: 1px solid var(--border-subtle); }
+#provider-reports .pr-head,
+#provider-reports .pr-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px minmax(88px, auto);
+    align-items: baseline;
+    gap: 0 8px;
+}
+#provider-reports .pr-head {
+    padding: 5px 0 3px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+}
+#provider-reports .pr-head span:nth-child(2),
+#provider-reports .pr-head span:nth-child(3) { text-align: right; }
+#provider-reports .pr-row {
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 12px;
+    line-height: 1.3;
+}
+#provider-reports .pr-main {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+#provider-reports .pr-main a,
+#provider-reports .pr-main strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#provider-reports .pr-tech {
+    color: var(--text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+#provider-reports .pr-cov {
+    text-align: right;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+#provider-reports .pr-cov-partial { color: var(--warning-ink); font-weight: 600; }
+#provider-reports .pr-cov-trace { color: var(--text-muted); }
+#provider-reports .pr-speed {
+    text-align: right;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+#provider-reports .pr-more summary {
+    cursor: pointer;
+    padding: 6px 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    list-style-position: inside;
+    border-bottom: 1px solid var(--border-subtle);
+}
+#provider-reports .pr-more summary:hover { color: var(--brand-primary); }
+#provider-reports .pr-more[open] summary { border-bottom-style: dashed; }
+#provider-reports a { color: var(--brand-primary); font-weight: 600; }
 #net-form, #net-info, #more-facts p { margin: 10px 0; }
 #recent-events { color: var(--text-primary); line-height: 1.9; }
 #net-form .btn { min-height: 44px; }
