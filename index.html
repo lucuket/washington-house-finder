@@ -17,6 +17,7 @@
 
     <!-- Image CDN hints (largest above-the-fold payloads) -->
     <link rel="preconnect" href="https://ap.rdcpix.com">
+    <link rel="preconnect" href="https://nh.rdcpix.com">
 
     <!-- Leaflet.js CSS for Interactive GIS Mapping -->
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
@@ -869,7 +870,7 @@
                 <!-- Gallery Carousel -->
                 <div class="drawer-gallery-stage" id="drawer-photos">
                     <div class="gallery-image-wrapper">
-                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Property" id="drawer-active-img" class="drawer-main-img">
+                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Property" id="drawer-active-img" class="drawer-main-img" fetchpriority="high" decoding="async">
                         <button class="gallery-arrow-btn prev" id="btn-drawer-img-prev" title="Previous Image (Left Arrow)">‹</button>
                         <button class="gallery-arrow-btn next" id="btn-drawer-img-next" title="Next Image (Right Arrow)">›</button>
                         <div class="gallery-counter-badge mono">
@@ -1469,7 +1470,7 @@
             <div class="lightbox-stage">
                 <button class="stage-nav-btn prev" id="btn-lightbox-prev" title="Previous Image (Left Arrow)">‹</button>
                 <div class="stage-image-wrapper">
-                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Property View" id="lightbox-active-img">
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Property View" id="lightbox-active-img" fetchpriority="high" decoding="async">
                     <div class="lightbox-counter-pill mono">
                         <span id="lightbox-current-num">1</span> / <span id="lightbox-total-num">1</span>
                     </div>
@@ -1538,7 +1539,7 @@
             <button id="tour-compare" aria-pressed="false" title="Add to comparison (C)">＋ Compare</button>
         </header>
         <div class="tour-photo">
-            <img id="tour-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="">
+            <img id="tour-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="" fetchpriority="high" decoding="async">
             <span id="tour-count"></span>
             <button id="tour-fit" aria-pressed="false" title="Toggle full photo (I)">Fit photo</button>
             <button id="tour-left" aria-label="Previous photo">‹</button>
@@ -1624,14 +1625,14 @@
             </form>
         </div>
     </div>
-    <script defer src="tour.js?v=20261217"></script>
+    <script defer src="tour.js?v=20261218-3"></script>
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="vendor/markercluster/leaflet.markercluster.js"></script>
 
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261217"></script>
-    <script defer src="internet.js?v=20261217"></script>
-    <script defer src="app.js?v=20261218-1" data-listings-fallback="data.js?v=20261217"></script>
+    <script defer src="internet.js?v=20261218-5"></script>
+    <script defer src="app.js?v=20261218-5" data-listings-fallback="data.js?v=20261217"></script>
 </body>
 </html>

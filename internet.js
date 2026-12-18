@@ -27,18 +27,31 @@ const Internet = (() => {
         providerNames = new Set();
         for (const [key, [hex,...location]] of Object.entries(data.lookup || {})) {
             const providers = [];
-            function add([name,technology,download_mbps,upload_mbps], source, day) {
-                providers.push({name,technology,download_mbps,upload_mbps,source,day});
+            const fccRows = data.fcc?.[hex] || [];
+            const locMeta = data.fcc_locs?.[hex];
+            const totalLocs = locMeta?.[0] || null;
+            const servedList = locMeta?.[1] || [];
+            function add([name,technology,download_mbps,upload_mbps], source, day, servedLocs = null) {
+                providers.push({name,technology,download_mbps,upload_mbps,source,day,servedLocs,totalLocs: servedLocs != null ? totalLocs : null});
                 providerNames.add(name);
             }
-            for (const name of data.fiber[hex] || []) add([name,'Fiber',null,null], 'FCC fiber', data.fiber_date);
-            for (const row of data.fcc[hex] || []) add(row,'FCC',data.fcc_date);
-            for (const row of data.isp[hex] || []) add(row,'ISPMap',data.isp_date);
+            if (fccRows.length) {
+                // Direct official FCC BDC supersedes speedless fiber footprint and older ISPMap rows for this cell.
+                fccRows.forEach((row, i) => add(row, 'FCC', data.fcc_date, servedList[i] ?? null));
+            } else {
+                for (const name of data.fiber?.[hex] || []) add([name,'Fiber',null,null], 'FCC fiber', data.fiber_date);
+                for (const row of data.isp?.[hex] || []) add(row,'ISPMap',data.isp_date);
+            }
             if (providers.length) cache.set(key, {location, providers, location_method: !location[3]});
         }
         providersDirty = true;
+        const dates = [
+            data.fiber_date && 'Fiber footprint ' + data.fiber_date,
+            data.fcc_date && 'FCC fixed ' + data.fcc_date,
+            data.isp_date && 'ISPMap ' + data.isp_date
+        ].filter(Boolean);
         byId('net-info').textContent = data.lookup
-            ? 'Fiber footprint ' + data.fiber_date + ' · ISPMap ' + data.isp_date + '. Missing speeds are unknown.'
+            ? (dates.length ? dates.join(' · ') + '. ' : '') + 'Missing speeds are unknown.'
             : 'Neighborhood reports unavailable.';
     }
 
@@ -110,9 +123,12 @@ const Internet = (() => {
 
     const portals = {
         'Ziply Fiber':'https://ziplyfiber.com/', Xfinity:'https://www.xfinity.com/',
-        'Quantum Fiber':'https://www.quantumfiber.com/', 'AT&T / Quantum Fiber':'https://www.att.com/internet/fiber/',
+        'Quantum Fiber':'https://www.quantumfiber.com/', 'AT&T':'https://www.att.com/internet/', 'AT&T / Quantum Fiber':'https://www.att.com/internet/fiber/',
         'Astound Broadband':'https://www.astound.com/check-for-service/', Spectrum:'https://www.spectrum.com/',
-        'TDS Telecom':'https://tdstelecom.com/', CenturyLink:'https://www.centurylink.com/'
+        'TDS Telecom':'https://tdstelecom.com/', CenturyLink:'https://www.centurylink.com/',
+        Lightcurve:'https://www.golightcurve.com/', 'T-Mobile':'https://www.t-mobile.com/home-internet',
+        Verizon:'https://www.verizon.com/home/internet/', Starlink:'https://www.starlink.com/',
+        HughesNet:'https://www.hughesnet.com/', 'Viasat Inc':'https://www.viasat.com/'
     };
     function render(p) {
         const rows = nearby(p)?.providers || [];
@@ -131,11 +147,14 @@ const Internet = (() => {
             rate.textContent = row.technology.includes(',') ? 'Mixed technologies' :
                 row.download_mbps || row.upload_mbps ? (row.download_mbps || '?')+' ↓ / '+(row.upload_mbps || '?')+' ↑ Mbps' : 'Speed unknown';
             const detail = document.createElement('small');
-            detail.textContent = row.technology+' · '+row.source+' · '+row.day;
+            const locText = row.servedLocs != null && row.totalLocs ? `${row.servedLocs}/${row.totalLocs} cell locs` : '';
+            detail.textContent = [row.technology, row.source, row.day, locText].filter(Boolean).join(' · ');
             line.append(name,rate,detail);
             list.append(line);
         }
-        const portal = rows.find(row=>Object.hasOwn(portals,row.name));
+        const techRank = row => row.technology === 'Fiber' ? 0 : row.technology === 'Cable' ? 1 : row.technology === 'Fixed Wireless' ? 2 : row.technology === 'DSL' ? 3 : 4;
+        const portal = rows.filter(row=>Object.hasOwn(portals,row.name))
+            .sort((a,b) => techRank(a) - techRank(b) || (b.download_mbps || 0) - (a.download_mbps || 0))[0];
         const btn = byId('btn-verify-carrier');
         btn.classList.toggle('hidden',!portal);
         if (portal) {

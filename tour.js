@@ -125,6 +125,14 @@ function createHomeTour(app) {
         showBenchmark(p);
         showActions();
         showReel();
+        for (const offset of [1, -1]) {
+            const neighbor = homes[index + offset];
+            if (neighbor?.photos?.length) {
+                const startIdx = app.currentPhoto(neighbor.id);
+                const preview = neighbor.photos[startIdx] || neighbor.photos[0];
+                if (preview) app.preloadPhoto(preview);
+            }
+        }
         dialog.querySelector('.tour-sheet').scrollTop = 0;
     }
 

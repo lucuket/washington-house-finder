@@ -1,8 +1,10 @@
 """Build residential H3 coverage locally. No property addresses leave the runner."""
 import argparse
 import csv
+import io
 import json
 import math
+import zipfile
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -12,8 +14,30 @@ from datastore import BASE_DIR, PROPERTIES_FILE, atomic_write_text
 OUTPUT = Path(BASE_DIR) / "data" / "coverage.json"
 ISPMAP_ARCHIVE = Path(BASE_DIR) / "data" / "ispmap_top_deals.json"
 FIBER_SOURCE = "https://roblevinson-cloud.github.io/Broadbandmap/wa_fiber_hex_map.html"
-TECH = {"10": "DSL", "40": "Cable", "50": "Fiber", "70": "Fixed Wireless",
-        "71": "Fixed Wireless", "72": "Fixed Wireless"}
+TECH = {"10": "DSL", "40": "Cable", "50": "Fiber", "61": "Satellite",
+        "70": "Fixed Wireless", "71": "Fixed Wireless", "72": "Fixed Wireless"}
+
+
+def _clean_speed(value):
+    num = float(value)
+    if not math.isfinite(num) or num <= 0:
+        return None
+    return int(num) if num.is_integer() else round(num, 2)
+
+
+def _iter_csv_rows(paths):
+    for path in paths:
+        p = Path(path)
+        if p.suffix.lower() == ".zip":
+            with zipfile.ZipFile(p) as zf:
+                csv_names = [name for name in zf.namelist() if name.lower().endswith(".csv")]
+                for name in csv_names:
+                    with zf.open(name) as raw:
+                        text = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
+                        yield from csv.DictReader(text)
+        else:
+            with open(p, encoding="utf-8-sig", newline="") as source:
+                yield from csv.DictReader(source)
 
 
 def load(path):
@@ -56,6 +80,56 @@ def fiber_cells(html):
     if total != data["homes_passed"] or len(cells) < 15000:
         raise ValueError("Incomplete Washington fiber data")
     return str(vintage), cells
+
+
+def read_fcc_with_counts(rows, wanted):
+    """Aggregate FCC fixed availability CSVs by H3 cell.
+
+    Retains one highest-speed paired row per (cell, brand_name, tech) and
+    aggregate served/total location counts. Never stores any location_id.
+    """
+    best = {}  # (hex, brand, tech) -> (down, up)
+    served_locs = defaultdict(set)  # (hex, brand, tech) -> set[location_id]
+    cell_locs = defaultdict(set)  # hex -> set[location_id]
+    skipped_speeds = 0
+    matched_rows = 0
+    for row in rows:
+        key = row["h3_res8_id"]
+        if key not in wanted or row["business_residential_code"] not in ("R", "X"):
+            continue
+        tech = TECH.get(row["technology"])
+        if not tech:
+            continue
+        down = _clean_speed(row["max_advertised_download_speed"])
+        up = _clean_speed(row["max_advertised_upload_speed"])
+        if down is None or up is None:
+            skipped_speeds += 1
+            continue
+        matched_rows += 1
+        brand = (row["brand_name"] or "").strip()
+        if not brand:
+            continue
+        loc_id = row.get("location_id")
+        pair_key = (key, brand, tech)
+        prev = best.get(pair_key)
+        if prev is None or (down, up) > prev:
+            best[pair_key] = (down, up)
+        if loc_id:
+            served_locs[pair_key].add(loc_id)
+            cell_locs[key].add(loc_id)
+    by_hex = defaultdict(list)
+    for (hex_id, brand, tech), (down, up) in best.items():
+        by_hex[hex_id].append([brand, tech, down, up, len(served_locs[(hex_id, brand, tech)])])
+    fcc = {}
+    fcc_locs = {}
+    for hex_id in sorted(by_hex):
+        entries = sorted(by_hex[hex_id], key=lambda item: (item[0], item[1], -item[2], -item[3]))
+        fcc[hex_id] = [item[:4] for item in entries]
+        total = len(cell_locs[hex_id])
+        if total > 0:
+            fcc_locs[hex_id] = [total, [item[4] for item in entries]]
+    print(f"FCC rows matched: {matched_rows:,} | skipped invalid speeds: {skipped_speeds:,} | cells: {len(fcc):,}")
+    return fcc, fcc_locs
 
 
 def read_fcc(rows, wanted):
@@ -108,9 +182,15 @@ def build(homes, archive, prior, fiber=None, fcc=None):
     records = {k: [[p["name"], p["technology"], p["download_mbps"], p["upload_mbps"]]
                    for p in archived_cells[k]] for k in wanted if k in archived_cells}
     direct_date, direct = fcc or (prior.get("fcc_date"), prior.get("fcc", {}))
-    return dict(fiber_date=vintage, fiber_source=FIBER_SOURCE, fiber=fiber_matches,
-                isp_date=archive["fcc_data_as_of"], isp=records, fcc_date=direct_date,
-                fcc={k: direct[k] for k in wanted if k in direct}, lookup=lookup)
+    result = dict(fiber_date=vintage, fiber_source=FIBER_SOURCE, fiber=fiber_matches,
+                  isp_date=archive["fcc_data_as_of"], isp=records, fcc_date=direct_date,
+                  fcc={k: direct[k] for k in wanted if k in direct}, lookup=lookup)
+    prior_locs = prior.get("fcc_locs")
+    if prior_locs and not fcc:
+        kept_locs = {k: prior_locs[k] for k in wanted if k in prior_locs and k in result["fcc"]}
+        if kept_locs:
+            result["fcc_locs"] = kept_locs
+    return result
 
 
 def refresh(html=None, csv_files=None, vintage=None):
@@ -121,14 +201,14 @@ def refresh(html=None, csv_files=None, vintage=None):
         day = date.fromisoformat(vintage)
         if day > _utc_today() or vintage < (prior.get("fcc_date") or ""):
             raise ValueError("Invalid FCC vintage")
-        def rows():
-            for path in csv_files:
-                with open(path, encoding="utf-8-sig", newline="") as source:
-                    yield from csv.DictReader(source)
-        matches = read_fcc(rows(), {v[0] for v in data["lookup"].values()})
+        matches, counts = read_fcc_with_counts(_iter_csv_rows(csv_files), {v[0] for v in data["lookup"].values()})
         if not matches:
             raise ValueError("No residential matches in supplied files")
         data.update(fcc_date=vintage, fcc=matches)
+        if counts:
+            data["fcc_locs"] = counts
+        else:
+            data.pop("fcc_locs", None)
     keys = set(data["fiber"]) | set(data["isp"]) | set(data["fcc"])
     print("Location matches", len(data["lookup"]), "with providers",
           sum(v[0] in keys for v in data["lookup"].values()))

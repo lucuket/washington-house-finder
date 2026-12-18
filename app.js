@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Full-resolution URLs are still used in the detail drawer and lightbox.
     function thumbUrl(url, width = 600) {
         if (!url || typeof url !== 'string') return url;
-        if (url.indexOf('ap.rdcpix.com') !== -1) {
+        if (/(?:^|\/\/)(?:ap|nh)\.rdcpix\.com\//i.test(url)) {
             // This CDN encodes its actual size in the filename. Query-only
             // changes leave a 960px image unchanged, even for a 100px thumbnail.
             return url.replace(/w\d+_h\d+_x\d+(?=\.(?:webp|jpe?g|png))/i,
@@ -286,16 +286,48 @@ document.addEventListener('DOMContentLoaded', () => {
         return clean !== '#' ? clean : PHOTO_PLACEHOLDER;
     }
 
+    const PHOTO_PRELOAD_LIMIT = 24;
+    const photoPreloadCache = new Map();
+
+    function handleSafeImgError(event) {
+        const imgEl = event.currentTarget;
+        if (imgEl && !imgEl.dataset.fallback) {
+            imgEl.dataset.fallback = '1';
+            imgEl.src = PHOTO_PLACEHOLDER;
+        }
+    }
+
     function applySafeImgSrc(imgEl, url, width = 0) {
         if (!imgEl) return;
+        const nextSrc = safePhotoSrc(url, width);
+        if (imgEl.dataset.photoSrc === nextSrc && !imgEl.dataset.fallback) return;
         delete imgEl.dataset.fallback;
-        imgEl.onerror = () => {
-            if (!imgEl.dataset.fallback) {
-                imgEl.dataset.fallback = '1';
-                imgEl.src = PHOTO_PLACEHOLDER;
-            }
+        imgEl.dataset.photoSrc = nextSrc;
+        imgEl.onerror = handleSafeImgError;
+        imgEl.src = nextSrc;
+    }
+
+    function cachePreloadedPhoto(src, { priority = 'low', decode = true } = {}) {
+        if (!src || src === PHOTO_PLACEHOLDER || typeof Image !== 'function') return;
+        if (photoPreloadCache.has(src)) {
+            const existing = photoPreloadCache.get(src);
+            photoPreloadCache.delete(src);
+            photoPreloadCache.set(src, existing);
+            return;
+        }
+        const img = new Image();
+        img.decoding = 'async';
+        if ('fetchPriority' in img) img.fetchPriority = priority;
+        img.onerror = () => {
+            if (photoPreloadCache.get(src) === img) photoPreloadCache.delete(src);
         };
-        imgEl.src = safePhotoSrc(url, width);
+        img.src = src;
+        if (decode && typeof img.decode === 'function') img.decode().catch(() => {});
+        photoPreloadCache.set(src, img);
+        while (photoPreloadCache.size > PHOTO_PRELOAD_LIMIT) {
+            const oldestKey = photoPreloadCache.keys().next().value;
+            photoPreloadCache.delete(oldestKey);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1508,7 +1540,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const filePreview = window.location.protocol === 'file:';
         broadbandLoading = !filePreview;
         const broadbandRequest = filePreview ? Promise.resolve({}) : fetchJson('data/fcc_wa_broadband_by_city.json', 5000).catch(() => ({}));
-        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + dataVersionQuery, 10000).catch(() => ({}));
+        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + (dataVersionQuery ? dataVersionQuery + '-fcc' : '?v=20261218-fcc'), 15000).catch(() => ({}));
         // Coverage enriches the workstation, but a slow optional file must not
         // hold all listings behind its timeout. Refresh only the affected UI.
         const coverageRequest = Promise.all([broadbandRequest, nearbyRequest]).then(([city, nearby]) => {
@@ -2287,8 +2319,21 @@ document.addEventListener('DOMContentLoaded', () => {
         let swipe;
         cardsGrid.addEventListener('touchstart', event => {
             const card = event.target.closest('.card-img')?.closest('.property-card');
-            swipe = card && event.touches.length === 1 && card._listing.photos.length > 1
-                ? { id: card._listing.id, start: event.touches[0] } : null;
+            if (card && event.touches.length === 1 && card._listing.photos.length > 1) {
+                const prop = card._listing;
+                swipe = { id: prop.id, start: event.touches[0] };
+                preloadAdjacentPhoto(prop.photos, activePhotoIndices[prop.id] || 0, 600);
+            } else {
+                swipe = null;
+            }
+        }, { passive: true });
+        cardsGrid.addEventListener('pointerdown', event => {
+            const card = event.target.closest('.property-card');
+            if (!card || event.target.closest('.card-nav-arrow, .card-favorite-btn, .star, a, input, details, .compare-checkbox-label')) return;
+            const prop = card._listing;
+            const idx = activePhotoIndices[prop?.id] || 0;
+            const hero = prop?.photos?.[idx];
+            if (hero) cachePreloadedPhoto(safePhotoSrc(hero), { priority: 'auto', decode: true });
         }, { passive: true });
         cardsGrid.addEventListener('touchcancel', () => { swipe = null; });
         cardsGrid.addEventListener('touchend', event => {
@@ -2333,6 +2378,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 openPropertyDrawer(event.target._listing.id);
             }
         });
+        cardsGrid.addEventListener('pointerover', event => {
+            const arrow = event.target.closest('.card-nav-arrow');
+            if (!arrow || arrow.contains(event.relatedTarget)) return;
+            const card = arrow.closest('.property-card');
+            const prop = card?._listing;
+            if (!prop || !Array.isArray(prop.photos) || prop.photos.length <= 1) return;
+            const current = activePhotoIndices[prop.id] || 0;
+            preloadAdjacentPhoto(prop.photos, current, 600);
+        });
         for (const name of ['mouseover', 'mouseout', 'focusin', 'focusout']) {
             cardsGrid.addEventListener(name, event => {
                 const card = event.target.closest('.property-card');
@@ -2359,12 +2413,27 @@ document.addEventListener('DOMContentLoaded', () => {
             image.closest('.property-card')._photoIndex = index;
         }
         if (counter) counter.textContent = `${index + 1}/${prop.photos.length}`;
-        if (!inDrawer) return;
+        const syncDrawer = inDrawer || (typeof selectedPropId !== 'undefined' && selectedPropId === prop.id &&
+            typeof propertyDetailDrawer !== 'undefined' && propertyDetailDrawer && !propertyDetailDrawer.classList?.contains?.('hidden'));
+        if (!syncDrawer) {
+            preloadAdjacentPhoto(prop.photos, index, 600);
+            return;
+        }
         if (drawerActiveImg) applySafeImgSrc(drawerActiveImg, prop.photos[index]);
         if (drawerImgCur) drawerImgCur.textContent = index + 1;
-        drawerThumbnailsStrip?.querySelectorAll('.drawer-thumb').forEach((thumb, i) => {
-            thumb.classList.toggle('active', i === index);
-        });
+        if (drawerThumbnailsStrip) {
+            const prevActive = drawerThumbnailsStrip.querySelector('.drawer-thumb.active');
+            if (prevActive) {
+                prevActive.classList.remove('active');
+                prevActive.setAttribute('aria-pressed', 'false');
+            }
+            const nextActive = drawerThumbnailsStrip.children[index];
+            if (nextActive) {
+                nextActive.classList.add('active');
+                nextActive.setAttribute('aria-pressed', 'true');
+                nextActive.scrollIntoView?.({ behavior: 'auto', inline: 'center', block: 'nearest' });
+            }
+        }
         preloadAdjacentPhoto(prop.photos, index);
     }
 
@@ -2606,21 +2675,39 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const nearby = Internet.nearby(prop);
         if (nearby) {
-            const fiber = nearbyProviders(nearby, 'fiber');
-            const cable = nearbyProviders(nearby, 'cable');
-            const wireline = [...fiber, ...cable];
-            const best = fastestReport(fiber.length ? fiber : cable);
-            const hasFiber = fiber.length > 0;
-            const hasCable = cable.length > 0;
+            const isMixed = r => typeof r.technology === 'string' && r.technology.includes(',');
+            const fiberAll = nearbyProviders(nearby, 'fiber');
+            const fiberPure = fiberAll.filter(r => !isMixed(r));
+            const cableAll = nearbyProviders(nearby, 'cable');
+            const cablePure = cableAll.filter(r => !isMixed(r));
+            const mixedWireline = [...fiberAll, ...cableAll].filter(isMixed);
+            const hasFiber = fiberPure.length > 0;
+            const hasCable = cablePure.length > 0;
+            const hasMixed = !hasFiber && !hasCable && mixedWireline.length > 0;
+            const displayRows = hasFiber ? [...fiberPure, ...cablePure]
+                : hasCable ? cablePure
+                : hasMixed ? mixedWireline
+                : nearby.providers;
+            const best = fastestReport(hasFiber ? fiberPure : hasCable ? cablePure : displayRows);
+            const sources = [...new Set(displayRows.map(r => r.source).filter(Boolean))];
+            const sourceLabel = sources.length ? sources.join(', ') : 'Neighborhood cell';
+            const otherTech = !hasFiber && !hasCable && !hasMixed
+                ? (best?.technology || [...new Set(displayRows.map(r => r.technology).filter(Boolean))][0] || '')
+                : '';
+            const badgeText = hasFiber ? 'Fiber nearby'
+                : hasCable ? 'Cable nearby'
+                : hasMixed ? 'Mixed wireline'
+                : otherTech ? `${otherTech.split(',')[0].trim()} nearby`
+                : 'Wireline unverified';
             return {
                 blockClass: hasFiber ? 'fiber-ready-block' : hasCable ? 'cable-only-block' : 'unverified-block',
                 isCableOnly: !hasFiber && hasCable,
                 badgeClass: hasFiber ? 'badge-fiber-ready' : hasCable ? 'badge-cable-only' : 'badge-unverified',
-                badgeText: hasFiber ? 'Fiber nearby' : hasCable ? 'Cable nearby' : 'Wireline unverified',
-                badgeTitle: 'ISPMap neighborhood cell; service at this address is unverified',
-                speedText: best ? `${best.download_mbps.toLocaleString()}↓ ${best.upload_mbps?.toLocaleString() || '?'}↑ Mbps` : 'Speed unknown',
-                providersText: wireline.length ? [...new Set(wireline.map(p => p.name))].join(', ') : 'Verify at address',
-                chipLabel: 'Nearby broadband', chipTitle: 'ISPMap neighborhood coverage',
+                badgeText,
+                badgeTitle: `${sourceLabel} report; service at this address is unverified`,
+                speedText: best ? `${best.download_mbps.toLocaleString()}↓ ${best.upload_mbps?.toLocaleString() || '?'}↑ Mbps` : (hasMixed ? 'Mixed technologies' : 'Speed unknown'),
+                providersText: displayRows.length ? [...new Set(displayRows.map(p => p.name))].join(', ') : 'Verify at address',
+                chipLabel: 'Nearby broadband', chipTitle: `${sourceLabel} coverage`,
                 fccUrl: safeUrl(regional.fccMapUrl)
             };
         }
@@ -2726,21 +2813,32 @@ document.addEventListener('DOMContentLoaded', () => {
         const fiberLabels = drawerFiberCell?.querySelectorAll('.speed-lbl');
         const cableLabels = drawerCableCell?.querySelectorAll('.speed-lbl');
         if (nearby) {
-            const setNearby = (providers, avail, down, up, names, labels) => {
+            const hasNonFiberSource = nearby.providers.some(r => r.source && r.source !== 'FCC fiber');
+            const setNearby = (providers, avail, down, up, names, labels, missingText = 'Not reported') => {
                 if (avail) {
-                    avail.textContent = providers.length ? 'Reported nearby' : 'Not reported';
-                    avail.className = `tech-avail-badge ${providers.length ? 'avail-yes' : 'avail-no'}`;
+                    avail.textContent = providers.length ? 'Reported nearby' : missingText;
+                    avail.className = `tech-avail-badge ${providers.length ? 'avail-yes' : (missingText === 'Not reported' ? 'avail-no' : '')}`.trim();
                 }
                 const best = fastestReport(providers);
                 if (down) down.textContent = best ? best.download_mbps.toLocaleString() + ' Mbps' : 'Unknown';
                 if (up) up.textContent = best?.upload_mbps ? best.upload_mbps.toLocaleString() + ' Mbps' : 'Unknown';
-                if (names) names.textContent = providers.length ? [...new Set(providers.map(p => p.name))].join(', ') : 'None reported in cell';
+                if (names) names.textContent = providers.length
+                    ? [...new Set(providers.map(p => p.name))].join(', ')
+                    : (missingText === 'Not reported' ? 'None reported in cell' : 'Fiber-only dataset (no cable data)');
                 if (labels?.length >= 2) { labels[0].textContent = 'Top reported down:'; labels[1].textContent = 'Paired upload:'; }
             };
+            const cableRows = nearbyProviders(nearby, 'cable');
             setNearby(nearbyProviders(nearby, 'fiber'), drawerFiberAvail, drawerFiberDown, drawerFiberUp, drawerFiberProviders, fiberLabels);
-            setNearby(nearbyProviders(nearby, 'cable'), drawerCableAvail, drawerCableDown, drawerCableUp, drawerCableProviders, cableLabels);
+            if (hasNonFiberSource || cableRows.length) {
+                setNearby(cableRows, drawerCableAvail, drawerCableDown, drawerCableUp, drawerCableProviders, cableLabels);
+            } else {
+                setNearby([], drawerCableAvail, drawerCableDown, drawerCableUp, drawerCableProviders, cableLabels, 'Not in cell data');
+            }
+            const sourceDates = [...new Set(nearby.providers.map(r => r.source && r.day ? `${r.source} ${r.day}` : r.source).filter(Boolean))];
             if (drawerBbMainStatus) drawerBbMainStatus.textContent = 'Nearby coverage · address unverified';
-            if (notice) notice.textContent = 'Providers report service somewhere in this neighborhood, not necessarily at this address. Speeds are advertised pairs from one report. ' +
+            if (notice) notice.textContent = 'Providers report service somewhere in this neighborhood' +
+                (sourceDates.length ? ` (${sourceDates.join(' · ')})` : '') +
+                ', not necessarily at this address. Speeds are advertised pairs from one report. ' +
                 (nearby.location_method ? 'ISPMap matched this address without verified coordinates.' : 'Confirm availability and installation costs with the provider.');
         } else {
             for (const labels of [fiberLabels, cableLabels]) {
@@ -2751,13 +2849,17 @@ document.addEventListener('DOMContentLoaded', () => {
         Internet.render(prop);
     }
 
-    function preloadAdjacentPhoto(photos, currentIndex) {
+    function preloadAdjacentPhoto(photos, currentIndex, width = 0) {
         if (!Array.isArray(photos) || photos.length <= 1 || typeof Image !== 'function') return;
-        const nextSrc = photos[(currentIndex + 1) % photos.length];
-        if (nextSrc) {
-            const img = new Image();
-            img.decoding = 'async';
-            img.src = nextSrc;
+        const plan = photos.length === 2
+            ? [[1, 'auto', true]]
+            : photos.length === 3
+                ? [[1, 'auto', true], [-1, 'low', true]]
+                : [[1, 'auto', true], [-1, 'low', true], [2, 'low', false]];
+        for (const [offset, priority, decode] of plan) {
+            const targetIdx = (currentIndex + offset + photos.length) % photos.length;
+            const rawUrl = photos[targetIdx];
+            if (rawUrl) cachePreloadedPhoto(safePhotoSrc(rawUrl, width), { priority, decode });
         }
     }
 
@@ -2825,7 +2927,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const thumbFrag = document.createDocumentFragment();
         prop.photos.forEach((src, idx) => {
             const thumb = document.createElement('img');
-            thumb.src = thumbUrl(src, 160);
+            thumb.src = safePhotoSrc(src, 160);
+            thumb.dataset.photoFallback = '1';
             thumb.loading = 'lazy';
             thumb.decoding = 'async';
             thumb.width = 100;
@@ -2834,10 +2937,14 @@ document.addEventListener('DOMContentLoaded', () => {
             thumb.setAttribute('role', 'button');
             thumb.dataset.idx = String(idx);
             thumb.className = `drawer-thumb ${idx === photoIdx ? 'active' : ''}`;
+            thumb.setAttribute('aria-pressed', String(idx === photoIdx));
             thumb.alt = `Photo ${idx + 1}`;
             thumbFrag.appendChild(thumb);
         });
         drawerThumbnailsStrip.replaceChildren(thumbFrag);
+        if (photoIdx > 0) {
+            drawerThumbnailsStrip.children[photoIdx]?.scrollIntoView?.({ behavior: 'auto', inline: 'center', block: 'nearest' });
+        }
 
         // Price & Monthly Estimation
         const comparisonDates = prop.last_observed && prop.last_observed !== prop.snapshot_date
@@ -3046,6 +3153,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (nextProp) {
             openPropertyDrawer(nextProp.id);
             highlightCard(nextProp.id);
+            const nextPos = homes.findIndex(property => property.id === nextProp.id);
+            for (const offset of [1, -1]) {
+                const neighbor = homes[(nextPos + offset + homes.length) % homes.length];
+                const preview = neighbor?.photos?.[activePhotoIndices[neighbor.id] || 0] || neighbor?.photos?.[0];
+                if (preview && typeof cachePreloadedPhoto === 'function') {
+                    cachePreloadedPhoto(safePhotoSrc(preview), { priority: 'low', decode: true });
+                }
+            }
         }
     }
 
@@ -3515,7 +3630,8 @@ document.addEventListener('DOMContentLoaded', () => {
             lightboxThumbnailsStrip.dataset.propertyId = currentLightboxProp.id;
             photos.forEach((src, idx) => {
                 const thumb = document.createElement('img');
-                thumb.src = thumbUrl(src, 160);
+                thumb.src = safePhotoSrc(src, 160);
+                thumb.dataset.photoFallback = '1';
                 thumb.loading = 'lazy';
                 thumb.decoding = 'async';
                 thumb.width = 100;
@@ -3526,6 +3642,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); thumb.click(); }
                 });
                 thumb.className = `strip-thumb ${idx === currentLightboxIndex ? 'active' : ''}`;
+                thumb.setAttribute('aria-pressed', String(idx === currentLightboxIndex));
                 thumb.alt = `Photo ${idx + 1}`;
                 thumb.addEventListener('click', () => {
                     currentLightboxIndex = idx;
@@ -3534,14 +3651,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 lightboxThumbnailsStrip.appendChild(thumb);
             });
         }
-        lightboxThumbnailsStrip.querySelectorAll('.strip-thumb').forEach((thumb, index) => {
-            thumb.classList.toggle('active', index === currentLightboxIndex);
-            thumb.setAttribute('aria-pressed', String(index === currentLightboxIndex));
-        });
-
-        const activeThumb = lightboxThumbnailsStrip.querySelector('.strip-thumb.active');
+        const prevActiveThumb = lightboxThumbnailsStrip.querySelector('.strip-thumb.active');
+        if (prevActiveThumb) {
+            prevActiveThumb.classList.remove('active');
+            prevActiveThumb.setAttribute('aria-pressed', 'false');
+        }
+        const activeThumb = lightboxThumbnailsStrip.children[currentLightboxIndex];
         if (activeThumb) {
-            activeThumb.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            activeThumb.classList.add('active');
+            activeThumb.setAttribute('aria-pressed', 'true');
+            activeThumb.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
         }
     }
 
@@ -5046,7 +5165,9 @@ document.addEventListener('DOMContentLoaded', () => {
         currentPhoto: id => activePhotoIndices[id] || 0,
         isCompared: id => comparisonSet.has(id),
         toggleComparison, toggleFavorite, openPropertyDrawer, listingMetric,
-        listingPpsqftValue, hasListingMetric, applySafeImgSrc, preloadAdjacentPhoto, fmtInt
+        listingPpsqftValue, hasListingMetric, applySafeImgSrc, preloadAdjacentPhoto,
+        preloadPhoto: (url, width = 0) => cachePreloadedPhoto(safePhotoSrc(url, width)),
+        fmtInt
     });
 
     function setupEventListeners() {
@@ -5680,8 +5801,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Lightbox Arrow Keys
             if (photoLightboxModal && !photoLightboxModal.classList.contains('hidden')) {
-                if (e.key === 'ArrowLeft') stepLightbox(-1);
-                if (e.key === 'ArrowRight') stepLightbox(1);
+                if (e.key === 'ArrowLeft') { e.preventDefault(); stepLightbox(-1); }
+                if (e.key === 'ArrowRight') { e.preventDefault(); stepLightbox(1); }
                 return;
             }
 

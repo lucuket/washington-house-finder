@@ -379,6 +379,8 @@ test('photo thumbnails resize the CDN filename instead of relying on ignored que
     const ctx = context(['thumbUrl']);
     assert.equal(ctx.thumbUrl('https://ap.rdcpix.com/abcod-w480_h360_x2.webp?w=600&q=75', 160),
         'https://ap.rdcpix.com/abcod-w160_h120_x1.webp?w=160&q=75');
+    assert.equal(ctx.thumbUrl('https://nh.rdcpix.com/abcod-w480_h360_x2.webp?w=1080&q=75', 600),
+        'https://nh.rdcpix.com/abcod-w600_h450_x1.webp?w=600&q=75');
     assert.equal(ctx.thumbUrl('https://other.example/photo.jpg', 160), 'https://other.example/photo.jpg');
 });
 
@@ -454,4 +456,133 @@ test('broadband card rendering escapes provider ampersands once, never double-es
     const html = ctx.renderCardBroadbandHtml({ id: 'p1', address: '1 Main', city: 'Camas', zip: '98607', latitude: 45.58, longitude: -122.4 });
     assert.ok(html.includes('AT&amp;T / Quantum Fiber'));
     assert.ok(!html.includes('AT&amp;amp;T'));
+});
+
+test('broadband card summary attributes actual provider sources instead of hardcoding ISPMap', () => {
+    const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
+        cityBroadband: {},
+        broadbandLoading: false,
+        Internet: {
+            names: { provider: 'Provider confirmed' },
+            nearby: () => ({ providers: [{ name: 'Ziply Fiber', technology: 'Fiber', download_mbps: null, upload_mbps: null, source: 'FCC fiber' }] })
+        }
+    });
+    const summary = ctx.getCardBroadbandSummary({ id: 'p1', address: '1 Main', city: 'Everett', zip: '98201', latitude: 47.98, longitude: -122.2 });
+    assert.match(summary.badgeTitle, /FCC fiber/);
+    assert.doesNotMatch(summary.badgeTitle, /ISPMap/);
+    assert.match(summary.chipTitle, /FCC fiber/);
+});
+
+test('broadband card summary distinguishes mixed-tech and non-wireline cells accurately', () => {
+    const mixedCtx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
+        cityBroadband: {},
+        broadbandLoading: false,
+        Internet: {
+            names: { provider: 'Provider confirmed' },
+            nearby: () => ({ providers: [{ name: 'Xfinity', technology: 'Fiber, Cable', download_mbps: 2000, upload_mbps: 300, source: 'ISPMap' }] })
+        }
+    });
+    const mixed = mixedCtx.getCardBroadbandSummary({ id: 'p1', address: '1 Main', city: 'Tacoma', zip: '98422', latitude: 47.3, longitude: -122.4 });
+    assert.equal(mixed.badgeText, 'Mixed wireline');
+    assert.equal(mixed.speedText, 'Mixed technologies');
+
+    const fwCtx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
+        cityBroadband: {},
+        broadbandLoading: false,
+        Internet: {
+            names: { provider: 'Provider confirmed' },
+            nearby: () => ({ providers: [{ name: 'T-Mobile', technology: 'Fixed Wireless', download_mbps: 100, upload_mbps: 20, source: 'FCC' }] })
+        }
+    });
+    const fw = fwCtx.getCardBroadbandSummary({ id: 'p2', address: '2 Main', city: 'Yakima', zip: '98901', latitude: 46.6, longitude: -120.5 });
+    assert.equal(fw.badgeText, 'Fixed Wireless nearby');
+    assert.equal(fw.providersText, 'T-Mobile');
+    assert.equal(fw.speedText, '100↓ 20↑ Mbps');
+});
+
+test('photo preloader caches +1, -1, +2, deduplicates, decodes, evicts errors, and bounds memory', () => {
+    const created = [];
+    class FakeImage {
+        constructor() {
+            this.decoded = false;
+            this.fetchPriority = 'auto';
+            created.push(this);
+        }
+        decode() {
+            this.decoded = true;
+            return Promise.resolve();
+        }
+    }
+    const ctx = context(['safeUrl', 'thumbUrl', 'safePhotoSrc', 'cachePreloadedPhoto', 'preloadAdjacentPhoto'], {
+        PHOTO_PLACEHOLDER: 'placeholder.svg',
+        PHOTO_PRELOAD_LIMIT: 3,
+        photoPreloadCache: new Map(),
+        Image: FakeImage
+    });
+    const photos = [
+        'https://ap.rdcpix.com/aod-w480_h360_x2.webp?w=1080&q=75',
+        'https://ap.rdcpix.com/bod-w480_h360_x2.webp?w=1080&q=75',
+        'https://ap.rdcpix.com/cod-w480_h360_x2.webp?w=1080&q=75',
+        'https://ap.rdcpix.com/dod-w480_h360_x2.webp?w=1080&q=75',
+        'https://ap.rdcpix.com/eod-w480_h360_x2.webp?w=1080&q=75'
+    ];
+    ctx.preloadAdjacentPhoto(photos, 1, 600);
+    assert.equal(created.length, 3);
+    assert.equal(created[0].fetchPriority, 'auto');
+    assert.equal(created[0].decoded, true);
+    assert.equal(created[1].fetchPriority, 'low');
+    assert.equal(created[1].decoded, true);
+    assert.equal(created[2].fetchPriority, 'low');
+    assert.equal(created[2].decoded, false);
+    assert.ok(created.every(img => img.decoding === 'async' && img.src.includes('w600_h450_x1.webp')));
+    // Repeating the same call reuses cached entries without creating new Image instances.
+    ctx.preloadAdjacentPhoto(photos, 1, 600);
+    assert.equal(created.length, 3);
+    // Transient failure removes the poisoned key so a retry can succeed.
+    created[0].onerror();
+    assert.equal(ctx.photoPreloadCache.size, 2);
+    // Advancing past the cache limit evicts the oldest entry.
+    ctx.preloadAdjacentPhoto(photos, 3, 600);
+    assert.equal(ctx.photoPreloadCache.size, 3);
+});
+
+test('selectListingPhoto preloads at card width and updates drawer thumbnail aria-pressed in O(1)', () => {
+    const preloads = [];
+    const makeThumb = active => ({
+        classes: new Set(active ? ['active'] : []),
+        attrs: { 'aria-pressed': String(active) },
+        scrolled: false,
+        classList: {
+            add(c) { this._s.add(c); },
+            remove(c) { this._s.delete(c); }
+        },
+        setAttribute(k, v) { this.attrs[k] = v; },
+        scrollIntoView(opts) { this.scrolled = opts.behavior; }
+    });
+    const t0 = makeThumb(true); t0.classList._s = t0.classes;
+    const t1 = makeThumb(false); t1.classList._s = t1.classes;
+    const imgEl = { closest: () => ({}) };
+    const ctx = context(['selectListingPhoto'], {
+        activePhotoIndices: {},
+        document: { getElementById: id => id.startsWith('img-') ? imgEl : null },
+        applySafeImgSrc() {},
+        preloadAdjacentPhoto: (photos, idx, width) => preloads.push({ idx, width }),
+        drawerActiveImg: {},
+        drawerImgCur: {},
+        drawerThumbnailsStrip: {
+            children: [t0, t1],
+            querySelector: sel => sel === '.drawer-thumb.active' ? t0 : null,
+            querySelectorAll() { throw new Error('must not scan all thumbnails'); }
+        }
+    });
+    const prop = { id: 'p1', photos: ['https://example.com/0.jpg', 'https://example.com/1.jpg'] };
+    ctx.selectListingPhoto(prop, 1, false);
+    assert.deepEqual(preloads, [{ idx: 1, width: 600 }]);
+    ctx.selectListingPhoto(prop, 1, true);
+    assert.equal(t0.classes.has('active'), false);
+    assert.equal(t0.attrs['aria-pressed'], 'false');
+    assert.equal(t1.classes.has('active'), true);
+    assert.equal(t1.attrs['aria-pressed'], 'true');
+    assert.equal(t1.scrolled, 'auto');
+    assert.deepEqual(preloads[1], { idx: 1, width: undefined });
 });
