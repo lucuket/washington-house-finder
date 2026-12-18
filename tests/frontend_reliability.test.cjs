@@ -236,24 +236,30 @@ test('desktop details leave the map interactive while mobile and nested dialogs 
     const layer = () => {
         const node = { hidden: true, inert: false, parentElement: body, attributes: {}, isConnected: true,
             getClientRects: () => [1], setAttribute(k, v) { this.attributes[k] = v; },
-            contains(el) { return el === this || el === this.button; },
-            querySelectorAll() { return [this.button]; } };
-        node.classList = { contains: () => node.hidden, add() { node.hidden = true; } };
+            focus() { document.activeElement = this; },
+            contains(el) { return el === this || el === this.button || el === this.lastButton; },
+            querySelectorAll() { return this.lastButton ? [this.button, this.lastButton] : [this.button]; } };
+        node.classList = {
+            contains: cls => cls === 'mobile-open' ? !node.hidden : node.hidden,
+            add() { node.hidden = true; }
+        };
         node.button = { isConnected: true, getClientRects: () => [1], focus() { document.activeElement = this; } };
         body.children.push(node);
         return node;
     };
-    const workspace = layer(), drawer = layer(), modal = layer();
+    const workspace = layer(), drawer = layer(), modal = layer(), sidebar = layer();
+    drawer.lastButton = { isConnected: true, getClientRects: () => [1], focus() { document.activeElement = this; } };
     const document = { body, activeElement: workspace.button, querySelectorAll: () => [modal],
         addEventListener(_, callback) { keydown = callback; } };
     const ctx = context(['listenMedia', 'setupDialogFocus'], { document, window: { matchMedia: () => media },
-        propertyDetailDrawer: drawer, appSidebar: null, drawerBackdrop: null, sidebarBackdrop: null,
+        propertyDetailDrawer: drawer, appSidebar: sidebar, drawerBackdrop: null, sidebarBackdrop: null,
         toastContainer: null, cmdPaletteModal: null,
         MutationObserver: class { constructor(callback) { observe = callback; } observe() {} },
-        closePropertyDrawer() { drawer.hidden = true; }, closeMobileSidebar() {}, closeCommandPalette() {} });
+        closePropertyDrawer() { drawer.hidden = true; }, closeMobileSidebar() { sidebar.hidden = true; }, closeCommandPalette() {} });
     ctx.setupDialogFocus();
     const flush = node => observe([{ target: node }]);
     drawer.hidden = false; flush(drawer);
+    assert.equal(document.activeElement, drawer, 'drawer receives initial focus instead of highlighting prev arrow');
     assert.equal(workspace.inert, false);
     assert.equal(drawer.attributes['aria-modal'], 'false');
     let trapped = false;
@@ -262,6 +268,7 @@ test('desktop details leave the map interactive while mobile and nested dialogs 
     assert.equal(trapped, false, 'desktop map and filters remain keyboard accessible');
     document.activeElement = drawer.button;
     modal.hidden = false; flush(modal);
+    assert.equal(document.activeElement, modal.button, 'standard modals still focus their first control');
     assert.equal(workspace.inert, true);
     assert.equal(drawer.inert, true);
     keydown({ key: 'Escape', preventDefault() {}, stopImmediatePropagation() {} });
@@ -273,10 +280,24 @@ test('desktop details leave the map interactive while mobile and nested dialogs 
     media.matches = true; resize();
     assert.equal(workspace.inert, true);
     assert.equal(drawer.attributes['aria-modal'], 'true');
+    // Shift+Tab from the drawer container wraps to the last focusable control.
+    document.activeElement = drawer;
+    let wrapped = false;
+    keydown({ key: 'Tab', shiftKey: true, preventDefault() { wrapped = true; } });
+    assert.equal(wrapped, true);
+    assert.equal(document.activeElement, drawer.lastButton);
     media.matches = false; resize();
     assert.equal(workspace.inert, false, 'resizing back to desktop re-enables the map');
     drawer.hidden = true; flush(drawer);
     assert.equal(workspace.inert, false);
+    // Mobile sidebar focuses container on open and restores focus to its trigger on close.
+    const trigger = { isConnected: true, getClientRects: () => [1], focus() { document.activeElement = this; } };
+    media.matches = true;
+    document.activeElement = trigger;
+    sidebar.hidden = false; flush(sidebar);
+    assert.equal(document.activeElement, sidebar);
+    sidebar.hidden = true; flush(sidebar);
+    assert.equal(document.activeElement, trigger);
 });
 
 test('existing cards are reused without rebuilding or moving unchanged DOM', () => {

@@ -54,6 +54,9 @@ kbd, .kbd-badge, .scraper-terminal {
     outline-offset: 2px;
 }
 
+/* Programmatic initial focus on drawer/sidebar containers should not outline the whole panel. */
+:is(#property-detail-drawer, #app-sidebar):focus { outline: none; }
+
 /* Ensure SVG icons using currentColor repaint immediately on CSS variable theme switches */
 svg[stroke="currentColor"] { stroke: currentColor; }
 svg[fill="currentColor"] { fill: currentColor; }
@@ -1117,7 +1120,8 @@ body.density-compact .market-heading h2 { font-size: 24px; }
 
 .app-workspace:has(.view-odd) .sort-wrapper,
 .app-workspace:has(.view-analytics) .sort-wrapper,
-.app-workspace:has(.view-deals) .sort-wrapper { display: none; }
+.app-workspace:has(.view-deals) .sort-wrapper,
+.app-workspace:has(.view-map) .sort-wrapper { display: none; }
 
 .toolbar-right {
     display: flex;
@@ -2427,9 +2431,11 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     font: 550 18px/1.2 var(--font-display);
     color: var(--text-primary);
     letter-spacing: -0.015em;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 
 .drawer-subtitle {

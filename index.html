@@ -27,7 +27,7 @@
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
     <link rel="stylesheet" href="theme.css?v=20261217-3">
-    <link rel="stylesheet" href="styles.css?v=20261217-5">
+    <link rel="stylesheet" href="styles.css?v=20261218-1">
     <link rel="stylesheet" href="tour.css?v=20261217-3">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
@@ -161,7 +161,7 @@
             <div class="sidebar-backdrop hidden" id="sidebar-backdrop"></div>
 
             <!-- Left Filter Sidebar -->
-            <aside class="app-sidebar" id="app-sidebar" aria-label="Search and Filter Controls">
+            <aside class="app-sidebar" id="app-sidebar" aria-label="Search and Filter Controls" tabindex="-1">
                 <div class="sidebar-header">
                     <div class="sidebar-header-title">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
@@ -818,7 +818,7 @@
     <!-- ================================================================= -->
     <!-- SLIDING PROPERTY DETAIL WORKSPACE DRAWER -->
     <!-- ================================================================= -->
-    <aside class="property-detail-drawer hidden" id="property-detail-drawer" role="dialog" aria-modal="false" aria-label="Property Detail Workstation" aria-hidden="true">
+    <aside class="property-detail-drawer hidden" id="property-detail-drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-address" aria-hidden="true" tabindex="-1">
         <div class="drawer-backdrop" id="drawer-backdrop"></div>
         <div class="drawer-panel" id="drawer-panel">
             <!-- Drawer Header -->
@@ -1632,6 +1632,6 @@
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261217"></script>
     <script defer src="internet.js?v=20261217"></script>
-    <script defer src="app.js?v=20261217-4" data-listings-fallback="data.js?v=20261217"></script>
+    <script defer src="app.js?v=20261218-1" data-listings-fallback="data.js?v=20261217"></script>
 </body>
 </html>

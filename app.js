@@ -770,7 +770,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof L.markerClusterGroup === 'function') {
             markersLayer = L.markerClusterGroup({
                 showCoverageOnHover: false,
-                maxClusterRadius: 40,
+                maxClusterRadius: 56,
                 spiderfyOnMaxZoom: true,
                 chunkedLoading: true,
                 chunkInterval: 100,
@@ -2803,7 +2803,10 @@ document.addEventListener('DOMContentLoaded', () => {
         recordRecentlyViewed(propId);
 
         // Header
-        if (drawerAddress) drawerAddress.textContent = prop.address;
+        if (drawerAddress) {
+            drawerAddress.textContent = prop.address;
+            drawerAddress.title = prop.address;
+        }
         if (drawerCityZip) drawerCityZip.textContent = `${prop.city}, WA ${prop.zip || ''}`;
         updateDrawerFavorite(prop);
 
@@ -4526,7 +4529,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appSidebar) {
             appSidebar.inert = false;
             appSidebar.classList.add('mobile-open');
-            btnMobileSidebarClose?.focus();
         }
         if (sidebarBackdrop) sidebarBackdrop.classList.remove('hidden');
     }
@@ -4978,10 +4980,17 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const focusables = layer => [...layer.querySelectorAll('button, a[href], input, select, textarea, [tabindex="0"]')]
             .filter(el => !el.disabled && el.getClientRects().length);
+        const focusInitial = layer => {
+            if (layer === propertyDetailDrawer || layer === appSidebar) {
+                layer.focus({ preventScroll: true });
+            } else {
+                (focusables(layer)[0] || layer).focus();
+            }
+        };
         listenMedia(mobileDrawer, () => {
             syncInert();
             const top = opened[opened.length - 1];
-            if (top && isModal(top) && !top.contains(document.activeElement)) (focusables(top)[0] || top).focus();
+            if (top && isModal(top) && !top.contains(document.activeElement)) focusInitial(top);
         });
         syncInert();
         const observer = new MutationObserver(records => {
@@ -4993,7 +5002,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     returnFocus.set(target, document.activeElement);
                     opened.push(target);
                     syncInert();
-                    if (!target.contains(document.activeElement)) (focusables(target)[0] || target).focus();
+                    if (!target.contains(document.activeElement)) focusInitial(target);
                 } else if (!visible && index >= 0) {
                     const wasTop = index === opened.length - 1;
                     opened.splice(index, 1);
@@ -5012,7 +5021,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (event.key === 'Tab' && isModal(top)) {
                 const items = focusables(top);
                 if (!items.length) return;
-                if (!top.contains(document.activeElement) || (event.shiftKey && document.activeElement === items[0])
+                if (!top.contains(document.activeElement)
+                    || (event.shiftKey && (document.activeElement === items[0] || document.activeElement === top))
                     || (!event.shiftKey && document.activeElement === items[items.length - 1])) {
                     event.preventDefault();
                     (event.shiftKey ? items[items.length - 1] : items[0]).focus();
