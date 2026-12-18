@@ -42,7 +42,7 @@
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
             if (typeof location === 'undefined' || !location.protocol.startsWith('http') || typeof fetch !== 'function') return;
-            const url = 'properties.compact.json?v=20261209-1';
+            const url = 'properties.compact.json?v=20261217';
             try {
                 const controller = typeof AbortController === 'function' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), 60000) : null;
@@ -505,7 +505,7 @@
                                 <span class="visually-hidden" id="snapshot-label">About these listings and payment estimates</span>
                                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.5"/></svg>
                             </button>
-                            <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 9, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
+                            <div id="snapshot-info" popover><p class="dataset-notice">Listing snapshot refreshed December 17, 2026: 20 Washington markets, $200k–$750k single-family homes. Verify current price and availability at the source. Unreported specifications are marked Unknown. *Payment estimates assume $0 when HOA dues are unknown.</p></div>
                             <span class="median-summary">Median <strong id="toolbar-median"></strong></span>
                             <span id="toolbar-unit-price" class="median-summary"></span>
                         </div>
@@ -1631,8 +1631,8 @@
 
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
-    <script defer src="previous-prices.js?v=20261028"></script>
+    <script defer src="previous-prices.js?v=20261217"></script>
     <script defer src="internet.js?v=20261217"></script>
-    <script defer src="app.js?v=20261217-1" data-listings-fallback="data.js?v=20261209-1"></script>
+    <script defer src="app.js?v=20261217-1" data-listings-fallback="data.js?v=20261217"></script>
 </body>
 </html>
