@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T21:13:51.869Z",
+  "updatedAt": "2026-12-18T21:24:29.687Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -283,6 +283,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-18_5c6e367/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-18_5c6e367/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "0b389ef",
+      "fullSha": "0b389ef66e69a74ecb4304f4a47cfa0a6d42ab2e",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18T15:23:42-06:00",
+      "subject": "Add offline WA 2020 Census Block broadband precision and 50%+ fiber headlines",
+      "label": "Add offline WA 2020 Census Block broadband precision and 50%+ fiber headlines",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-18_0b389ef/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-18_0b389ef/mobile-light.jpg"
       }
     }
   ]
