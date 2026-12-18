@@ -492,18 +492,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Drawer Broadband & Internet (FCC National Broadband Map)
     const btnDrawerFccHeader = document.getElementById('btn-drawer-fcc-header');
-    const drawerFccBroadbandLink = document.getElementById('drawer-fcc-broadband-link');
-    const drawerBbMainStatus = document.getElementById('drawer-bb-main-status');
-    const drawerFiberCell = document.getElementById('drawer-fiber-cell');
-    const drawerFiberAvail = document.getElementById('drawer-fiber-avail');
-    const drawerFiberDown = document.getElementById('drawer-fiber-down');
-    const drawerFiberUp = document.getElementById('drawer-fiber-up');
-    const drawerFiberProviders = document.getElementById('drawer-fiber-providers');
-    const drawerCableCell = document.getElementById('drawer-cable-cell');
-    const drawerCableAvail = document.getElementById('drawer-cable-avail');
-    const drawerCableDown = document.getElementById('drawer-cable-down');
-    const drawerCableUp = document.getElementById('drawer-cable-up');
-    const drawerCableProviders = document.getElementById('drawer-cable-providers');
 
     // Modals
     const cmdPaletteModal = document.getElementById('cmd-palette-modal');
@@ -987,7 +975,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="mob-prev-details">
                 <div class="mob-prev-price mono">$${p.price.toLocaleString()} <span class="mob-prev-mo">~$${estMonthly.total.toLocaleString()}/mo</span></div>
                 <strong class="mob-prev-addr" title="${safeAddr}">${safeAddr}</strong>
-                <span class="mob-prev-city">${safeCity}, WA • <strong style="color: ${bbSummary.isCableOnly ? 'var(--warning-ink)' : 'var(--info-ink)'}; font-size: 10px;">${bbSummary.badgeText}</strong></span>
+                <span class="mob-prev-city">${safeCity}, WA • <strong style="color: ${bbSummary.isCableOnly ? 'var(--warning-ink)' : 'var(--info-ink)'}; font-size: 10px;">${escapeHtml(bbSummary.badgeText)}</strong></span>
                 <div class="mob-prev-specs mono">${listingMetric(p, 'beds')}b • ${listingMetric(p, 'baths')}ba • ${listingMetric(p, 'sqft', ' sf')}</div>
                 <div style="display: flex; gap: 6px; margin-top: 6px;">
                     <button class="btn btn-primary btn-sm mob-prev-open-btn" data-id="${p.id}" style="flex: 1;">Details &rarr;</button>
@@ -2693,71 +2681,28 @@ document.addEventListener('DOMContentLoaded', () => {
             const fmtSpeed = best => best ? `${best.download_mbps.toLocaleString()}↓ ${best.upload_mbps?.toLocaleString() || '?'}↑ Mbps` : (hasMixed ? 'Mixed technologies' : 'Speed unknown');
             const uniqNames = rows => [...new Set([...rows].sort(byCoverage).map(p => p.name))];
 
-            // Coverage-aware badges when official FCC cell location ratios are present.
-            if (nearby.totalLocs > 0 && nearby.anyFiberPct != null) {
-                const fiberPct = nearby.anyFiberPct;
-                const cablePct = hasCable ? Math.max(...cablePure.map(r => r.servedPct ?? 0)) : 0;
-                const fiberBest = pickTypical(fiberPure);
-                const cableBest = pickTypical(cablePure);
-                const nonWireline = nearby.providers.filter(r => !isMixed(r) && r.technology !== 'Fiber' && r.technology !== 'Cable');
-                const nonWireBest = pickTypical(nonWireline);
-                if (hasFiber && fiberPct >= 80) {
+            // Use one provider's coverage and paired tier for both the card and drawer.
+            // A high combined fiber share can hide several small, disjoint footprints.
+            if (nearby.totalLocs > 0) {
+                const fiber = pickTypical(fiberPure);
+                const cable = pickTypical(cablePure);
+                const best = fiber?.servedPct >= 80 ? fiber
+                    : cable?.servedPct >= 80 ? cable : pickTypical(nearby.providers);
+                if (best) {
+                    const isFiber = best.technology === 'Fiber';
+                    const isCable = best.technology === 'Cable';
+                    const share = best.servedPct != null ? `${best.servedPct}% of nearby locations` : 'Coverage share unknown';
                     return {
-                        blockClass: 'fiber-ready-block', isCableOnly: false, badgeClass: 'badge-fiber-ready',
-                        badgeText: `Fiber likely (${fiberPct}% cell)`,
-                        badgeTitle: `FCC cell coverage (${nearby.totalLocs} locations); typical speed shown — verify at address`,
-                        speedText: fmtSpeed(fiberBest),
-                        providersText: uniqNames([...fiberPure, ...cablePure]).join(', '),
-                        chipLabel: 'Nearby broadband', chipTitle: `FCC (${fiberPct}% fiber cell)`,
+                        blockClass: isFiber ? 'fiber-ready-block' : isCable ? 'cable-only-block' : 'unverified-block',
+                        isCableOnly: isCable,
+                        badgeClass: isFiber ? 'badge-fiber-ready' : isCable ? 'badge-cable-only' : 'badge-unverified',
+                        badgeText: `${best.technology} nearby`,
+                        badgeTitle: `FCC · ${best.name} · ${share}. Typical advertised speeds. Verify this address.`,
+                        speedText: fmtSpeed(best), providersText: best.name,
+                        chipLabel: 'Nearby broadband', chipTitle: `FCC · ${share}`,
                         fccUrl: safeUrl(regional.fccMapUrl)
                     };
                 }
-                if (hasFiber && fiberPct >= 20) {
-                    if (hasCable && cablePct >= 80) {
-                        return {
-                            blockClass: 'cable-only-block', isCableOnly: true, badgeClass: 'badge-cable-only',
-                            badgeText: `Cable · ${fiberPct}% fiber cell`,
-                            badgeTitle: `Cable covers ${cablePct}% and fiber covers ${fiberPct}% of this ~182-acre FCC cell (${nearby.totalLocs} locations); verify at address`,
-                            speedText: fmtSpeed(cableBest),
-                            providersText: uniqNames([...cablePure, ...fiberPure]).join(', '),
-                            chipLabel: 'Nearby broadband', chipTitle: `FCC (${cablePct}% cable, ${fiberPct}% fiber cell)`,
-                            fccUrl: safeUrl(regional.fccMapUrl)
-                        };
-                    }
-                    return {
-                        blockClass: 'cable-only-block', isCableOnly: true, badgeClass: 'badge-cable-only',
-                        badgeText: `Partial fiber (${fiberPct}% cell)`,
-                        badgeTitle: `Fiber covers ${fiberPct}% of this ~182-acre FCC cell (${nearby.totalLocs} locations); verify at address`,
-                        speedText: fmtSpeed(fiberBest),
-                        providersText: uniqNames([...fiberPure, ...cablePure]).join(', '),
-                        chipLabel: 'Nearby broadband', chipTitle: `FCC (${fiberPct}% fiber cell)`,
-                        fccUrl: safeUrl(regional.fccMapUrl)
-                    };
-                }
-                // Trace fiber (<20%) or no fiber: lead with majority Cable or non-wireline tech instead of overpromising fiber.
-                const traceNote = fiberPct > 0 ? ` · ${fiberPct}% trace fiber in cell` : '';
-                if (hasCable) {
-                    return {
-                        blockClass: 'cable-only-block', isCableOnly: true, badgeClass: 'badge-cable-only',
-                        badgeText: cablePct >= 80 ? 'Cable nearby' : `Cable (${cablePct}% cell)`,
-                        badgeTitle: `FCC cell coverage (${nearby.totalLocs} locations${traceNote}); typical speed shown — verify at address`,
-                        speedText: fmtSpeed(cableBest),
-                        providersText: uniqNames(cablePure).join(', '),
-                        chipLabel: 'Nearby broadband', chipTitle: `FCC (${cablePct}% cable cell${traceNote})`,
-                        fccUrl: safeUrl(regional.fccMapUrl)
-                    };
-                }
-                const fallbackRows = nonWireline.length ? nonWireline : nearby.providers;
-                const fallbackTech = nonWireBest?.technology || (fiberPct > 0 ? `Trace fiber (${fiberPct}% cell)` : 'No wireline reported');
-                return {
-                    blockClass: 'unverified-block', isCableOnly: false, badgeClass: 'badge-unverified',
-                    badgeText: nonWireBest ? `${fallbackTech.split(',')[0].trim()} nearby` : fallbackTech,
-                    badgeTitle: `FCC cell coverage (${nearby.totalLocs} locations${traceNote}); typical speed shown — verify at address`,
-                    speedText: fmtSpeed(nonWireBest || fiberBest),
-                    providersText: uniqNames(fallbackRows).join(', ') || 'Verify at address',
-                    chipLabel: 'Nearby broadband', chipTitle: `FCC coverage${traceNote}`,
-                    fccUrl: safeUrl(regional.fccMapUrl)
-                };
             }
 
             const displayRows = hasFiber ? [...fiberPure, ...cablePure]
@@ -2782,7 +2727,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 badgeText,
                 badgeTitle: `${sourceLabel} report; service at this address is unverified`,
                 speedText: fmtSpeed(best),
-                providersText: displayRows.length ? uniqNames(displayRows).join(', ') : 'Verify at address',
+                providersText: best?.name || uniqNames(displayRows).join(', '),
                 chipLabel: 'Nearby broadband', chipTitle: `${sourceLabel} coverage`,
                 fccUrl: safeUrl(regional.fccMapUrl)
             };
@@ -2823,37 +2768,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderDrawerBroadband(prop) {
-        // Broadband & High-Speed Internet (FCC National Broadband Map & Carrier Verification)
-        const bbInfo = getRegionalBroadbandDetails(prop);
-        if (drawerFccBroadbandLink) drawerFccBroadbandLink.href = bbInfo.fccMapUrl;
-        if (btnDrawerFccHeader) btnDrawerFccHeader.href = bbInfo.fccMapUrl;
-        const drawerFccBottom = document.getElementById('drawer-fcc-btn-bottom');
-        if (drawerFccBottom) drawerFccBottom.href = bbInfo.fccMapUrl;
-
-        if (drawerBbMainStatus) {
-            drawerBbMainStatus.textContent = 'Address availability unverified';
-            drawerBbMainStatus.className = 'drawer-bb-status-pill';
-        }
-        if (drawerFiberCell) drawerFiberCell.classList.remove('cell-unavailable');
-        if (drawerCableCell) drawerCableCell.classList.remove('cell-unavailable');
-        if (drawerFiberAvail) { drawerFiberAvail.textContent = 'City coverage'; drawerFiberAvail.className = 'tech-avail-badge'; }
-        if (drawerCableAvail) { drawerCableAvail.textContent = 'City coverage'; drawerCableAvail.className = 'tech-avail-badge'; }
-        const city = bbInfo.city;
-        if (drawerBbMainStatus) drawerBbMainStatus.textContent = city ? 'City only · address unverified' : 'Coverage unknown';
-        if (drawerFiberDown) drawerFiberDown.textContent = city ? `${city.fiber_100mbps_pct}%` : 'Unknown';
-        if (drawerFiberUp) drawerFiberUp.textContent = city ? `${city.fiber_gigabit_pct}%` : 'Unknown';
-        if (drawerFiberProviders) drawerFiberProviders.textContent = 'Verify at address';
-        if (drawerCableDown) drawerCableDown.textContent = city ? `${city.cable_100mbps_pct}%` : 'Unknown';
-        if (drawerCableUp) drawerCableUp.textContent = city ? `${city.cable_gigabit_pct}%` : 'Unknown';
-
-        // Carrier Verification Action Hub
-        const btnVerifyFcc = document.getElementById('btn-verify-fcc');
+        const { city, fccMapUrl, fullAddress: cleanAddr } = getRegionalBroadbandDetails(prop);
+        btnDrawerFccHeader.href = fccMapUrl;
+        Internet.render(prop, getCardBroadbandSummary(prop), city);
         const btnVerifyStreetview = document.getElementById('btn-verify-streetview');
         const btnCopyAddress = document.getElementById('btn-copy-address');
         const btnCopyAddressLabel = document.getElementById('btn-copy-address-label');
-
-        const cleanAddr = `${prop.address}, ${prop.city}, WA ${prop.zip || ''}`.trim();
-        if (btnVerifyFcc) btnVerifyFcc.href = bbInfo.fccMapUrl;
 
         if (btnVerifyStreetview) {
             if (prop.latitude && prop.longitude) {
@@ -2875,79 +2795,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     btnCopyAddressLabel.textContent = '✓ Copied!';
                     setTimeout(() => {
                         btnCopyAddress.classList.remove('copied');
-                        btnCopyAddressLabel.textContent = 'Copy Address';
+                        btnCopyAddressLabel.textContent = 'Copy address';
                     }, 2000);
                 }).catch(() => {
                     showToast('Address: ' + cleanAddr, 'info');
                 });
             };
         }
-        if (drawerCableProviders) drawerCableProviders.textContent = 'Verify at address';
-
-        const nearby = Internet.nearby(prop);
-        const notice = document.getElementById('drawer-broadband-notice');
-        const fiberLabels = drawerFiberCell?.querySelectorAll('.speed-lbl');
-        const cableLabels = drawerCableCell?.querySelectorAll('.speed-lbl');
-        if (nearby) {
-            const hasNonFiberSource = nearby.providers.some(r => r.source && r.source !== 'FCC fiber');
-            const byCoverage = (a, b) => (b.servedLocs ?? -1) - (a.servedLocs ?? -1) || (b.download_mbps || 0) - (a.download_mbps || 0);
-            const setNearby = (providers, avail, down, up, names, labels, { missingText = 'Not reported', cellPct = null } = {}) => {
-                const ordered = [...providers].sort(byCoverage);
-                const topPct = cellPct != null ? cellPct
-                    : ordered.length && ordered[0].servedPct != null ? Math.max(...ordered.map(r => r.servedPct ?? 0))
-                    : null;
-                if (avail) {
-                    if (!ordered.length) {
-                        avail.textContent = missingText;
-                        avail.className = `tech-avail-badge ${missingText === 'Not reported' ? 'avail-no' : ''}`.trim();
-                    } else if (topPct != null) {
-                        avail.textContent = topPct >= 80 ? `${topPct}% of cell`
-                            : topPct >= 20 ? `${topPct}% of cell · Verify`
-                            : `${topPct}% of cell · Unlikely`;
-                        avail.className = `tech-avail-badge ${topPct >= 80 ? 'avail-yes' : topPct >= 20 ? 'avail-partial' : 'avail-no'}`;
-                    } else {
-                        avail.textContent = 'Reported nearby';
-                        avail.className = 'tech-avail-badge avail-yes';
-                    }
-                }
-                const eligible = ordered.filter(r => !r.technology.includes(',') && (r.download_mbps || 0) > 0);
-                const rep = eligible.length ? eligible[0] : fastestReport(ordered);
-                if (down) down.textContent = rep ? rep.download_mbps.toLocaleString() + ' Mbps' : 'Unknown';
-                if (up) up.textContent = rep?.upload_mbps ? rep.upload_mbps.toLocaleString() + ' Mbps' : 'Unknown';
-                if (names) names.textContent = ordered.length
-                    ? [...new Set(ordered.map(p => p.name))].join(', ')
-                    : (missingText === 'Not reported' ? 'None reported in cell' : 'Fiber-only dataset (no cable data)');
-                if (labels?.length >= 2) {
-                    labels[0].textContent = nearby.totalLocs > 0 ? 'Typical down:' : 'Top reported down:';
-                    labels[1].textContent = nearby.totalLocs > 0 ? 'Typical upload:' : 'Paired upload:';
-                }
-            };
-            const cableRows = nearbyProviders(nearby, 'cable');
-            setNearby(nearbyProviders(nearby, 'fiber'), drawerFiberAvail, drawerFiberDown, drawerFiberUp, drawerFiberProviders, fiberLabels, {
-                cellPct: nearby.anyFiberPct ?? null
-            });
-            if (hasNonFiberSource || cableRows.length) {
-                setNearby(cableRows, drawerCableAvail, drawerCableDown, drawerCableUp, drawerCableProviders, cableLabels);
-            } else {
-                setNearby([], drawerCableAvail, drawerCableDown, drawerCableUp, drawerCableProviders, cableLabels, { missingText: 'Not in cell data' });
-            }
-            const sourceDates = [...new Set(nearby.providers.map(r => r.source && r.day ? `${r.source} ${r.day}` : r.source).filter(Boolean))];
-            if (drawerBbMainStatus) drawerBbMainStatus.textContent = 'Nearby coverage · address unverified';
-            if (notice) {
-                notice.textContent = nearby.totalLocs > 0
-                    ? `Neighborhood cell (~182 acres, ${nearby.totalLocs} FCC locations${sourceDates.length ? ` · ${sourceDates.join(' · ')}` : ''}) — speeds show the most common advertised tier per provider, not address-level confirmation. Confirm exact availability and installation costs with the provider.`
-                    : 'Providers report service somewhere in this neighborhood' +
-                      (sourceDates.length ? ` (${sourceDates.join(' · ')})` : '') +
-                      ', not necessarily at this address. Speeds are advertised pairs from one report. ' +
-                      (nearby.location_method ? 'ISPMap matched this address without verified coordinates.' : 'Confirm availability and installation costs with the provider.');
-            }
-        } else {
-            for (const labels of [fiberLabels, cableLabels]) {
-                if (labels?.length >= 2) { labels[0].textContent = '100 Mbps+ coverage:'; labels[1].textContent = 'Gigabit coverage:'; }
-            }
-            if (notice) notice.textContent = 'FCC city data · December 2025. A city percentage cannot confirm service at a specific address.';
-        }
-        Internet.render(prop);
     }
 
     function preloadAdjacentPhoto(photos, currentIndex, width = 0) {
@@ -4466,7 +4320,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const safeId = escapeHtml(p.id);
 
             const nearbyBb = Internet.nearby(p);
-            const bbSummary = nearbyBb ? getCardBroadbandSummary(p) : null;
+            const bbSummary = nearbyBb || p._internet ? getCardBroadbandSummary(p) : null;
             const card = document.createElement('div');
             card.className = 'deal-eval-card-item';
             card.innerHTML = `
@@ -4544,7 +4398,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
 
                     <p class="deal-narrative-text">${escapeHtml(ev.narrative)}</p>
-                    ${bbSummary ? `<p class="deal-narrative-text"><strong>${escapeHtml(bbSummary.badgeText)}:</strong> ${escapeHtml(bbSummary.providersText)} · ${escapeHtml(bbSummary.speedText)}. Address unverified.</p>` : ''}
+                    ${bbSummary ? `<p class="deal-narrative-text"><strong>${escapeHtml(bbSummary.badgeText)}:</strong> ${escapeHtml(bbSummary.providersText)} · ${escapeHtml(bbSummary.speedText)}.${p._internet ? '' : ' Address unverified.'}</p>` : ''}
                 </div>
 
                 <div class="deal-card-footer">

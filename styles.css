@@ -2859,154 +2859,80 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .d-leg-item strong { margin-left: auto; color: var(--text-primary); }
 .d-dot, .dot-indicator { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 
-/* Drawer Broadband & FCC Card */
-.internet-broadband-card {
-    padding: 14px;
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-medium);
-}
-
-.internet-card-header {
+/* Internet follows the same section rhythm as Facts and Payment. */
+.internet-broadband-card { gap: 0; padding-bottom: 4px; overflow-wrap: anywhere; }
+.internet-card-header, .net-offer {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 10px;
     flex-wrap: wrap;
+    gap: 4px 12px;
 }
-
-.internet-title-group { display: flex; flex-direction: column; gap: 3px; }
-
-.drawer-bb-status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 7px;
-    border-radius: 5px;
-    font-size: 10.5px;
-    font-weight: 700;
-    width: fit-content;
-    background-color: var(--bg-surface-secondary);
-    color: var(--text-secondary);
-}
-
-.btn-fcc-link {
-    background-color: var(--info-bg);
-    color: var(--info-ink);
-    border-color: var(--info-border);
-}
-
-.internet-tech-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 8px;
-}
-
-.internet-tech-cell {
-    background-color: var(--bg-surface-secondary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 9px 11px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.internet-tech-cell.cell-unavailable { opacity: 0.6; }
-
-.tech-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
-
-.tech-tag {
-    font-size: 9.5px;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 4px;
-    white-space: nowrap;
-}
-
-.tech-tag.tag-fiber { background: var(--positive-bg); color: var(--positive-ink); }
-.tech-tag.tag-cable { background: var(--violet-bg); color: var(--violet-ink); }
-
-.tech-avail-badge {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 1.5px 6px;
-    border-radius: 4px;
-    white-space: nowrap;
-}
-
-.tech-avail-badge.avail-yes { background: var(--positive-bg); color: var(--positive-ink); }
-.tech-avail-badge.avail-partial { background: var(--warning-bg); color: var(--warning-ink); }
-.tech-avail-badge.avail-no { background: var(--bg-surface-tertiary); color: var(--text-muted); }
-
-.tech-speed-specs { display: flex; flex-direction: column; gap: 2px; }
-.tech-speed-specs .speed-row { display: flex; justify-content: space-between; font-size: 11px; }
-.tech-speed-specs .speed-lbl { color: var(--text-muted); }
-.tech-speed-specs .speed-val { color: var(--text-primary); font-weight: 700; }
-
-.tech-provider-row {
-    font-size: 11px;
-    display: flex;
-    gap: 4px;
-    color: var(--text-secondary);
-    border-top: 1px dashed var(--border-subtle);
-    padding-top: 5px;
-}
-
-.tech-provider-lbl { color: var(--text-muted); }
-.tech-provider-name { color: var(--text-primary); font-weight: 600; }
-
-.carrier-verify-hub {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    background-color: var(--bg-surface-secondary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    padding: 10px;
-}
-
-.verify-hub-title { font-size: 11px; font-weight: 700; color: var(--text-primary); }
-
-.verify-action-buttons {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
-}
-
-.btn-verify {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 7px 9px;
-    border-radius: var(--radius-sm);
+.internet-card-header { align-items: center; }
+.internet-broadband-card a, #btn-copy-address {
+    color: var(--brand-primary);
+    font-weight: 650;
     text-decoration: none;
+}
+.internet-broadband-card a:hover, #btn-copy-address:hover { text-decoration: underline; }
+#btn-copy-address {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    min-height: 32px;
+    border: none;
+    background: transparent;
+    font-size: 12px;
     cursor: pointer;
-    border: 1px solid var(--border-subtle);
-    transition: filter 0.12s ease;
 }
-
-.btn-verify:hover { filter: brightness(0.95); }
-.btn-verify.btn-fcc { background: var(--info-bg); color: var(--info-ink); border-color: var(--info-border); }
-.btn-verify.btn-carrier { background: var(--positive-bg); color: var(--positive-ink); border-color: var(--positive-border); }
-.btn-verify.btn-streetview { background: var(--warning-bg); color: var(--warning-ink); border-color: var(--warning-border); }
-.btn-verify.btn-copy-addr { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-medium); }
-.btn-verify.btn-copy-addr.copied { background: var(--positive-bg); color: var(--positive-ink); border-color: var(--positive-border); }
-
-.internet-fcc-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    background-color: var(--bg-surface-secondary);
-    border-radius: var(--radius-sm);
-    padding: 7px 9px;
-    font-size: 10.5px;
+#net-overview { margin: 6px 0 12px; }
+.net-offer { font-size: 14px; color: var(--text-secondary); }
+#net-service strong, #net-rate { color: var(--text-primary); }
+#net-rate { font-size: 14px; font-variant-numeric: tabular-nums; }
+#net-rate:empty { display: none; }
+#drawer-bb-main-status, #drawer-broadband-notice {
+    margin: 4px 0 0;
     color: var(--text-muted);
-    line-height: 1.4;
+    font-size: 12px;
+    line-height: 1.45;
 }
-
-.fcc-notice-icon { flex-shrink: 0; color: var(--text-muted); margin-top: 1px; }
+#drawer-broadband-notice { margin: 8px 0 12px; }
+.internet-broadband-card .research-tools { border-bottom: none; }
+.internet-broadband-card .research-tools summary { padding: 9px 0; font-weight: 600; }
+.internet-broadband-card summary:hover { color: var(--brand-primary); }
+#provider-reports table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+#provider-reports :is(th, td) {
+    text-align: right;
+    padding: 6px 0 6px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+}
+#provider-reports :is(th, td):first-child { text-align: left; padding-left: 0; white-space: normal; }
+#provider-reports th, #provider-reports small { font-size: 11.5px; color: var(--text-muted); }
+#provider-reports small { margin-left: 4px; }
+@media (max-width: 900px), (pointer: coarse) {
+    #btn-copy-address, .internet-broadband-card summary, #btn-verify-streetview,
+    #net-service a, #provider-reports a { min-height: 44px; }
+    .internet-broadband-card .research-tools summary { padding: 12px 0; }
+    #btn-verify-streetview, #net-service a, #provider-reports a { display: inline-flex; align-items: center; }
+    #provider-reports td:first-child { padding-block: 0; }
+}
+@media (max-width: 480px) {
+    #provider-reports td:first-child { position: relative; height: 46px; }
+    #provider-reports small { display: block; margin: 0; }
+    #provider-reports a { display: inline; min-height: 0; }
+    #provider-reports a::after { content: ""; position: absolute; inset: 0; }
+    #net-overview { margin: 0 0 10px; }
+    #drawer-bb-main-status { margin: 0; }
+    #provider-reports :is(th, td) { padding-left: 6px; }
+}
 
 /* Similar Homes */
 .similar-homes-list { display: flex; flex-direction: column; gap: 7px; }
@@ -3028,7 +2954,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .sim-price { font-size: 12.5px; font-weight: 700; color: var(--text-primary); }
 .sim-address { font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.drawer-external-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 
 /* --------------------------------------------------------------------------
    10. Top Deals, Analytics & Odd Finds Views
@@ -3798,7 +3723,6 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 
 @media (max-width: 680px) {
     .mortgage-calculator-grid { grid-template-columns: 1fr; }
-    .verify-action-buttons { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
@@ -3991,7 +3915,8 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .drawer-title-block h3 { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
     .drawer-header-actions { gap: 3px; }
     .btn-drawer-icon, .btn-drawer-close { width: 44px; height: 44px; }
-    .btn-drawer-fcc-header span { display: none; }
+    .btn-drawer-fcc-header { width: 44px; height: 44px; padding: 0; justify-content: center; }
+    .btn-drawer-fcc-header :is(svg, .fcc-map-label) { display: none; }
     .drawer-jumps button { padding: 0 3px; font-size: 11px; min-height: 44px; }
     .drawer-body { padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
     .star-picker-interactive .star-pick { min-width: 44px; min-height: 44px; }
@@ -4195,75 +4120,6 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     border-radius: 6px; border: 1px solid var(--border-medium); color: var(--text-primary); background: var(--bg-surface); font-size: 16px;
 }
 .net-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 10px; }
-#provider-reports { margin: 8px 0 6px; border-top: 1px solid var(--border-subtle); }
-#provider-reports .pr-head,
-#provider-reports .pr-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 40px minmax(88px, auto);
-    align-items: baseline;
-    gap: 0 8px;
-}
-#provider-reports .pr-head {
-    padding: 5px 0 3px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    border-bottom: 1px solid var(--border-subtle);
-}
-#provider-reports .pr-head span:nth-child(2),
-#provider-reports .pr-head span:nth-child(3) { text-align: right; }
-#provider-reports .pr-row {
-    padding: 5px 0;
-    border-bottom: 1px solid var(--border-subtle);
-    font-size: 12px;
-    line-height: 1.3;
-}
-#provider-reports .pr-main {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
-}
-#provider-reports .pr-main a,
-#provider-reports .pr-main strong {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-#provider-reports .pr-tech {
-    color: var(--text-muted);
-    font-size: 11px;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-#provider-reports .pr-cov {
-    text-align: right;
-    font-size: 11.5px;
-    color: var(--text-secondary);
-}
-#provider-reports .pr-cov-partial { color: var(--warning-ink); font-weight: 600; }
-#provider-reports .pr-cov-trace { color: var(--text-muted); }
-#provider-reports .pr-speed {
-    text-align: right;
-    font-size: 11.5px;
-    color: var(--text-primary);
-    white-space: nowrap;
-}
-#provider-reports .pr-more summary {
-    cursor: pointer;
-    padding: 6px 0;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    list-style-position: inside;
-    border-bottom: 1px solid var(--border-subtle);
-}
-#provider-reports .pr-more summary:hover { color: var(--brand-primary); }
-#provider-reports .pr-more[open] summary { border-bottom-style: dashed; }
-#provider-reports a { color: var(--brand-primary); font-weight: 600; }
 #net-form, #net-info, #more-facts p { margin: 10px 0; }
 #recent-events { color: var(--text-primary); line-height: 1.9; }
 #net-form .btn { min-height: 44px; }
@@ -4273,4 +4129,3 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 #internet-tools select, #net-form select { padding-block: 0; height: 44px; }
 #net-clear[hidden] { display: none; }
 #net-symmetric { accent-color: var(--brand-primary); width: 18px; height: 18px; flex: none; }
-#drawer-bb-main-status { white-space: normal; overflow-wrap: anywhere; }

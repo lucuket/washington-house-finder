@@ -500,7 +500,7 @@ test('broadband card summary distinguishes mixed-tech and non-wireline cells acc
     assert.equal(fw.speedText, '100↓ 20↑ Mbps');
 });
 
-test('broadband card summary applies high, partial, and trace fiber coverage thresholds', () => {
+test('broadband summaries pair one nearby provider with its speeds and never imply address service', () => {
     const makeSummary = (anyFiberPct, providers) => {
         const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
             cityBroadband: {},
@@ -517,7 +517,9 @@ test('broadband card summary applies high, partial, and trace fiber coverage thr
         { name: 'Ziply Fiber', technology: 'Fiber', download_mbps: 2000, upload_mbps: 2000, servedLocs: 204, servedPct: 92 },
         { name: 'Xfinity', technology: 'Cable', download_mbps: 1200, upload_mbps: 35, servedLocs: 222, servedPct: 100 }
     ]);
-    assert.equal(high.badgeText, 'Fiber likely (92% cell)');
+    assert.equal(high.badgeText, 'Fiber nearby');
+    assert.match(high.badgeTitle, /Ziply Fiber · 92%/);
+    assert.equal(high.providersText, 'Ziply Fiber');
     assert.equal(high.isCableOnly, false);
 
     // Partial fiber (36%) + widespread cable (100%) -> 7706 N Cedar Rd case!
@@ -526,7 +528,9 @@ test('broadband card summary applies high, partial, and trace fiber coverage thr
         { name: 'Quantum Fiber', technology: 'Fiber', download_mbps: 8000, upload_mbps: 8000, servedLocs: 10, servedPct: 5 },
         { name: 'Xfinity', technology: 'Cable', download_mbps: 1200, upload_mbps: 35, servedLocs: 222, servedPct: 100 }
     ]);
-    assert.equal(partial.badgeText, 'Cable · 36% fiber cell');
+    assert.equal(partial.badgeText, 'Cable nearby');
+    assert.equal(partial.providersText, 'Xfinity');
+    assert.doesNotMatch(partial.badgeTitle, /fiber/i);
     assert.equal(partial.speedText, '1,200↓ 35↑ Mbps');
     assert.equal(partial.isCableOnly, true);
 
@@ -536,9 +540,18 @@ test('broadband card summary applies high, partial, and trace fiber coverage thr
         { name: 'Xfinity', technology: 'Cable', download_mbps: 1200, upload_mbps: 35, servedLocs: 222, servedPct: 100 }
     ]);
     assert.equal(trace.badgeText, 'Cable nearby');
-    assert.match(trace.badgeTitle, /5% trace fiber/);
+    assert.match(trace.badgeTitle, /Xfinity · 100%/);
     assert.equal(trace.speedText, '1,200↓ 35↑ Mbps');
     assert.equal(trace.isCableOnly, true);
+
+    // A broad union is not evidence that either fiber provider covers the whole area.
+    const split = makeSummary(90, [
+        { name: 'A', technology: 'Fiber', download_mbps: 8000, upload_mbps: 8000, servedLocs: 100, servedPct: 45 },
+        { name: 'B', technology: 'Fiber', download_mbps: 1000, upload_mbps: 1000, servedLocs: 100, servedPct: 45 },
+        { name: 'C', technology: 'Cable', download_mbps: 500, upload_mbps: 20, servedLocs: 210, servedPct: 95 }
+    ]);
+    assert.equal(split.providersText, 'C');
+    assert.equal(split.speedText, '500↓ 20↑ Mbps');
 });
 
 test('photo preloader caches +1, -1, +2, deduplicates, decodes, evicts errors, and bounds memory', () => {

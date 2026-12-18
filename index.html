@@ -28,7 +28,7 @@
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
     <link rel="stylesheet" href="theme.css?v=20261217-3">
-    <link rel="stylesheet" href="styles.css?v=20261218-3">
+    <link rel="stylesheet" href="styles.css?v=20261218-4">
     <link rel="stylesheet" href="tour.css?v=20261217-3">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
@@ -844,9 +844,9 @@
                 </div>
 
                 <div class="drawer-header-actions">
-                    <a href="#" target="_blank" rel="noopener noreferrer" class="btn-drawer-fcc-header" id="btn-drawer-fcc-header" title="Open location on official FCC National Broadband Map">
+                    <a href="#" target="_blank" rel="noopener noreferrer" class="btn-drawer-fcc-header" id="btn-drawer-fcc-header" aria-label="Open this location on the FCC broadband map" title="Open location on official FCC National Broadband Map">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                        <span>FCC Map ↗</span>
+                        <span>FCC<span class="fcc-map-label"> Map ↗</span></span>
                     </a>
                     <button class="btn-drawer-icon" id="btn-drawer-favorite" title="Toggle Shortlist (F)" aria-label="Toggle Shortlist">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -1019,54 +1019,29 @@
                     </div>
                 </div>
 
-                <!-- High-Speed Internet & Broadband (FCC National Broadband Map) -->
-                <div class="drawer-section-card internet-broadband-card" id="drawer-internet-card">
+                <section class="drawer-section-card internet-broadband-card" id="drawer-internet-card" aria-labelledby="net-title">
                     <div class="internet-card-header">
-                        <div class="internet-title-group">
-                            <span class="drawer-bb-status-pill" id="drawer-bb-main-status">Address availability unverified</span>
-                            <h4>Internet availability</h4>
-                        </div>
-                        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm btn-fcc-link" id="drawer-fcc-broadband-link" title="Open exact property coordinates on broadbandmap.fcc.gov">
-                            <span>Verify Official FCC Table ↗</span>
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                        </a>
+                        <h4 id="net-title">Internet</h4>
+                        <button type="button" id="btn-copy-address" aria-live="polite">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            <span id="btn-copy-address-label">Copy address</span>
+                        </button>
                     </div>
-
-                    <div class="internet-tech-grid">
-                        <div class="internet-tech-cell" id="drawer-fiber-cell">
-                            <div class="tech-cell-top">
-                                <span class="tech-tag tag-fiber">FIBER (FTTH)</span>
-                                <span class="tech-avail-badge avail-yes" id="drawer-fiber-avail">City coverage</span>
-                            </div>
-                            <div class="tech-speed-specs">
-                                <div class="speed-row"><span class="speed-lbl">100 Mbps+ coverage:</span> <strong class="speed-val mono" id="drawer-fiber-down">Unknown</strong></div>
-                                <div class="speed-row"><span class="speed-lbl">Gigabit coverage:</span> <strong class="speed-val mono" id="drawer-fiber-up">Unknown</strong></div>
-                            </div>
-                            <div class="tech-provider-row">
-                                <span class="tech-provider-lbl">Providers:</span>
-                                <strong class="tech-provider-name" id="drawer-fiber-providers">Verify at address</strong>
-                            </div>
+                    <div id="net-overview">
+                        <div class="net-offer">
+                            <span id="net-service"></span>
+                            <strong id="net-rate" class="mono"></strong>
                         </div>
-
-                        <div class="internet-tech-cell" id="drawer-cable-cell">
-                            <div class="tech-cell-top">
-                                <span class="tech-tag tag-cable">CABLE</span>
-                                <span class="tech-avail-badge avail-yes" id="drawer-cable-avail">City coverage</span>
-                            </div>
-                            <div class="tech-speed-specs">
-                                <div class="speed-row"><span class="speed-lbl">100 Mbps+ coverage:</span> <strong class="speed-val mono" id="drawer-cable-down">Unknown</strong></div>
-                                <div class="speed-row"><span class="speed-lbl">Gigabit coverage:</span> <strong class="speed-val mono" id="drawer-cable-up">Unknown</strong></div>
-                            </div>
-                            <div class="tech-provider-row">
-                                <span class="tech-provider-lbl">Providers:</span>
-                                <strong class="tech-provider-name" id="drawer-cable-providers">Verify at address</strong>
-                            </div>
-                        </div>
+                        <p id="drawer-bb-main-status"></p>
                     </div>
-
-                    <div id="provider-reports"></div>
+                    <details class="research-tools" id="net-nearby" hidden>
+                        <summary>Nearby providers</summary>
+                        <div id="provider-reports"></div>
+                        <p id="drawer-broadband-notice"></p>
+                    </details>
                     <details class="research-tools" id="net-record">
                         <summary>My address check</summary>
+                        <a href="#" target="_blank" rel="noopener noreferrer" id="btn-verify-streetview">View property on Street View ↗</a>
                         <form id="net-form">
                             <p>Saved privately in this browser for <strong id="net-address"></strong>.</p>
                             <label>Result<select class="form-select" name="result" required>
@@ -1086,39 +1061,7 @@
                             <button class="btn btn-secondary" type="button" id="net-clear">Clear check</button>
                         </form>
                     </details>
-                    <div class="carrier-verify-hub">
-                        <div class="verify-hub-header">
-                            <span class="verify-hub-title">Address verification links</span>
-                        </div>
-                        <div class="verify-action-buttons">
-                            <a href="#" target="_blank" rel="noopener noreferrer" class="btn-verify btn-fcc" id="btn-verify-fcc" title="Open exact property coordinates on official FCC map">
-                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                                <span>Official FCC Table ↗</span>
-                            </a>
-                            <a href="#" target="_blank" rel="noopener noreferrer" class="btn-verify btn-carrier" id="btn-verify-carrier" title="Open regional fiber carrier availability portal">
-                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-                                <span id="btn-verify-carrier-label">Check Carrier Portal ↗</span>
-                            </a>
-                            <a href="#" target="_blank" rel="noopener noreferrer" class="btn-verify btn-streetview" id="btn-verify-streetview" title="Inspect utility pole and exterior walls in Google Street View">
-                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                                <span>Street View (Inspect Pole/ONT) ↗</span>
-                            </a>
-                            <button type="button" class="btn-verify btn-copy-addr" id="btn-copy-address" title="Copy clean address to clipboard">
-                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                <span id="btn-copy-address-label">Copy Address</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="internet-fcc-notice">
-                        <div class="fcc-notice-icon">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                        </div>
-                        <div class="fcc-notice-text">
-                            <span id="drawer-broadband-notice">FCC percentages describe residential coverage across the city, not this property. Check the address with the FCC map and provider; availability and speeds can vary by location.</span>
-                        </div>
-                    </div>
-                </div>
+                </section>
 
                 <!-- Integrated Mortgage Breakdown -->
                 <div class="drawer-section-card mortgage-drawer-card" id="drawer-payment">
@@ -1149,15 +1092,6 @@
                     <div class="similar-homes-list" id="drawer-similar-homes">
                         <!-- Dynamic similar homes injected -->
                     </div>
-                </div>
-
-                <!-- External Link Action Bar -->
-                <div class="drawer-external-actions">
-                    <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" id="drawer-fcc-btn-bottom">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                        <span>Open on FCC Broadband Map ↗</span>
-                    </a>
-
                 </div>
             </div>
         </div>
@@ -1632,7 +1566,7 @@
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261217"></script>
-    <script defer src="internet.js?v=20261218-7"></script>
-    <script defer src="app.js?v=20261218-6" data-listings-fallback="data.js?v=20261217"></script>
+    <script defer src="internet.js?v=20261218-8"></script>
+    <script defer src="app.js?v=20261218-8" data-listings-fallback="data.js?v=20261217"></script>
 </body>
 </html>

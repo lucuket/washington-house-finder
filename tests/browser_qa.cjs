@@ -908,6 +908,13 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.ok(symmetric>0 && symmetric<fiber);
     await net.locator('.card-view-drawer-btn').first().click();
     await net.click('[data-section=internet-card]');
+    assert.ok(await net.isHidden('#provider-reports'));
+    assert.match(await net.innerText('#net-overview'), /Address unverified/);
+    assert.equal(await net.locator('#property-detail-drawer a[href*="broadbandmap.fcc.gov"]').count(), 1);
+    await net.locator('#net-nearby summary').press('Enter');
+    await visible(net,'#provider-reports table');
+    assert.ok(await net.locator('#provider-reports tbody tr').count() > 0);
+    await net.click('#net-nearby summary');
     await net.click('#net-record summary');
     await net.selectOption('#net-form [name=result]','unavailable');
     assert.ok(await net.isDisabled('#net-form [name=down]') && await net.isDisabled('#net-form [name=up]'));
@@ -919,6 +926,9 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await net.fill('#net-form [name=notes]','private verification');
     await net.click('#net-form button[type=submit]');
     assert.match(await net.textContent('#drawer-bb-main-status'),/Provider confirmed/);
+    assert.equal(await net.textContent('#net-service'),'Test & check · Fiber');
+    assert.equal(await net.textContent('#net-rate'),'1000↓ 1000↑ Mbps');
+    assert.doesNotMatch(await net.innerText('#net-overview'),/unverified|nearby/i);
     await net.click('#btn-close-drawer');
     await net.selectOption('#net-evidence','verified');
     assert.equal(await net.textContent('#matched-count-badge'),'1');
@@ -941,7 +951,7 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await peer.click('#net-record summary');
     await peer.fill('#net-form [name=provider]','Updated provider');
     await peer.click('#net-form button[type=submit]');
-    await net.waitForFunction(()=>document.querySelector('#drawer-bb-main-status').textContent.includes('Updated provider'));
+    await net.waitForFunction(()=>document.querySelector('#net-service').textContent.includes('Updated provider'));
     assert.equal(await net.inputValue('#net-form [name=notes]'),'unfinished edit');
     await peer.close();
     await net.click('#net-clear');

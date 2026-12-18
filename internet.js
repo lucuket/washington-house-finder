@@ -147,106 +147,120 @@ const Internet = (() => {
         Verizon:'https://www.verizon.com/home/internet/', Starlink:'https://www.starlink.com/',
         HughesNet:'https://www.hughesnet.com/', 'Viasat Inc':'https://www.viasat.com/'
     };
-    function render(p) {
-        const rows = nearby(p)?.providers || [];
+    function providerName(name) {
+        const url = Object.hasOwn(portals, name) && portals[name];
+        const el = document.createElement(url ? 'a' : 'strong');
+        if (url) {
+            el.href = url;
+            el.target = '_blank';
+            el.rel = 'noopener noreferrer';
+        }
+        el.textContent = name + (url ? ' ↗' : '');
+        return el;
+    }
+
+    function render(p, summary, city) {
+        const area = nearby(p);
+        const rows = area?.providers || [];
         const check = p._internet;
-        const list = byId('provider-reports');
-        list.replaceChildren();
+        const service = byId('net-service');
+        const rate = byId('net-rate');
         const status = byId('drawer-bb-main-status');
-        if (check) status.textContent = names[check.result]+' · '+check.provider+' · '+check.day;
-        const techRank = row => row.technology === 'Fiber' ? 0 : row.technology === 'Cable' ? 1 : row.technology === 'Fixed Wireless' ? 2 : row.technology === 'DSL' ? 3 : 4;
-        const orderedRows = [...rows].sort((a, b) =>
+        const details = byId('net-nearby');
+        const list = byId('provider-reports');
+        const notice = byId('drawer-broadband-notice');
+        service.replaceChildren();
+        rate.textContent = '';
+        list.replaceChildren();
+        notice.textContent = '';
+        details.ontoggle = null;
+        details.hidden = !rows.length && !city;
+
+        if (check) {
+            service.append(providerName(check.provider));
+            if (check.tech !== 'Unknown') service.append(' · ' + check.tech);
+            if (check.result !== 'unavailable' && (check.down || check.up)) {
+                rate.textContent = `${check.down ?? '?'}↓ ${check.up ?? '?'}↑ Mbps`;
+            }
+            status.textContent = `${names[check.result]} · ${check.day}`;
+        } else if (rows.length) {
+            service.append(providerName(summary.providersText), ' · ' + summary.badgeText);
+            rate.textContent = summary.speedText;
+            status.textContent = area.totalLocs
+                ? 'Typical advertised speeds · Address unverified'
+                : 'Neighborhood report · Address unverified';
+        } else {
+            service.textContent = city ? 'Citywide data only' : summary.badgeText;
+            status.textContent = 'Address unverified';
+        }
+
+        const label = details.querySelector('summary');
+        if (!rows.length) {
+            if (city) {
+                label.textContent = 'FCC city coverage';
+                const pct = n => Number.isFinite(n) ? n + '%' : 'Unknown';
+                for (const tech of ['Fiber', 'Cable']) {
+                    const key = tech.toLowerCase();
+                    const line = document.createElement('p');
+                    line.textContent = `${tech} · 100 Mbps+ ${pct(city[key + '_100mbps_pct'])} · Gigabit ${pct(city[key + '_gigabit_pct'])}`;
+                    list.append(line);
+                }
+                notice.textContent = 'Share of residential units across the city.';
+            }
+            return;
+        }
+
+        const count = new Set(rows.map(row => row.name)).size;
+        label.textContent = `${count} nearby provider${count === 1 ? '' : 's'}`;
+        // Avoid building a table on every home switch when the section is closed.
+        details.ontoggle = () => {
+            if (details.open && !list.childElementCount) renderProviders(area, list, notice);
+        };
+        if (details.open) renderProviders(area, list, notice);
+    }
+
+    function renderProviders(area, list, notice) {
+        const rows = area.providers;
+        const table = document.createElement('table');
+        table.setAttribute('aria-label', 'Neighborhood internet reports');
+        const head = table.createTHead().insertRow();
+        for (const title of ['Provider', 'Coverage', area.totalLocs ? 'Typical Mbps' : 'Mbps']) {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.textContent = title;
+            head.append(th);
+        }
+        const body = table.createTBody();
+        const rank = ['Fiber', 'Cable', 'Fixed Wireless', 'DSL', 'Satellite'];
+        for (const row of [...rows].sort((a,b) =>
             (b.servedLocs ?? -1) - (a.servedLocs ?? -1) ||
-            techRank(a) - techRank(b) ||
-            (b.download_mbps || 0) - (a.download_mbps || 0)
-        );
-        const makeRow = row => {
-            const line = document.createElement('div');
-            line.className = 'pr-row';
-            const left = document.createElement('span');
-            left.className = 'pr-main';
-            const url = Object.hasOwn(portals, row.name) && portals[row.name];
-            const name = document.createElement(url ? 'a' : 'strong');
-            if (url) { name.href = url; name.target = '_blank'; name.rel = 'noopener noreferrer'; }
-            name.textContent = row.name + (url ? ' ↗' : '');
+            rank.indexOf(a.technology) - rank.indexOf(b.technology) ||
+            (b.download_mbps || 0) - (a.download_mbps || 0))) {
+            const tr = body.insertRow();
             const tech = document.createElement('small');
-            tech.className = 'pr-tech';
-            tech.textContent = row.technology === 'Fixed Wireless' ? 'Fixed WL' : row.technology;
-            if (row.technology === 'Fixed Wireless') tech.title = 'Fixed Wireless';
-            left.append(name, tech);
-
-            const cov = document.createElement('span');
-            cov.className = 'pr-cov mono';
-            if (row.servedPct != null && row.totalLocs) {
-                cov.textContent = `${row.servedPct}%`;
-                cov.title = `${row.servedLocs} of ${row.totalLocs} FCC cell locations`;
-                if (row.servedPct < 20) cov.classList.add('pr-cov-trace');
-                else if (row.servedPct < 50) cov.classList.add('pr-cov-partial');
-            } else {
-                cov.textContent = '—';
-                cov.title = [row.source, row.day].filter(Boolean).join(' · ') || 'Cell share unknown';
-            }
-
-            const rate = document.createElement('span');
-            rate.className = 'pr-speed mono';
-            rate.textContent = row.technology.includes(',') ? 'Mixed' :
-                row.download_mbps || row.upload_mbps ? `${(row.download_mbps || '?').toLocaleString()}↓ / ${(row.upload_mbps || '?').toLocaleString()}↑` : 'Unknown';
-            const tips = [
-                row.technology,
-                row.source && row.day ? `${row.source} ${row.day}` : (row.source || row.day),
-                row.servedLocs != null && row.totalLocs ? `${row.servedLocs}/${row.totalLocs} cell locs` : '',
-                row.max_download_mbps ? `up to ${row.max_download_mbps.toLocaleString()}/${(row.max_upload_mbps ?? '?').toLocaleString()} Mbps` : ''
-            ].filter(Boolean);
-            rate.title = tips.join(' · ');
-            line.title = tips.join(' · ');
-            line.append(left, cov, rate);
-            return line;
-        };
-
-        const hasPct = orderedRows.some(r => r.servedPct != null);
-        let primary = orderedRows;
-        let secondary = [];
-        if (hasPct) {
-            primary = orderedRows.filter(r => r.servedPct == null || r.servedPct >= 50);
-            secondary = orderedRows.filter(r => r.servedPct != null && r.servedPct < 50);
-            if (!primary.length) {
-                primary = orderedRows.slice(0, 3);
-                secondary = orderedRows.slice(3);
-            }
+            tech.textContent = row.technology;
+            tr.insertCell().append(providerName(row.name), ' ', tech);
+            const share = tr.insertCell();
+            share.textContent = row.servedPct == null ? '—' : row.servedPct + '%';
+            if (row.servedPct != null) share.title = `${row.servedLocs} of ${row.totalLocs} nearby locations`;
+            const speed = tr.insertCell();
+            speed.textContent = row.technology.includes(',') ? 'Mixed' :
+                row.download_mbps || row.upload_mbps ? `${(row.download_mbps ?? '?').toLocaleString()}↓ ${(row.upload_mbps ?? '?').toLocaleString()}↑` : 'Unknown';
+            tr.title = [row.source, row.day, share.title,
+                row.max_download_mbps && `Up to ${row.max_download_mbps.toLocaleString()}↓ ${(row.max_upload_mbps ?? '?').toLocaleString()}↑ Mbps`
+            ].filter(Boolean).join(' · ');
         }
-        if (primary.length) {
-            const head = document.createElement('div');
-            head.className = 'pr-head';
-            head.innerHTML = '<span>Provider</span><span>Cell</span><span>Typical Mbps</span>';
-            list.append(head);
-            for (const row of primary) list.append(makeRow(row));
+        list.append(table);
+        const sources = [...new Set(rows.map(r => [r.source, r.day].filter(Boolean).join(' ')))];
+        const notes = sources.length ? [sources.join(' · ') + '.'] : [];
+        if (area.totalLocs) {
+            notes.push(`Coverage is the share of ${area.totalLocs} nearby locations. Speeds show each provider’s most common advertised plan.`);
+            if (area.anyFiberLocs != null) notes.push(`Fiber was reported at ${area.anyFiberLocs} of ${area.totalLocs} locations (${area.anyFiberPct}%).`);
+        } else {
+            notes.push('Providers reported service somewhere in the neighborhood. Coverage percentages are unknown.');
+            if (area.location_method) notes.push('ISPMap matched this address without verified coordinates.');
         }
-        if (secondary.length) {
-            const more = document.createElement('details');
-            more.className = 'pr-more';
-            const sum = document.createElement('summary');
-            const label = secondary.length === 1 ? '1 partial/edge provider (<50% of cell)' : `${secondary.length} partial/edge providers (<50% of cell)`;
-            sum.textContent = label;
-            more.append(sum);
-            for (const row of secondary) more.append(makeRow(row));
-            list.append(more);
-        }
-        const portalRank = row => {
-            if (row.servedPct != null) {
-                if (row.technology === 'Fiber' && row.servedPct >= 50) return 0;
-                if (row.technology === 'Cable' && row.servedPct >= 50) return 1;
-                return 2 + techRank(row);
-            }
-            return techRank(row);
-        };
-        const portal = orderedRows.filter(row=>Object.hasOwn(portals,row.name))
-            .sort((a,b) => portalRank(a) - portalRank(b) || (b.servedLocs ?? -1) - (a.servedLocs ?? -1) || (b.download_mbps || 0) - (a.download_mbps || 0))[0];
-        const btn = byId('btn-verify-carrier');
-        btn.classList.toggle('hidden',!portal);
-        if (portal) {
-            btn.href=portals[portal.name];
-            byId('btn-verify-carrier-label').textContent='Check '+portal.name+' ↗';
-        }
+        notice.textContent = notes.filter(Boolean).join(' ');
     }
 
     function syncSpeedInputs(form) {
@@ -269,7 +283,10 @@ const Internet = (() => {
             if (p._internet?.[key] != null) form.elements[key].value = p._internet[key];
         }
         syncSpeedInputs(form);
-        if (!sync) byId('net-record').open = false;
+        if (!sync) {
+            byId('net-record').open = false;
+            byId('net-nearby').open = false;
+        }
     }
 
     function setup(onFilter,selected,onCheck) {
