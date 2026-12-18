@@ -1519,8 +1519,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let broadbandLoading = true;
     let broadbandVersion = 0;
     let loadGeneration = 0;
-    const fallbackSrc = document.querySelector('script[data-listings-fallback]')?.dataset.listingsFallback || 'data.js';
+    const appScript = document.querySelector('script[data-listings-fallback]');
+    const fallbackSrc = appScript?.dataset.listingsFallback || 'data.js';
     const dataVersionQuery = fallbackSrc.match(/\?v=\d{8}(?:-\d+)?/)?.[0] || '';
+    const coverageVersion = appScript?.dataset.coverageVersion || '';
+    const coverageQuery = coverageVersion
+        ? `?v=${encodeURIComponent((dataVersionQuery.slice(3) || 'base') + '-fcc-' + coverageVersion)}`
+        : (dataVersionQuery ? dataVersionQuery + '-fcc3' : '?v=20261218-fcc3');
 
     async function loadProperties() {
         const generation = ++loadGeneration;
@@ -1528,7 +1533,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const filePreview = window.location.protocol === 'file:';
         broadbandLoading = !filePreview;
         const broadbandRequest = filePreview ? Promise.resolve({}) : fetchJson('data/fcc_wa_broadband_by_city.json', 5000).catch(() => ({}));
-        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + (dataVersionQuery ? dataVersionQuery + '-fcc3' : '?v=20261218-fcc3'), 15000).catch(() => ({}));
+        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + coverageQuery, 15000).catch(() => ({}));
         // Coverage enriches the workstation, but a slow optional file must not
         // hold all listings behind its timeout. Refresh only the affected UI.
         const coverageRequest = Promise.all([broadbandRequest, nearbyRequest]).then(([city, nearby]) => {
