@@ -132,7 +132,7 @@ test('divider handles pointer drag, cancellation, bounds, keyboard, and mobile o
 
 function oddContext() {
     const ctx = vm.createContext({ oddFindsCache: new Map() });
-    vm.runInContext(appFunction('classifyOddFind') + appFunction('selectOddFinds'), ctx);
+    vm.runInContext(appFunction('classifyOddFind') + appFunction('selectOddFinds') + appFunction('rotateOddFindsForMonth'), ctx);
     return ctx;
 }
 
@@ -197,4 +197,77 @@ test('Odd Finds respect supplied filtered order, cap repeats, and refresh cached
     assert.equal(ctx.selectOddFinds(properties.slice(0, 1)).length, 0);
     properties[0].description = 'A hidden speakeasy lounge awaits.';
     assert.equal(ctx.selectOddFinds(properties.slice(0, 1))[0].feature.key, 'speakeasy');
+});
+
+test('Odd Finds classify expanded audited features and reject speculative or community mentions', () => {
+    const ctx = oddContext();
+    const expandedFixtures = [
+        [{ id: 'fx-elevator', description: 'Travel downstairs with the indoor elevator to a second kitchen.' }, 'elevator'],
+        [{ id: 'fx-pizza', description: 'Back patio features a stainless-steel THOR wood-fired pizza oven.' }, 'pizza-oven'],
+        [{ id: 'fx-lift', description: 'Massive 40x60 shop with a car lift and air compressor.' }, 'car-lift'],
+        [{ id: 'fx-putting', description: 'Practice golf on the private putting green out back.' }, 'putting-green'],
+        [{ id: 'fx-sauna', description: 'Main bedroom opens to a cedar sauna and hot tub.' }, 'sauna'],
+        [{ id: 'fx-tiki', description: 'Fenced backyard features a wood deck, tiki bar area, and hot tub.' }, 'tiki-bar'],
+        [{ id: 'fx-root', description: 'Stamped concrete walkway and a rock root cellar round it out.' }, 'root-cellar'],
+        [{ id: 'fx-catwalk', description: 'Living room with fireplace and a loft catwalk above.' }, 'catwalk'],
+        [{ id: 'fx-solarium', description: 'A permitted 12x14 solarium overlooks the garden.' }, 'solarium'],
+        [{ id: 'fx-studio', description: 'A detached art studio immediately out back adds room to work.' }, 'studio'],
+        [{ id: 'fx-stained', description: 'Features a beautiful stained glass window showcasing Mt Rainier.' }, 'stained-glass'],
+        [{ id: 'fx-log', description: 'Incredible log home on 5.3 acres with mountain views.' }, 'log-home'],
+        [{ id: 'fx-wine', description: 'Includes a fun wine cellar and generous RV parking.' }, 'wine-cellar'],
+        [{ id: 'fx-spiral', description: 'A striking spiral staircase leads to the attic retreat.' }, 'spiral-stair'],
+        [{ id: 'fx-chute', description: 'Upstairs bath includes a convenient laundry chute.' }, 'laundry-chute'],
+        [{ id: 'fx-theater', description: 'Includes a dedicated theater room that provides total blackout.' }, 'theater'],
+        [{ id: 'fx-swimspa', description: 'Oversized built-in swim spa with a surrounding deck.' }, 'swim-spa'],
+        [{ id: 'fx-dock', description: 'Cast a line from your private dock on Lake Loma.' }, 'private-dock'],
+        [{ id: 'fx-koi', description: 'Deck overlooking a beautifully established koi pond.' }, 'koi-pond'],
+        [{ id: 'fx-coop', description: 'Backyard includes your very own chicken coop with chickens.' }, 'chicken-coop'],
+    ];
+    for (const [property, key] of expandedFixtures) {
+        const feature = ctx.classifyOddFind(property);
+        assert.equal(feature?.key, key, property.id);
+        assert.ok(property.description.includes(feature.evidence), `Evidence must come from ${property.id}`);
+    }
+
+    const rejected = [
+        'Envision a game room, a wet bar, or a dedicated theater for movie nights.',
+        'Outbuilding ideal for tack, storage, or a chicken coop.',
+        'Community clubhouse offers a cedar sauna and fitness center.',
+        'Plenty of potential to add a car lift in the detached shop.',
+        'A lush lawn that could double as a private putting green.',
+    ];
+    for (const description of rejected) assert.equal(ctx.classifyOddFind({ description }), null, description);
+});
+
+test('Odd Finds rotate deterministically every month while preserving caller sort order', () => {
+    const ctx = oddContext();
+    const listings = JSON.parse(readFileSync(join(__dirname, '..', 'properties.json'), 'utf8'));
+    const allFinds = ctx.selectOddFinds(listings);
+    assert.ok(allFinds.length >= 36, `Expected at least 36 unique odd finds for rotation, got ${allFinds.length}`);
+
+    const dec = ctx.rotateOddFindsForMonth(allFinds, { date: new Date(2026, 11, 15), limit: 12 });
+    const jan = ctx.rotateOddFindsForMonth(allFinds, { date: new Date(2027, 0, 1), limit: 12 });
+    const feb = ctx.rotateOddFindsForMonth(allFinds, { date: new Date(2027, 1, 1), limit: 12 });
+
+    assert.equal(dec.rotated, true);
+    assert.equal(dec.items.length, 12);
+    assert.equal(jan.items.length, 12);
+    assert.equal(feb.items.length, 12);
+    assert.equal(dec.monthKey, '2026-12');
+    assert.equal(jan.monthKey, '2027-01');
+
+    const decIds = new Set(dec.items.map(x => x.property.id));
+    const janIds = new Set(jan.items.map(x => x.property.id));
+    const febIds = new Set(feb.items.map(x => x.property.id));
+    assert.equal([...decIds].filter(id => janIds.has(id)).length, 0, 'Consecutive months should not repeat listings');
+    assert.equal([...janIds].filter(id => febIds.has(id)).length, 0, 'Consecutive months should not repeat listings');
+
+    // Reversing input order keeps the same monthly cohort but reflects the new sort order
+    const reversedDec = ctx.rotateOddFindsForMonth(allFinds.slice().reverse(), { date: new Date(2026, 11, 15), limit: 12 });
+    assert.deepEqual(reversedDec.items.map(x => x.property.id), dec.items.map(x => x.property.id).reverse());
+
+    // Small filtered subsets do not rotate
+    const small = ctx.rotateOddFindsForMonth(allFinds.slice(0, 5), { date: new Date(2026, 11, 15), limit: 12 });
+    assert.equal(small.rotated, false);
+    assert.equal(small.items.length, 5);
 });

@@ -921,10 +921,10 @@ input[type="range"]:focus-visible {
     font: 500 clamp(30px, 2.75vw, 44px)/1.05 var(--font-display);
     letter-spacing: -.045em;
 }
-[data-theme="dark"] .market-heading { --mist: #112830; color: #fff4db; }
+[data-theme="dark"] .market-heading { --mist: #14181b; color: var(--text-primary); border-bottom: 1px solid var(--border-subtle); }
 [data-theme="dark"] .market-heading::before { background-image: url('cascades.svg?v=20261212#night'); }
 [data-theme="dark"] .market-heading::after { background-image: url('cascades.svg?v=20261212#coast-night'); }
-[data-theme="dark"] .market-heading::before, [data-theme="dark"] .market-heading::after { filter: brightness(.83) saturate(.84); }
+[data-theme="dark"] .market-heading::before, [data-theme="dark"] .market-heading::after { filter: brightness(.76) saturate(.72) contrast(1.06); }
 body.density-compact .market-heading { height: 64px; gap: 1px; }
 body.density-compact .market-heading h2 { font-size: 24px; }
 .results-chip { font-size: 14px; font-weight: 800; }
@@ -1288,7 +1288,9 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     border-radius: 5px;
 }
 .card-deal-badge { background: #fff4db; color: #593d1e; font-weight: 750; border-radius: 4px; }
-.card-photo-counter { position: absolute; right: 10px; bottom: 10px; background: #092322cf; border-radius: 5px; min-height: 26px; }
+.card-photo-counter { position: absolute; right: 10px; bottom: 10px; background: var(--photo-scrim); border-radius: 5px; min-height: 26px; }
+[data-theme="dark"] .card-deal-badge { background: rgba(24, 20, 14, 0.9); color: var(--warning-ink); border: 1px solid rgba(245, 200, 105, 0.34); }
+[data-theme="dark"] .card-photo-counter { border: 1px solid rgba(255, 255, 255, 0.12); }
 .score-dial {
     position: absolute;
     right: 0;
@@ -1342,16 +1344,41 @@ body.density-compact .market-heading h2 { font-size: 24px; }
 
 [data-theme="dark"] .card-favorite-btn,
 [data-theme="dark"] .card-nav-arrow {
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #f1f5f9;
+    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--photo-control-ink);
 }
 
-[data-theme="dark"] .btn-secondary {
-    color: #cbd5e1;
+[data-theme="dark"] .property-card:hover {
+    border-color: var(--border-strong);
 }
 
-[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
-    color: #f8fafc;
+[data-theme="dark"] .property-card.active-card {
+    border-color: var(--brand-primary);
+}
+
+[data-theme="dark"] .search-input-wrapper input,
+[data-theme="dark"] .form-select,
+[data-theme="dark"] .form-select-sm,
+[data-theme="dark"] .form-input {
+    background-color: var(--bg-page);
+}
+
+[data-theme="dark"] .search-input-wrapper input:focus,
+[data-theme="dark"] .form-select:focus,
+[data-theme="dark"] .form-select-sm:focus,
+[data-theme="dark"] .form-input:focus {
+    background-color: var(--bg-surface);
+    box-shadow: 0 0 0 3px rgba(79, 209, 165, 0.16);
+}
+
+[data-theme="dark"] .range-dual-container input[type="range"]::-webkit-slider-thumb {
+    background-color: var(--bg-elevated);
+    border-color: var(--brand-primary);
+}
+
+[data-theme="dark"] .range-dual-container input[type="range"]::-moz-range-thumb {
+    background-color: var(--bg-elevated);
+    border-color: var(--brand-primary);
 }
 
 .card-favorite-btn:hover {
@@ -2063,7 +2090,10 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .leaflet-bar a, .leaflet-bar a:hover { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-medium); }
 .leaflet-control-attribution { background: var(--bg-surface) !important; color: var(--text-muted); font-size: 10px; }
 .leaflet-control-attribution a { color: var(--brand-primary); }
-[data-theme="dark"] .theme-street-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.84) saturate(0.65); }
+[data-theme="dark"] .theme-street-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(1.06) saturate(0.45); }
+[data-theme="dark"] .leaflet-bar a { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-medium); }
+[data-theme="dark"] .leaflet-bar a:hover { background: var(--bg-surface-tertiary); color: var(--text-primary); }
+[data-theme="dark"] .leaflet-control-attribution { background: rgba(23, 26, 28, 0.88) !important; color: var(--text-muted); }
 
 .leaflet-bottom.leaflet-right { margin-bottom: 16px; margin-right: 12px; }
 .leaflet-control-zoom {
@@ -2106,6 +2136,26 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     color: var(--negative-ink);
 }
 
+[data-theme="dark"] .realtor-price-pin {
+    background-color: #1b2023;
+    border-color: var(--brand-primary);
+    color: var(--text-primary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .realtor-price-pin:hover,
+[data-theme="dark"] .realtor-price-pin.selected {
+    background-color: #c8643a;
+    border-color: #f5c869;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .realtor-price-pin.favorited-pin {
+    border-color: var(--accent-rose);
+    background-color: var(--negative-bg);
+    color: var(--negative-ink);
+}
+
 .realtor-cluster-pin {
     width: 36px;
     height: 36px;
@@ -2127,6 +2177,11 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .realtor-cluster-pin:hover {
     background-color: var(--brand-primary-hover);
     transform: scale(1.1);
+}
+
+[data-theme="dark"] .realtor-cluster-pin {
+    border-color: #171a1c;
+    box-shadow: 0 0 0 4px rgba(79, 209, 165, 0.24), var(--shadow-md);
 }
 
 .realtor-map-popup .leaflet-popup-content-wrapper {
@@ -2632,6 +2687,9 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .d-seg-tax, .dot-tax, .seg-tax { background-color: #d97706; }
 .d-seg-ins, .dot-ins, .seg-ins { background-color: #2563eb; }
 .d-seg-hoa, .dot-hoa, .seg-hoa { background-color: #7c3aed; }
+[data-theme="dark"] .d-seg-tax, [data-theme="dark"] .dot-tax, [data-theme="dark"] .seg-tax { background-color: #eab308; }
+[data-theme="dark"] .d-seg-ins, [data-theme="dark"] .dot-ins, [data-theme="dark"] .seg-ins { background-color: #3b82f6; }
+[data-theme="dark"] .d-seg-hoa, [data-theme="dark"] .dot-hoa, [data-theme="dark"] .seg-hoa { background-color: #8b5cf6; }
 
 .d-mortgage-legend { display: grid; gap: 6px; }
 .d-leg-item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); }
@@ -3028,6 +3086,8 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .distributions { padding-block: 6px; }
 .distributions .chart-card:nth-child(2) .dist-fill { background: #b7633b; }
 .distributions .chart-card:nth-child(3) .dist-fill { background: #527b8c; }
+[data-theme="dark"] .distributions .chart-card:nth-child(2) .dist-fill { background: #e0895e; }
+[data-theme="dark"] .distributions .chart-card:nth-child(3) .dist-fill { background: #6ea2b8; }
 .metric-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 .m-label { color: var(--text-muted); }
 .m-val { font-weight: 700; color: var(--text-primary); }
@@ -3043,7 +3103,9 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .odd-finds-header { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid var(--odd-border); padding-bottom: 14px; }
 .odd-finds-header h2 { font: 520 24px/1.25 var(--font-display); color: var(--odd-ink); margin-bottom: 3px; }
 .odd-finds-header p:last-child { font-size: 12px; color: var(--text-secondary); }
-#btn-odd-surprise { min-height: 36px; border-color: var(--odd-border); background: var(--odd-bg); color: var(--odd-ink); }
+.odd-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#btn-odd-surprise, #btn-odd-toggle-all { min-height: 36px; border-color: var(--odd-border); background: var(--odd-bg); color: var(--odd-ink); }
+#btn-odd-toggle-all[aria-pressed="true"] { background: var(--bg-surface); color: var(--text-primary); }
 .odd-finds-intro { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; padding-top: 12px; font-size: 12px; }
 .odd-finds-intro p { font-weight: 700; }
 .odd-finds-intro span { color: var(--text-muted); font-size: 11px; }
@@ -3267,7 +3329,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .scoring-actions-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .scoring-total { font-size: 12px; color: var(--text-secondary); }
 .scoring-total strong { color: var(--brand-primary); }
-.scoring-total strong.is-zero { color: var(--danger-ink, #b91c1c); }
+.scoring-total strong.is-zero { color: var(--negative-ink); }
 
 .shortcuts-popover {
     margin: auto;
@@ -3317,7 +3379,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .progress-bar-track { width: 100%; height: 8px; background-color: var(--bg-surface-secondary); border: 1px solid var(--border-medium); border-radius: 99px; overflow: hidden; }
 .progress-bar-fill { height: 100%; background-color: var(--action-primary); transition: width 0.2s ease; }
 .progress-labels { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
-.scraper-terminal { background-color: #0d1117; color: #e2e8f0; padding: 12px 14px; border-radius: var(--radius-md); font-size: 11.5px; line-height: 1.6; max-height: 160px; overflow-y: auto; border: 1px solid #242e3c; }
+.scraper-terminal { background-color: #0d0f10; color: #e2e8f0; padding: 12px 14px; border-radius: var(--radius-md); font-size: 11.5px; line-height: 1.6; max-height: 160px; overflow-y: auto; border: 1px solid var(--border-medium); }
 .scraper-terminal .term-line.info { color: #7dd3fc; font-weight: 600; }
 .scraper-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
@@ -3388,6 +3450,12 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     justify-content: center;
 }
 
+[data-theme="dark"] .dock-thumb-remove {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+}
+
 /* Fullscreen Lightbox */
 .lightbox-container {
     width: 92vw;
@@ -3452,6 +3520,12 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     animation: toastSlideUp 0.14s ease;
 }
 
+[data-theme="dark"] .toast-msg {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-medium);
+}
+
 .toast-msg.toast-error {
     background-color: var(--negative-bg);
     color: var(--negative-ink);
@@ -3484,7 +3558,7 @@ body.density-compact .card-price { font-size: 18px; }
 body.density-compact .card-specs-grid { padding: 5px 0; }
 
 [data-theme="dark"] img[src^="data:image/svg+xml"] {
-    filter: invert(1) hue-rotate(180deg) brightness(0.85);
+    filter: invert(0.9) hue-rotate(180deg) brightness(0.92);
 }
 
 /* --------------------------------------------------------------------------
@@ -3642,7 +3716,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .workspace-viewport.view-split .cards-container-wrapper { padding: 10px; }
     .cards-grid { grid-template-columns: 1fr; gap: 12px; }
     .card-favorite-btn, .card-nav-arrow { width: 44px; height: 44px; }
-    .card-nav-arrow { background: #092322af; color: white; }
+    .card-nav-arrow { background: var(--photo-scrim); color: #ffffff; }
     .card-nav-arrow { opacity: 1; }
     .card-mortgage-badge, .card-actions .btn, .compare-checkbox-label { min-height: 44px; }
     .card-fcc-action-btn, .card-note-trigger { min-height: 36px; padding: 0 9px; }
@@ -3901,7 +3975,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 #apply-area:enabled { background: var(--brand-primary); color: var(--bg-surface); }
 #leaflet-map.drawing-area { cursor: crosshair; }
 .drawing-area .leaflet-marker-pane .leaflet-interactive { pointer-events: none; opacity: .4; }
-.drawing-area:focus-visible::after { content: '+'; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 500; font-size: 28px; color: #103e3d; pointer-events: none; }
+.drawing-area:focus-visible::after { content: '+'; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 500; font-size: 28px; color: var(--brand-primary); pointer-events: none; }
 @media (max-width: 768px) { #draw-area { min-height: 44px; } }
 
 .shortlist-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; padding: 12px 4px 16px; border-bottom: 1px solid var(--border-medium); }

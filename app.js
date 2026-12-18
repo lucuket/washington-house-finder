@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = document.getElementById('btn-theme-toggle');
         button?.setAttribute('aria-pressed', String(dark));
         button?.setAttribute('title', `Switch to ${dark ? 'light' : 'dark'} mode`);
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#102225' : '#fffefa');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171a1c' : '#fffefa');
     }
 
     function toggleTheme() {
@@ -389,6 +389,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const oddFindsCount = document.getElementById('odd-finds-count');
     const oddFindsEmpty = document.getElementById('odd-finds-empty');
     const btnOddSurprise = document.getElementById('btn-odd-surprise');
+    const btnOddToggleAll = document.getElementById('btn-odd-toggle-all');
+    const oddRotationLabel = document.getElementById('odd-rotation-label');
+    const ODD_MONTHLY_BATCH_SIZE = 12;
+    let showAllOddFinds = false;
     let currentOddFinds = [];
     let currentDeals = [];
     const oddFindsCache = new Map();
@@ -628,11 +632,12 @@ document.addEventListener('DOMContentLoaded', () => {
         paintedArea = draftArea ? undefined : points;
         if (!points) return;
         boundaryLayer = L.layerGroup().addTo(map);
-        const options = { color: '#116658', fillOpacity: 0.14, interactive: false, weight: 3 };
+        const dark = document.documentElement.dataset.theme === 'dark';
+        const options = { color: dark ? '#4fd1a5' : '#116658', fillOpacity: 0.14, interactive: false, weight: 3 };
         if (points.length >= 3) L.polygon(points, options).addTo(boundaryLayer);
         else if (points.length === 2) L.polyline(points, options).addTo(boundaryLayer);
         if (draftArea) {
-            for (const p of points) L.circleMarker(p, { ...options, radius: 5, fillColor: '#fff', fillOpacity: 1 }).addTo(boundaryLayer);
+            for (const p of points) L.circleMarker(p, { ...options, radius: 5, fillColor: dark ? '#171a1c' : '#fff', fillOpacity: 1 }).addTo(boundaryLayer);
             document.getElementById('area-instructions').textContent = points.length < 3 ? 'Tap corners' :
                 validBoundary(points) ? `${points.length} corners` : 'Check edges';
             document.getElementById('undo-corner').disabled = !points.length;
@@ -4295,9 +4300,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Mobile Off-Canvas Drawer Control
     // -------------------------------------------------------------------------
-    // A deliberately narrow collection of clues, audited against the saved
-    // descriptions. Generic marketing adjectives and numerical outliers do not
-    // qualify. Keep community facilities explicit and retain source evidence.
+    // A deliberately audited collection of verifiable clues from saved listing
+    // descriptions. Generic marketing adjectives, speculative phrasing, and
+    // numerical outliers do not qualify. Keep community facilities explicit and
+    // retain verbatim source evidence.
     function classifyOddFind(property) {
         const description = String(property.description || '');
         const rules = [
@@ -4310,14 +4316,38 @@ document.addEventListener('DOMContentLoaded', () => {
             { key: 'treehouse', label: 'Backyard treehouse', title: 'The backyard has an upstairs.', pattern: /\b(?:magical|charming) treehouse\b/i },
             { key: 'climbing', label: 'Climbing wall', title: 'Permission to climb the walls.', pattern: /\bbasketball hoop, and climbing wall\b/i },
             { key: 'a-frame', label: 'A-frame architecture', title: 'A roof with main-character energy.', pattern: /\ba[- ]frame(?:-style)?\s+(?:home|retreat|cabin)\b/i },
-            { key: 'airstrip', label: 'Community airstrip', title: 'The neighbors have a runway.', pattern: /\bcommunity(?:-owned)?\b[^.!?]{0,45}\bairstrip\b|\bairstrip within the community\b/i, note: 'The airstrip is a community feature. Verify access and rules.' },
-            { key: 'island', label: 'Hat Island ferry access', title: 'Getting home includes a boat.', pattern: /\b(?:private|passenger|foot|Hat Island)\b[^.!?]{0,65}\bferry\b/i, islandOnly: true, note: 'Verify ferry access, schedules, dues and year-round logistics.' },
+            { key: 'airstrip', label: 'Community airstrip', title: 'The neighbors have a runway.', pattern: /\bcommunity(?:-owned)?\b[^.!?]{0,45}\bairstrip\b|\bairstrip within the community\b/i, allowCommunity: true, note: 'The airstrip is a community feature. Verify access and rules.' },
+            { key: 'island', label: 'Hat Island ferry access', title: 'Getting home includes a boat.', pattern: /\b(?:private|passenger|foot|Hat Island)\b[^.!?]{0,65}\bferry\b/i, islandOnly: true, allowCommunity: true, note: 'Verify ferry access, schedules, dues and year-round logistics.' },
+            { key: 'elevator', label: 'Indoor elevator', title: 'Take the elevator downstairs.', pattern: /\b(?:indoor|private|residential)\s+elevator\b/i },
+            { key: 'pizza-oven', label: 'Wood-fired pizza oven', title: 'Backyard pizza night, escalated.', pattern: /\b(?:wood[- ]fired|brick|built[- ]in)\s+pizza\s+oven\b/i },
+            { key: 'car-lift', label: 'Garage car lift', title: 'Your garage has its own mechanic bay.', pattern: /\b(?:\d[- ]post\s+)?(?:car|auto|vehicle|hydraulic)\s+lift\b/i },
+            { key: 'putting-green', label: 'Private putting green', title: 'Par-3 practice before coffee.', pattern: /\b(?:own|private|backyard|pitching\s+and)\s+putting\s+green\b/i },
+            { key: 'sauna', label: 'Private sauna', title: 'A backyard sweat session.', pattern: /\b(?:private|cedar|barrel|infrared|finnish)\s+sauna\b/i },
+            { key: 'tiki-bar', label: 'Backyard tiki bar', title: 'Island time in the backyard.', pattern: /\btiki\s+bar\b/i },
+            { key: 'root-cellar', label: 'Rock root cellar', title: 'Old-school cold storage.', pattern: /\b(?:rock\s+)?root\s+cellar\b/i },
+            { key: 'catwalk', label: 'Loft catwalk', title: 'An upstairs runway indoors.', pattern: /\bloft\s+catwalk\b/i },
+            { key: 'solarium', label: 'Solarium', title: 'A glass-wrapped sun retreat.', pattern: /\bsolarium\b|\bconservatory\b/i },
+            { key: 'studio', label: 'Creative / soundproof studio', title: 'Built for loud hobbies.', pattern: /\bdetached\s+art\s+studio\b|\bsoundproof(?:ed)?\s+(?:studio|room|spaces)\b|\brecording\s+studio\b/i },
+            { key: 'stained-glass', label: 'Custom stained glass', title: 'A window with a view of its own.', pattern: /\bstained[- ]glass\s+window\b/i },
+            { key: 'log-home', label: 'Timber log home', title: 'Full timber cabin energy.', pattern: /\blog\s+(?:home|cabin)\b/i },
+            { key: 'wine-cellar', label: 'Wine cellar', title: 'Downstairs bottle storage.', pattern: /\bwine\s+(?:cellar|cave|vault)\b/i },
+            { key: 'spiral-stair', label: 'Spiral staircase', title: 'The scenic route between floors.', pattern: /\bspiral\s+stair(?:case|way)\b/i },
+            { key: 'laundry-chute', label: 'Laundry chute', title: 'Gravity does the laundry.', pattern: /\blaundry\s+chute\b/i },
+            { key: 'theater', label: 'Dedicated theater room', title: 'Movie night gets its own room.', pattern: /\b(?:dedicated|exclusive|in-home)\s+theater(?:\s+room)?\b|\btheater\s+room\s+(?:complete|with|behind)\b/i },
+            { key: 'swim-spa', label: 'Swim spa / saltwater pool', title: 'Year-round lap swim at home.', pattern: /\b(?:built[- ]in|covered|oversized)\s+swim\s+spa\b|\bsaltwater\s+(?:in[- ]?ground\s+)?pool\b/i },
+            { key: 'private-dock', label: 'Private dock', title: 'Step off the yard onto the dock.', pattern: /\b(?:your|a|with|\+)\s+private\s+dock\b/i, note: 'Verify waterfront rights, dock permits, and shoreline rules.' },
+            { key: 'koi-pond', label: 'Koi pond', title: 'Comes with its own koi pond.', pattern: /\bkoi\s+pond\b/i },
+            { key: 'chicken-coop', label: 'Backyard chicken coop', title: 'Fresh eggs on the property.', pattern: /\bchicken\s+coop\b/i },
         ];
+        const speculativeBase = /\b(?:could|potential|future|build|imagine|envision|room for|space for)\b[^.!?]{0,65}$/i;
+        const speculativePrivate = /\b(?:could|potential|future|build|imagine|envision|ideal for|room for|space for|double as|add a|transform|possibilities|opportunities|perfect for a|turn\b[^.!?]{0,20}\binto|ready for|wired for|support|near|close to|minutes away|steps away|community|clubhouse|lodge|hoa|neighborhood amenities)\b[^.!?]{0,135}$/i;
         for (const rule of rules) {
             if (rule.islandOnly && property.city !== 'Hat Island' && !/\bon private Hat Island\b/i.test(description)) continue;
             const match = rule.pattern.exec(description);
             if (!match) continue;
-            if (/\b(?:could|potential|future|build|imagine|room for|space for)\b[^.!?]{0,65}$/i.test(description.slice(Math.max(0, match.index - 90), match.index))) continue;
+            const guard = rule.allowCommunity ? speculativeBase : speculativePrivate;
+            const lookback = rule.allowCommunity ? 90 : 140;
+            if (guard.test(description.slice(Math.max(0, match.index - lookback), match.index))) continue;
             // Quote the sentence containing the actual clue, with enough local
             // context for inspection. Trim long marketing sentences on both ends.
             const before = description.slice(0, match.index);
@@ -4354,9 +4384,69 @@ document.addEventListener('DOMContentLoaded', () => {
         return finds;
     }
 
+    function rotateOddFindsForMonth(finds, { date = new Date(), limit = 12 } = {}) {
+        const year = date.getFullYear();
+        const month = date.getMonth();
+        const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const monthLabel = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        if (!Array.isArray(finds) || finds.length === 0 || limit <= 0 || finds.length <= limit) {
+            return { items: Array.isArray(finds) ? finds.slice() : [], total: Array.isArray(finds) ? finds.length : 0, rotated: false, monthLabel, monthKey };
+        }
+        const byKey = new Map();
+        for (const item of finds) {
+            const list = byKey.get(item.feature.key) || [];
+            list.push(item);
+            byKey.set(item.feature.key, list);
+        }
+        const sortedKeys = Array.from(byKey.keys()).sort();
+        for (const key of sortedKeys) {
+            byKey.get(key).sort((a, b) => String(a.property.id).localeCompare(String(b.property.id)));
+        }
+        const interleaved = [];
+        let round = 0;
+        while (interleaved.length < finds.length) {
+            let added = false;
+            for (const key of sortedKeys) {
+                const list = byKey.get(key);
+                if (round < list.length) {
+                    interleaved.push(list[round]);
+                    added = true;
+                }
+            }
+            if (!added) break;
+            round += 1;
+        }
+        const monthIndex = year * 12 + month;
+        const offset = (monthIndex * limit) % interleaved.length;
+        const selectedIds = new Set();
+        for (let i = 0; i < limit; i++) {
+            selectedIds.add(interleaved[(offset + i) % interleaved.length].property.id);
+        }
+        const items = finds.filter(item => selectedIds.has(item.property.id));
+        return { items, total: finds.length, rotated: true, monthLabel, monthKey };
+    }
+
     function renderOddFinds() {
-        currentOddFinds = selectOddFinds(filteredProperties);
-        oddFindsCount.textContent = `${currentOddFinds.length} odd find${currentOddFinds.length === 1 ? '' : 's'} in your results`;
+        const allOddFinds = selectOddFinds(filteredProperties);
+        const rotation = rotateOddFindsForMonth(allOddFinds, { limit: ODD_MONTHLY_BATCH_SIZE });
+        currentOddFinds = showAllOddFinds ? allOddFinds : rotation.items;
+        if (rotation.rotated && !showAllOddFinds) {
+            oddFindsCount.textContent = `${rotation.monthLabel} picks · showing ${currentOddFinds.length} of ${allOddFinds.length} odd finds`;
+        } else {
+            oddFindsCount.textContent = `${currentOddFinds.length} odd find${currentOddFinds.length === 1 ? '' : 's'} in your results`;
+        }
+        if (oddRotationLabel) {
+            oddRotationLabel.textContent = rotation.rotated
+                ? (showAllOddFinds ? `Showing all matching odd finds · rotates monthly` : `Rotates automatically on the 1st · your filters and sort apply`)
+                : `Your filters and sort apply.`;
+        }
+        if (btnOddToggleAll) {
+            btnOddToggleAll.classList.toggle('hidden', !rotation.rotated);
+            btnOddToggleAll.textContent = showAllOddFinds
+                ? `Monthly picks (${rotation.items.length})`
+                : `Show all (${allOddFinds.length})`;
+            btnOddToggleAll.setAttribute('aria-pressed', String(showAllOddFinds));
+        }
         oddFindsEmpty.classList.toggle('hidden', currentOddFinds.length > 0);
         btnOddSurprise.disabled = currentOddFinds.length === 0;
         oddFindsGrid.replaceChildren();
@@ -5289,6 +5379,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const pick = currentOddFinds[Math.floor(Math.random() * currentOddFinds.length)];
             openPropertyDrawer(pick.property.id);
         });
+        if (btnOddToggleAll) {
+            btnOddToggleAll.addEventListener('click', () => {
+                showAllOddFinds = !showAllOddFinds;
+                renderOddFinds();
+            });
+        }
         document.getElementById('btn-odd-reset').addEventListener('click', resetAllFilters);
         document.getElementById('btn-close-map').addEventListener('click', () => {
             setViewMode('grid');

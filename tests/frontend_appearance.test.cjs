@@ -30,7 +30,7 @@ test('theme toggles immediately, sets native chrome and survives unavailable sto
     ctx.toggleTheme();
     assert.equal(root.dataset.theme, 'dark');
     assert.equal(attrs['aria-pressed'], 'true');
-    assert.equal(meta.content, '#102225');
+    assert.equal(meta.content, '#171a1c');
     ctx.toggleTheme();
     assert.equal(root.dataset.theme, 'light');
     assert.equal(attrs['aria-pressed'], 'false');

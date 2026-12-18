@@ -35,9 +35,9 @@
     <link rel="preload" href="vendor/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
-    <link rel="stylesheet" href="theme.css?v=20261212">
-    <link rel="stylesheet" href="styles.css?v=20261217-1">
-    <link rel="stylesheet" href="tour.css?v=20261212">
+    <link rel="stylesheet" href="theme.css?v=20261217-2">
+    <link rel="stylesheet" href="styles.css?v=20261217-2">
+    <link rel="stylesheet" href="tour.css?v=20261217-2">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
@@ -723,11 +723,14 @@
                     <!-- Analytics Dashboard Tab (Hidden by default) -->
                     <section class="odd-finds-view" id="odd-finds-view" role="tabpanel" aria-labelledby="view-tab-odd">
                         <header class="odd-finds-header">
-                            <div><h2>Off the beaten floor plan</h2><p>For when “three beds, two baths” leaves out the bomb shelter.</p></div>
-                            <button class="btn btn-secondary" id="btn-odd-surprise">Surprise me <span aria-hidden="true">↝</span></button>
+                            <div><h2>Off the beaten floor plan</h2><p>For when “three beds, two baths” leaves out the bomb shelter, car lift, or backyard putting green.</p></div>
+                            <div class="odd-header-actions">
+                                <button type="button" class="btn btn-secondary hidden" id="btn-odd-toggle-all" aria-pressed="false">Show all</button>
+                                <button type="button" class="btn btn-secondary" id="btn-odd-surprise">Surprise me <span aria-hidden="true">↝</span></button>
+                            </div>
                         </header>
-                        <div class="odd-finds-intro"><p id="odd-finds-count" role="status" aria-live="polite">Finding the unexpected…</p><span>Your filters and sort apply.</span></div>
-                        <details class="odd-method"><summary>What makes a home an Odd Find?</summary><p>Specific clues in the listing description: a bomb shelter, entertaining silo, church, hidden lounge or room, enclosed pool room, treehouse, climbing wall, A-frame, community airstrip or Hat Island ferry access. Up to three homes per feature keep the collection varied, following your current listing sort. Excerpts show the clue; these are listing claims, so verify the details at the source. Community airstrips stay labeled as community features.</p></details>
+                        <div class="odd-finds-intro"><p id="odd-finds-count" role="status" aria-live="polite">Finding the unexpected…</p><span id="odd-rotation-label">Your filters and sort apply.</span></div>
+                        <details class="odd-method"><summary>What makes a home an Odd Find?</summary><p>Audited clues from listing descriptions: bomb shelters, entertaining silos, converted churches, hidden lounges or rooms, indoor elevators, car lifts, wood-fired pizza ovens, putting greens, private saunas, tiki bars, rock root cellars, loft catwalks, solariums, soundproof or detached art studios, spiral staircases, laundry chutes, dedicated theaters, swim spas, private docks, koi ponds, chicken coops, A-frames, log homes, community airstrips, and Hat Island ferry access. Up to three homes per feature enter the pool, and a fresh batch of 12 rotates automatically on the 1st of each month (or toggle Show all to browse every match). Excerpts quote the listing verbatim; verify all claims and permits at the source.</p></details>
                         <div class="odd-finds-empty hidden" id="odd-finds-empty"><h3>The plot is suspiciously normal.</h3><p>No Odd Finds match these filters. Widen the search to find something unexpected.</p><button class="btn btn-secondary" id="btn-odd-reset">Reset filters</button></div>
                         <div class="odd-finds-grid" id="odd-finds-grid"></div>
                     </section>
@@ -1633,6 +1636,6 @@
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261217"></script>
     <script defer src="internet.js?v=20261217"></script>
-    <script defer src="app.js?v=20261217-1" data-listings-fallback="data.js?v=20261217"></script>
+    <script defer src="app.js?v=20261217-2" data-listings-fallback="data.js?v=20261217"></script>
 </body>
 </html>

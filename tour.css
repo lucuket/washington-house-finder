@@ -1,5 +1,5 @@
 .card-photo-counter { cursor: pointer; border: 0; }
-.card-photo-counter:hover { background: #06292a; }
+.card-photo-counter:hover { background: rgba(16, 18, 19, 0.94); }
 .tour-start {
     display: inline-flex;
     align-items: center;
@@ -16,6 +16,15 @@
     cursor: pointer;
 }
 .tour-start:hover { background: #14514b; }
+[data-theme="dark"] .tour-start {
+    background: var(--bg-surface-secondary);
+    color: var(--nav-accent);
+    border-color: var(--border-medium);
+}
+[data-theme="dark"] .tour-start:hover {
+    background: var(--bg-surface-tertiary);
+    border-color: var(--copper);
+}
 .tour-start:disabled { opacity: .55; cursor: default; }
 .app-workspace:has(:is(.view-deals,.view-analytics,.view-odd)) .tour-start { display: none; }
 
@@ -133,12 +142,27 @@
     font-weight: 700;
     text-transform: uppercase;
 }
+[data-theme="dark"] #home-tour {
+    --gold: #f0b27a;
+    background: #0d0f10;
+    color: var(--text-primary);
+}
+[data-theme="dark"] #home-tour .tour-photo { background: #141719; }
+[data-theme="dark"] #home-tour #tour-fit,
+[data-theme="dark"] #home-tour #tour-count,
+[data-theme="dark"] #home-tour .tour-photo button { background: rgba(12, 14, 15, 0.8); }
+[data-theme="dark"] #home-tour .tour-photo button:hover { background: var(--bg-elevated); }
+[data-theme="dark"] #home-tour .tour-caption { background: linear-gradient(transparent, rgba(10, 12, 13, 0.9)); }
+[data-theme="dark"] #tour-homes span { background: linear-gradient(transparent, rgba(10, 12, 13, 0.9)); }
+[data-theme="dark"] #home-tour #tour-details { background: var(--action-primary); color: #ffffff; border-color: var(--action-primary); }
+[data-theme="dark"] #home-tour #tour-details:hover { background: var(--brand-primary-hover); border-color: var(--brand-primary-hover); }
+
 .tour-score::before {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: conic-gradient(#08765b var(--score),#d9e4dc 0);
+    background: conic-gradient(var(--brand-primary) var(--score), var(--border-subtle) 0);
     mask-image: radial-gradient(closest-side, transparent 85%, black 87%);
 }
 #tour-score { font: 600 24px/1 Fraunces, Georgia, serif; }
@@ -158,7 +182,7 @@
     gap: 2px;
     height: clamp(50px, 9vh, 104px);
     margin: 22px 3px 12px;
-    border-bottom: 1px solid #a0b7ad;
+    border-bottom: 1px solid var(--border-medium);
 }
 #tour-chart:not([hidden]) { display: flex; }
 #tour-chart span { background: color-mix(in srgb, var(--brand-primary) 45%, var(--bg-surface)); border-radius: 3px 3px 0 0; flex: 1; }
