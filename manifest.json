@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T00:49:54.810Z",
+  "updatedAt": "2026-12-18T00:59:12.267Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -199,6 +199,18 @@
         "desktopLight": "screenshots/2026-12-17_78a9350/desktop-light.jpg",
         "desktopDark": "screenshots/2026-12-17_78a9350/desktop-dark.jpg",
         "mobileLight": "screenshots/2026-12-17_78a9350/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "a4a453b",
+      "fullSha": "a4a453b7fae047a66d4e19233ef46adba1e012f5",
+      "date": "2026-12-17",
+      "isoDate": "2026-12-17T18:58:34-06:00",
+      "subject": "Default to light mode and keep the legacy theme behind command search",
+      "label": "Default to light mode and keep the legacy theme behind command search",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-17_a4a453b/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-17_a4a453b/mobile-light.jpg"
       }
     }
   ]

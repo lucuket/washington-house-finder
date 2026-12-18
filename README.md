@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 16
+- **Snapshots tracked:** 17
 - **Date range:** 2026-08-15 → 2026-12-17
-- **Last updated:** 2026-12-18T00:49:54.810Z
+- **Last updated:** 2026-12-18T00:59:12.267Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -29,6 +29,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 14 | 2026-12-17 | [`ddc3930`](https://github.com/lucuket/washington-house-finder/commit/ddc39300d3e8d3cfff6f1d153493655f14ed1c21) | Reconcile inactive listings, flag stale prices and correct audited homes | Desktop Light, Desktop Dark, Mobile |
 | 15 | 2026-12-17 | [`8382fe2`](https://github.com/lucuket/washington-house-finder/commit/8382fe207fe440d8e53e4397d26d7327ab121d1c) | Redesign dark mode palette and polish UI components | Desktop Light, Desktop Dark, Mobile |
 | 16 | 2026-12-17 | [`78a9350`](https://github.com/lucuket/washington-house-finder/commit/78a935022ea3258bb438dd478992b0ac22534d8f) | Refine dark listings, improve Smart Shortlist on mobile and clarify score weights | Desktop Light, Desktop Dark, Mobile |
+| 17 | 2026-12-17 | [`a4a453b`](https://github.com/lucuket/washington-house-finder/commit/a4a453b7fae047a66d4e19233ef46adba1e012f5) | Default to light mode and keep the legacy theme behind command search | Desktop Light, Mobile |
 
 ---
 
@@ -246,5 +247,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-17_78a9350/mobile-light.jpg" alt="78a9350 Mobile Light" width="320" />
+
+</details>
+
+## 17. Default to light mode and keep the legacy theme behind command search
+
+**Date:** 2026-12-17 · **Commit:** [`a4a453b`](https://github.com/lucuket/washington-house-finder/commit/a4a453b7fae047a66d4e19233ef46adba1e012f5) — Default to light mode and keep the legacy theme behind command search
+
+![a4a453b Desktop Light](screenshots/2026-12-17_a4a453b/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-17_a4a453b/mobile-light.jpg" alt="a4a453b Mobile Light" width="320" />
 
 </details>
