@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T21:01:28.357Z",
+  "updatedAt": "2026-12-18T21:04:39.743Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -259,6 +259,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-18_4dd13fa/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-18_4dd13fa/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "d698c3c",
+      "fullSha": "d698c3c2a457fd8072dbca58b742ff8aef377385",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18T15:03:57-06:00",
+      "subject": "Compact drawer provider table and collapse partial-coverage cell rows",
+      "label": "Compact drawer provider table and collapse partial-coverage cell rows",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-18_d698c3c/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-18_d698c3c/mobile-light.jpg"
       }
     }
   ]
