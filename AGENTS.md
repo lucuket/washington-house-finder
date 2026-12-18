@@ -5,6 +5,7 @@
 - **Branding**: No `AEROESTATE` or fabricated real-estate company branding; keep branding understated and functional (*Washington Home Search*).
 
 ## Design & UI Principles
+- **Light Mode Only (Dark Mode Deprecated)**: Light mode is the only supported theme. Dark mode is deprecated — do not add dark-mode toggles, advertise dark mode, invest in dark-mode styling, or require dark-mode QA/screenshots. Keep light mode as the default regardless of system preferences.
 - **No Generic AI Templates**: Avoid giant hero headers, glowing floating backgrounds, glassmorphism, excessive gradients, oversized typography, identical card components, and decorative filler.
 - **Workstation Feel**: Create a high-density, professional property research workstation (combining MLS utility, GIS map linkage, and quick financial comparison).
 - **Information Density**: Make critical metrics ($/sqft, lot size, garage, HOA, year built, monthly payment estimate) immediately scannable without opening drawers.

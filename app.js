@@ -359,10 +359,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Topbar Toolbar Elements
     const btnPresetsMenu = document.getElementById('btn-presets-menu');
+    const presetBackdrop = document.getElementById('preset-backdrop');
     const presetDropdownMenu = document.getElementById('preset-dropdown-menu');
+    const btnClosePresets = document.getElementById('btn-close-presets');
     const activePresetLabel = document.getElementById('active-preset-label');
     const customPresetsList = document.getElementById('custom-presets-list');
     const btnSaveCurrentPreset = document.getElementById('btn-save-current-preset');
+    let activePresetKey = null;
     const btnOpenCmdPalette = document.getElementById('btn-open-cmd-palette');
     const btnDensityToggle = document.getElementById('btn-density-toggle');
     const btnOpenScoring = document.getElementById('btn-open-scoring');
@@ -3768,23 +3771,50 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Saved Search Presets Manager
     // -------------------------------------------------------------------------
+    function syncActivePresetUI(key = activePresetKey) {
+        activePresetKey = key;
+        btnPresetsMenu?.classList?.toggle('is-active', Boolean(key && key !== 'all'));
+        if (!presetDropdownMenu?.querySelectorAll) return;
+        presetDropdownMenu.querySelectorAll('.dropdown-item[data-preset]').forEach(el => {
+            const match = el.getAttribute('data-preset') === key;
+            el.classList.toggle('is-active', match);
+            if (match) el.setAttribute('aria-current', 'true');
+            else el.removeAttribute('aria-current');
+        });
+        presetDropdownMenu.querySelectorAll('.dropdown-item.is-custom-item').forEach(el => {
+            const match = key === `custom:${el.dataset.customName || ''}`;
+            el.classList.toggle('is-active', match);
+            if (match) el.setAttribute('aria-current', 'true');
+            else el.removeAttribute('aria-current');
+        });
+    }
+
+    function positionPresetMenu() {
+        if (!presetDropdownMenu || !btnPresetsMenu) return;
+        const rect = btnPresetsMenu.getBoundingClientRect();
+        const width = Math.min(340, window.innerWidth - 16);
+        const left = window.innerWidth <= 520
+            ? Math.max(8, Math.round((window.innerWidth - width) / 2))
+            : Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+        const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 80));
+        presetDropdownMenu.style.left = `${left}px`;
+        presetDropdownMenu.style.top = `${top}px`;
+        presetDropdownMenu.style.maxHeight = `${Math.max(72, window.innerHeight - top - 12)}px`;
+    }
+
     function setPresetMenuOpen(open, restoreFocus = false) {
         if (!presetDropdownMenu || !btnPresetsMenu) return;
         presetDropdownMenu.classList.toggle('hidden', !open);
+        (typeof presetBackdrop !== 'undefined' ? presetBackdrop : document.getElementById('preset-backdrop'))?.classList?.toggle('hidden', !open);
         btnPresetsMenu.setAttribute('aria-expanded', String(open));
         if (open) {
-            const rect = btnPresetsMenu.getBoundingClientRect();
-            const width = Math.min(320, window.innerWidth - 16);
-            const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
-            const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 80));
-            presetDropdownMenu.style.left = `${left}px`;
-            presetDropdownMenu.style.top = `${top}px`;
-            presetDropdownMenu.style.maxHeight = `${window.innerHeight - top - 12}px`;
-            presetDropdownMenu.querySelector('button')?.focus();
-        } else if (restoreFocus) btnPresetsMenu.focus();
-        if (!open) {
+            positionPresetMenu();
+            const firstItem = presetDropdownMenu.querySelector('.preset-menu-body button') || presetDropdownMenu.querySelector('button');
+            firstItem?.focus();
+        } else {
             document.getElementById('preset-save-form')?.classList.add('hidden');
             btnSaveCurrentPreset?.classList.remove('hidden');
+            if (restoreFocus) btnPresetsMenu.focus();
         }
     }
 
@@ -3796,16 +3826,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!presets.length) {
                 customPresetsList.innerHTML = '<div style="padding: 4px 12px; font-size: 11px; color: var(--text-muted);">No custom presets yet.</div>';
+                syncActivePresetUI();
                 return;
             }
 
             presets.forEach((p, idx) => {
                 const item = document.createElement('div');
-                item.className = 'dropdown-item';
+                item.className = 'dropdown-item is-custom-item';
+                item.dataset.customName = p.name;
                 const safeName = escapeHtml(p.name);
                 item.innerHTML = `
-                    <button class="saved-preset-load">${safeName}</button>
-                    <button class="filter-tag-remove" data-idx="${idx}" title="Delete preset" aria-label="Delete ${safeName}">✕</button>
+                    <button type="button" class="saved-preset-load">${safeName}</button>
+                    <button type="button" class="filter-tag-remove" data-idx="${idx}" title="Delete preset" aria-label="Delete ${safeName}">✕</button>
                 `;
                 item.addEventListener('click', (e) => {
                     if (e.target.classList.contains('filter-tag-remove')) {
@@ -3814,25 +3846,29 @@ document.addEventListener('DOMContentLoaded', () => {
                         return;
                     }
                     applyPresetState(p.state);
-                    activePresetLabel.textContent = p.name;
+                    if (activePresetLabel) activePresetLabel.textContent = p.name;
+                    syncActivePresetUI(`custom:${p.name}`);
                     setPresetMenuOpen(false, true);
                 });
                 customPresetsList.appendChild(item);
             });
+            syncActivePresetUI();
         } catch (e) {}
     }
 
     function saveCurrentPreset() {
         const nameInput = document.getElementById('preset-name');
-        const name = nameInput?.value.trim().slice(0, 80);
-        if (!name || !name.trim()) return;
+        const trimmedName = nameInput?.value.trim().slice(0, 80);
+        if (!trimmedName) return;
 
         try {
             const raw = localStorage.getItem(STORAGE_PRESETS_KEY);
             const presets = raw ? JSON.parse(raw) : [];
-            presets.push({ name: name.trim(), state: { ...filterState } });
+            presets.push({ name: trimmedName, state: { ...filterState } });
             localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presets));
-            showToast(`Preset "${name.trim()}" saved!`);
+            showToast(`Preset "${trimmedName}" saved!`);
+            if (activePresetLabel) activePresetLabel.textContent = trimmedName;
+            activePresetKey = `custom:${trimmedName}`;
             loadSavedPresets();
             nameInput.value = '';
             setPresetMenuOpen(false, true);
@@ -3845,10 +3881,21 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const raw = localStorage.getItem(STORAGE_PRESETS_KEY);
             let presets = raw ? JSON.parse(raw) : [];
+            const removed = presets[idx];
             presets.splice(idx, 1);
             localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(presets));
+            if (removed && activePresetKey === `custom:${removed.name}`) {
+                if (activePresetLabel) activePresetLabel.textContent = 'Saved searches';
+                activePresetKey = null;
+            }
             loadSavedPresets();
             showToast("Preset deleted.");
+            const nextButtons = customPresetsList?.querySelectorAll('.saved-preset-load');
+            if (nextButtons && nextButtons.length > 0) {
+                nextButtons[Math.min(idx, nextButtons.length - 1)]?.focus();
+            } else {
+                btnSaveCurrentPreset?.focus();
+            }
         } catch (e) {}
     }
 
@@ -4619,7 +4666,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const isSilent = silent === true;
         if (draftArea) toggleDrawing(false);
         Object.assign(filterState, FILTER_DEFAULTS);
-        activePresetLabel.textContent = 'Saved searches';
+        if (activePresetLabel) activePresetLabel.textContent = 'Saved searches';
+        syncActivePresetUI(null);
         syncFilterControls();
         if (!isSilent) {
             applyFilters();
@@ -5220,10 +5268,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.stopPropagation();
                 setPresetMenuOpen(presetDropdownMenu.classList.contains('hidden'));
             });
+            presetBackdrop?.addEventListener('click', () => setPresetMenuOpen(false));
+            btnClosePresets?.addEventListener('click', () => setPresetMenuOpen(false, true));
             document.addEventListener('click', (e) => {
-                if (!presetDropdownMenu.contains(e.target)) setPresetMenuOpen(false);
+                if (!presetDropdownMenu.classList.contains('hidden') && !presetDropdownMenu.contains(e.target) && !btnPresetsMenu.contains(e.target)) {
+                    setPresetMenuOpen(false);
+                }
             });
-            window.addEventListener('resize', () => setPresetMenuOpen(false));
+            window.addEventListener('resize', () => {
+                if (!presetDropdownMenu.classList.contains('hidden')) positionPresetMenu();
+            });
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && !presetDropdownMenu.classList.contains('hidden')) {
                     e.preventDefault();
@@ -5263,12 +5317,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     };
                     if (presetKey === 'all') {
                         resetAllFilters();
+                        syncActivePresetUI('all');
                     } else if (builtinPresets[presetKey]) {
                         resetAllFilters(true);
                         Object.assign(filterState, builtinPresets[presetKey]);
                         syncFilterControls();
                         applyFilters();
-                        if (activePresetLabel) activePresetLabel.textContent = item.textContent;
+                        const labelText = item.querySelector('.preset-item-label')?.textContent || item.textContent;
+                        if (activePresetLabel) activePresetLabel.textContent = labelText.trim();
+                        syncActivePresetUI(presetKey);
                     }
                 });
             });
@@ -5277,9 +5334,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnSaveCurrentPreset) {
             btnSaveCurrentPreset.addEventListener('click', (e) => {
                 e.stopPropagation();
-                document.getElementById('preset-save-form')?.classList.remove('hidden');
+                const saveForm = document.getElementById('preset-save-form');
+                saveForm?.classList.remove('hidden');
                 btnSaveCurrentPreset.classList.add('hidden');
-                document.getElementById('preset-name')?.focus();
+                const nameInput = document.getElementById('preset-name');
+                nameInput?.focus();
+                saveForm?.scrollIntoView({ block: 'nearest' });
             });
         }
         document.getElementById('preset-save-form')?.addEventListener('submit', (event) => {

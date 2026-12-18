@@ -127,42 +127,15 @@
                         <strong id="favorites-count-badge">0</strong>
                     </button>
                 </div>
-                <!-- Preset Searches Dropdown -->
+                <!-- Preset Searches Trigger -->
                 <div class="preset-selector-wrapper">
                     <button class="btn btn-secondary btn-sm" id="btn-presets-menu" title="Load or save search presets" aria-label="Saved searches" aria-haspopup="dialog" aria-expanded="false" aria-controls="preset-dropdown-menu">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
                         </svg>
                         <span id="active-preset-label">Saved searches</span>
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
                     </button>
-                    <div class="preset-dropdown-menu hidden" id="preset-dropdown-menu" role="dialog" aria-label="Saved searches">
-                        <div class="dropdown-header">Built-in Presets</div>
-                        <button class="dropdown-item" data-preset="all">All Washington Listings</button>
-                        <button class="dropdown-item" data-preset="best-value">Best Value (&lt; $275/sqft)</button>
-                        <button class="dropdown-item" data-preset="large-lots">Large Lots (8,000+ sqft)</button>
-                        <button class="dropdown-item" data-preset="three-garage">3+ Car Garage</button>
-                        <button class="dropdown-item" data-preset="low-hoa">Zero / Low HOA (&le; $25/mo)</button>
-                        <button class="dropdown-item" data-preset="newer-homes">Newer Construction (2000+)</button>
-                        <div class="dropdown-divider"></div>
-                        <div class="dropdown-header" id="custom-presets-header">My Saved Searches</div>
-                        <div id="custom-presets-list">
-                            <!-- Injected dynamically -->
-                        </div>
-                        <div class="dropdown-divider"></div>
-                        <button class="dropdown-item save-preset-action" id="btn-save-current-preset">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                            Save Current Filters as Preset...
-                        </button>
-                        <form id="preset-save-form" class="preset-save-form hidden">
-                            <label for="preset-name">Search name</label>
-                            <input id="preset-name" class="form-input" maxlength="80" required placeholder="e.g. Everett under $650k" autocomplete="off">
-                            <div class="preset-save-actions">
-                                <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-preset-save">Cancel</button>
-                                <button type="submit" class="btn btn-primary btn-sm">Save search</button>
-                            </div>
-                        </form>
-                    </div>
                 </div>
 
                 <!-- Command Palette Shortcut Button -->
@@ -1614,6 +1587,42 @@
             <div><dt><kbd>C</kbd></dt><dd>Compare open home</dd></div>
             <div><dt><kbd>Esc</kbd></dt><dd>Close active panel or dialog</dd></div>
         </dl>
+    </div>
+    <div class="preset-backdrop hidden" id="preset-backdrop" aria-hidden="true"></div>
+    <div class="preset-dropdown-menu hidden" id="preset-dropdown-menu" role="dialog" aria-label="Saved searches">
+        <div class="preset-dialog-header">
+            <span class="preset-dialog-title">Saved Searches</span>
+            <button type="button" class="preset-close-btn" id="btn-close-presets" aria-label="Close saved searches">&times;</button>
+        </div>
+        <div class="preset-menu-body">
+            <div class="dropdown-header">Built-in Presets</div>
+            <button type="button" class="dropdown-item" data-preset="all"><span class="preset-item-label">All Washington Listings</span></button>
+            <button type="button" class="dropdown-item" data-preset="best-value"><span class="preset-item-label">Best Value (&lt; $275/sqft)</span></button>
+            <button type="button" class="dropdown-item" data-preset="large-lots"><span class="preset-item-label">Large Lots (8,000+ sqft)</span></button>
+            <button type="button" class="dropdown-item" data-preset="three-garage"><span class="preset-item-label">3+ Car Garage</span></button>
+            <button type="button" class="dropdown-item" data-preset="low-hoa"><span class="preset-item-label">Zero / Low HOA (&le; $25/mo)</span></button>
+            <button type="button" class="dropdown-item" data-preset="newer-homes"><span class="preset-item-label">Newer Construction (2000+)</span></button>
+            <div class="dropdown-divider"></div>
+            <div class="dropdown-header" id="custom-presets-header">My Saved Searches</div>
+            <div id="custom-presets-list">
+                <!-- Injected dynamically -->
+            </div>
+            <div class="dropdown-divider"></div>
+            <button type="button" class="dropdown-item save-preset-action" id="btn-save-current-preset">
+                <span class="save-preset-action-inner">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>Save Current Filters as Preset...</span>
+                </span>
+            </button>
+            <form id="preset-save-form" class="preset-save-form hidden">
+                <label for="preset-name">Search name</label>
+                <input id="preset-name" class="form-input" maxlength="80" required placeholder="e.g. Everett under $650k" autocomplete="off">
+                <div class="preset-save-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-preset-save">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save search</button>
+                </div>
+            </form>
+        </div>
     </div>
     <script defer src="tour.js?v=20261217"></script>
     <script defer src="vendor/leaflet/leaflet.js"></script>

@@ -227,19 +227,79 @@ svg[fill="currentColor"] { fill: currentColor; }
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.app-topbar #btn-presets-menu.is-active {
+    background: var(--brand-primary-subtle);
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+    font-weight: 600;
+}
+
+.preset-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2599;
+    background: transparent;
+}
 
 .preset-dropdown-menu {
     position: fixed;
-    z-index: 1800;
-    width: min(320px, calc(100vw - 16px));
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 6px;
+    z-index: 2600;
+    width: min(340px, calc(100vw - 16px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     border: 1px solid var(--border-medium);
     border-radius: var(--radius-lg);
     background-color: var(--bg-elevated);
     color: var(--text-primary);
     box-shadow: var(--shadow-lg);
+}
+
+.preset-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface-secondary);
+    flex-shrink: 0;
+}
+
+.preset-dialog-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text-primary);
+}
+
+.preset-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.preset-close-btn:hover {
+    background-color: var(--bg-surface-tertiary);
+    color: var(--text-primary);
+}
+
+.preset-menu-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
 }
 
 .dropdown-header {
@@ -257,16 +317,16 @@ svg[fill="currentColor"] { fill: currentColor; }
     justify-content: space-between;
     gap: 8px;
     width: 100%;
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 34px;
+    padding: 5px 10px;
     border: 0;
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-primary);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 500;
     text-align: left;
-    line-height: 1.4;
+    line-height: 1.35;
     cursor: pointer;
     overflow-wrap: anywhere;
     transition: background-color 0.1s ease, color 0.1s ease;
@@ -277,21 +337,54 @@ svg[fill="currentColor"] { fill: currentColor; }
     color: var(--brand-primary);
 }
 
+.dropdown-item.is-active {
+    background-color: var(--brand-primary-subtle);
+    color: var(--brand-primary);
+    font-weight: 700;
+}
+
+.dropdown-item.is-active::after {
+    content: "✓";
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.dropdown-item.is-custom-item.is-active::after {
+    display: none;
+}
+
+.dropdown-item.is-custom-item.is-active .saved-preset-load::after {
+    content: "✓";
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.preset-item-label {
+    flex: 1;
+    min-width: 0;
+}
+
 .saved-preset-load {
     border: 0;
     background: transparent;
     color: inherit;
+    font: inherit;
     text-align: left;
     flex: 1;
     min-width: 0;
+    padding: 4px 0;
     overflow-wrap: anywhere;
     cursor: pointer;
 }
 
 .preset-dropdown-menu .filter-tag-remove {
     flex-shrink: 0;
-    min-width: 30px;
-    min-height: 30px;
+    min-width: 28px;
+    min-height: 28px;
 }
 
 .dropdown-divider {
@@ -305,12 +398,27 @@ svg[fill="currentColor"] { fill: currentColor; }
     font-weight: 700;
 }
 
+.save-preset-action-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
 .preset-save-form {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 10px;
+    margin: 4px 2px 2px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-surface-secondary);
     font-size: 12px;
+}
+
+.preset-save-form label {
+    font-weight: 600;
+    color: var(--text-secondary);
 }
 
 .preset-save-actions {
@@ -3729,9 +3837,11 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .mobile-filter-btn span { display: none; }
     .cmd-palette-trigger { padding: 0; }
     .cmd-palette-trigger kbd { display: none; }
+    .preset-backdrop { background-color: var(--bg-backdrop); }
+    .preset-close-btn { width: 38px; height: 38px; }
     #btn-presets-menu { height: 44px; padding: 0 8px; }
-    #btn-presets-menu > svg { display: none; }
-    #active-preset-label { max-width: 68px; font-size: 11px; }
+    #btn-presets-menu > svg:last-child { display: none; }
+    #active-preset-label { display: none; }
 
     /* Off-Canvas Mobile Filter Sidebar */
     .sidebar-backdrop { position: fixed; inset: 0; background-color: var(--bg-backdrop); z-index: 2000; display: block; }

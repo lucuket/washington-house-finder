@@ -1,5 +1,13 @@
 # Washington Home Search project notes
 
+## Dark Mode — deprecated
+
+Light mode is the only supported appearance for Washington Home Search.
+
+- **Status**: Dark mode is deprecated and unmaintained. Any legacy `[data-theme="dark"]` tokens in `theme.css` or legacy appearance commands are retained only for backwards compatibility and should not be expanded, surfaced in the UI, or treated as a supported feature.
+- **Default behavior**: Always load in light mode regardless of OS `prefers-color-scheme` or stale local storage values.
+- **UI & QA scope**: Design, style, and verify new features and bug fixes for light mode only; do not add dark-mode toggles or dark-mode QA checks.
+
 ## House Hunting Mode — deferred
 
 No implementation or release scheduled. Revisit when there are enough in-person visits to test the workflow. The existing **Tour homes** feature is a photo browser and should keep its name and behavior.

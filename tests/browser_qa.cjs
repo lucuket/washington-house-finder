@@ -506,9 +506,30 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     assert.deepEqual(result,['standalone','./','./',192,512,180]);
   });
   await check('saved searches, command palette, keyboard focus and CSV export', async () => {
+    const prevView = await page.locator('.view-tab-btn.active').getAttribute('data-view');
+    await page.click('[data-view="map"]');
     await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
+    assert.equal(await page.evaluate(() => {
+      const m = document.getElementById('preset-dropdown-menu'), r = m.getBoundingClientRect();
+      for (let y = r.top + 10; y < r.bottom - 5; y += 24)
+        for (let x = r.left + 10; x < r.right - 5; x += 48)
+          if (!m.contains(document.elementFromPoint(x, y))) return false;
+      return true;
+    }), true, 'saved searches overlay must not be occluded by map controls');
     await page.click('[data-preset="three-garage"]');
     assert.ok(Number(await page.locator('#matched-count-badge').textContent())<listingCount);
+    assert.equal(await page.locator('#btn-presets-menu').evaluate(el => el.classList.contains('is-active')), true);
+    await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
+    await page.click('#btn-save-current-preset');await visible(page,'#preset-save-form');
+    await page.fill('#preset-name','QA Garage Search');
+    await page.click('#preset-save-form button[type="submit"]');
+    await hidden(page,'#preset-dropdown-menu');
+    assert.equal(await page.textContent('#active-preset-label'),'QA Garage Search');
+    await page.click('#btn-presets-menu');await visible(page,'#preset-dropdown-menu');
+    await page.locator('.is-custom-item .filter-tag-remove').last().click();
+    assert.ok(await page.evaluate(() => document.getElementById('preset-dropdown-menu').contains(document.activeElement)));
+    await page.keyboard.press('Escape');await hidden(page,'#preset-dropdown-menu');
+    await page.click(`[data-view="${prevView || 'grid'}"]`);
     await page.click('#btn-reset-filters');
     await page.keyboard.press('Control+k');await visible(page,'#cmd-palette-modal');
     await page.fill('#cmd-palette-input','Everett');

@@ -68,7 +68,7 @@ test('preset panel stays inside mobile, tablet, desktop and short viewports', ()
         [1280, 900, 800, 56], [320, 160, 315, 140]]) {
         const panel = { style: {}, classList: { toggle() {} }, querySelector: () => ({ focus() {} }) };
         const attrs = {};
-        const ctx = context(['setPresetMenuOpen'], {
+        const ctx = context(['positionPresetMenu', 'setPresetMenuOpen'], {
             presetDropdownMenu: panel, window: { innerWidth: width, innerHeight: height },
             document: { getElementById: () => null }, btnSaveCurrentPreset: null,
             btnPresetsMenu: { setAttribute: (k, v) => { attrs[k] = v; },
@@ -120,4 +120,18 @@ test('semantic text colors meet AA contrast on both primary and tinted surfaces'
         const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
         assert.ok(ratio >= 4.5, `${ink} on ${bg}: ${ratio.toFixed(2)}`);
     }
+});
+
+test('saved searches overlay lives outside topbar stacking context and layers above workspace', () => {
+    const html = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+    const css = readFileSync(join(__dirname, '..', 'styles.css'), 'utf8');
+    const headerEnd = html.indexOf('</header>');
+    const menuIndex = html.indexOf('id="preset-dropdown-menu"');
+    const backdropIndex = html.indexOf('id="preset-backdrop"');
+    assert.ok(headerEnd > 0 && menuIndex > headerEnd, 'preset-dropdown-menu must live outside <header class="app-topbar">');
+    assert.ok(backdropIndex > headerEnd, 'preset-backdrop must live outside <header class="app-topbar">');
+    const menuZ = Number(css.match(/\.preset-dropdown-menu\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    const backdropZ = Number(css.match(/\.preset-backdrop\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    assert.ok(menuZ >= 2600, `expected .preset-dropdown-menu z-index >= 2600, got ${menuZ}`);
+    assert.ok(backdropZ === menuZ - 1, `expected .preset-backdrop z-index (${backdropZ}) directly below menu (${menuZ})`);
 });
