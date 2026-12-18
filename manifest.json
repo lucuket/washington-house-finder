@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T21:04:39.743Z",
+  "updatedAt": "2026-12-18T21:13:51.869Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -271,6 +271,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-18_d698c3c/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-18_d698c3c/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "5c6e367",
+      "fullSha": "5c6e36710178436d5f46cafe7457c8a4090ddc73",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18T15:13:09-06:00",
+      "subject": "Simplify internet summaries and expand neighborhood provider details on demand",
+      "label": "Simplify internet summaries and expand neighborhood provider details on demand",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-18_5c6e367/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-18_5c6e367/mobile-light.jpg"
       }
     }
   ]

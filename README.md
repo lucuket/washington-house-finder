@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 22
+- **Snapshots tracked:** 23
 - **Date range:** 2026-08-15 → 2026-12-18
-- **Last updated:** 2026-12-18T21:04:39.743Z
+- **Last updated:** 2026-12-18T21:13:51.869Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -35,6 +35,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 20 | 2026-12-18 | [`5fa938b`](https://github.com/lucuket/washington-house-finder/commit/5fa938b5729afc2e83664fcb777e4de9be05cbf9) | Optimize photo switching and import official WA FCC 2026-06-30 broadband data | Desktop Light, Mobile |
 | 21 | 2026-12-18 | [`4dd13fa`](https://github.com/lucuket/washington-house-finder/commit/4dd13fa3ef9159a9bc8bbc35263c29a19b4d0376) | Use modal FCC speeds, any-fiber union percentages, and coverage-tiered badges | Desktop Light, Mobile |
 | 22 | 2026-12-18 | [`d698c3c`](https://github.com/lucuket/washington-house-finder/commit/d698c3c2a457fd8072dbca58b742ff8aef377385) | Compact drawer provider table and collapse partial-coverage cell rows | Desktop Light, Mobile |
+| 23 | 2026-12-18 | [`5c6e367`](https://github.com/lucuket/washington-house-finder/commit/5c6e36710178436d5f46cafe7457c8a4090ddc73) | Simplify internet summaries and expand neighborhood provider details on demand | Desktop Light, Mobile |
 
 ---
 
@@ -330,5 +331,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-18_d698c3c/mobile-light.jpg" alt="d698c3c Mobile Light" width="320" />
+
+</details>
+
+## 23. Simplify internet summaries and expand neighborhood provider details on demand
+
+**Date:** 2026-12-18 · **Commit:** [`5c6e367`](https://github.com/lucuket/washington-house-finder/commit/5c6e36710178436d5f46cafe7457c8a4090ddc73) — Simplify internet summaries and expand neighborhood provider details on demand
+
+![5c6e367 Desktop Light](screenshots/2026-12-18_5c6e367/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-18_5c6e367/mobile-light.jpg" alt="5c6e367 Mobile Light" width="320" />
 
 </details>
