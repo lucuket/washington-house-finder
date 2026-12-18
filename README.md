@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 14
+- **Snapshots tracked:** 15
 - **Date range:** 2026-08-15 → 2026-12-17
-- **Last updated:** 2026-12-17T23:59:32.217Z
+- **Last updated:** 2026-12-18T00:25:21.770Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -27,6 +27,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 12 | 2026-12-12 | [`aa61c22`](https://github.com/lucuket/washington-house-finder/commit/aa61c225ca90b8cd1adf87c9aae95f7b201cf8b0) | Coastal Artwork Redesign | Desktop Light, Desktop Dark, Mobile |
 | 13 | 2026-12-17 | [`7766abb`](https://github.com/lucuket/washington-house-finder/commit/7766abba3d9d59bc7814fafa55ffa1562418eae7) | Current Workstation & Fiber Verification | Desktop Light, Desktop Dark, Mobile |
 | 14 | 2026-12-17 | [`ddc3930`](https://github.com/lucuket/washington-house-finder/commit/ddc39300d3e8d3cfff6f1d153493655f14ed1c21) | Reconcile inactive listings, flag stale prices and correct audited homes | Desktop Light, Desktop Dark, Mobile |
+| 15 | 2026-12-17 | [`8382fe2`](https://github.com/lucuket/washington-house-finder/commit/8382fe207fe440d8e53e4397d26d7327ab121d1c) | Redesign dark mode palette and polish UI components | Desktop Light, Desktop Dark, Mobile |
 
 ---
 
@@ -214,5 +215,20 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-17_ddc3930/mobile-light.jpg" alt="ddc3930 Mobile Light" width="320" />
+
+</details>
+
+## 15. Redesign dark mode palette and polish UI components
+
+**Date:** 2026-12-17 · **Commit:** [`8382fe2`](https://github.com/lucuket/washington-house-finder/commit/8382fe207fe440d8e53e4397d26d7327ab121d1c) — Redesign dark mode palette and polish UI components
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![8382fe2 Desktop Light](screenshots/2026-12-17_8382fe2/desktop-light.jpg) | ![8382fe2 Desktop Dark](screenshots/2026-12-17_8382fe2/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-17_8382fe2/mobile-light.jpg" alt="8382fe2 Mobile Light" width="320" />
 
 </details>
