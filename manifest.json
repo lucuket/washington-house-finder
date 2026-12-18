@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T00:25:21.770Z",
+  "updatedAt": "2026-12-18T00:49:54.810Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -186,6 +186,19 @@
         "desktopLight": "screenshots/2026-12-17_8382fe2/desktop-light.jpg",
         "desktopDark": "screenshots/2026-12-17_8382fe2/desktop-dark.jpg",
         "mobileLight": "screenshots/2026-12-17_8382fe2/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "78a9350",
+      "fullSha": "78a935022ea3258bb438dd478992b0ac22534d8f",
+      "date": "2026-12-17",
+      "isoDate": "2026-12-17T18:49:09-06:00",
+      "subject": "Refine dark listings, improve Smart Shortlist on mobile and clarify score weights",
+      "label": "Refine dark listings, improve Smart Shortlist on mobile and clarify score weights",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-17_78a9350/desktop-light.jpg",
+        "desktopDark": "screenshots/2026-12-17_78a9350/desktop-dark.jpg",
+        "mobileLight": "screenshots/2026-12-17_78a9350/mobile-light.jpg"
       }
     }
   ]

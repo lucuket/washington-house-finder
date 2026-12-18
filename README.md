@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 15
+- **Snapshots tracked:** 16
 - **Date range:** 2026-08-15 → 2026-12-17
-- **Last updated:** 2026-12-18T00:25:21.770Z
+- **Last updated:** 2026-12-18T00:49:54.810Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -28,6 +28,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 13 | 2026-12-17 | [`7766abb`](https://github.com/lucuket/washington-house-finder/commit/7766abba3d9d59bc7814fafa55ffa1562418eae7) | Current Workstation & Fiber Verification | Desktop Light, Desktop Dark, Mobile |
 | 14 | 2026-12-17 | [`ddc3930`](https://github.com/lucuket/washington-house-finder/commit/ddc39300d3e8d3cfff6f1d153493655f14ed1c21) | Reconcile inactive listings, flag stale prices and correct audited homes | Desktop Light, Desktop Dark, Mobile |
 | 15 | 2026-12-17 | [`8382fe2`](https://github.com/lucuket/washington-house-finder/commit/8382fe207fe440d8e53e4397d26d7327ab121d1c) | Redesign dark mode palette and polish UI components | Desktop Light, Desktop Dark, Mobile |
+| 16 | 2026-12-17 | [`78a9350`](https://github.com/lucuket/washington-house-finder/commit/78a935022ea3258bb438dd478992b0ac22534d8f) | Refine dark listings, improve Smart Shortlist on mobile and clarify score weights | Desktop Light, Desktop Dark, Mobile |
 
 ---
 
@@ -230,5 +231,20 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-17_8382fe2/mobile-light.jpg" alt="8382fe2 Mobile Light" width="320" />
+
+</details>
+
+## 16. Refine dark listings, improve Smart Shortlist on mobile and clarify score weights
+
+**Date:** 2026-12-17 · **Commit:** [`78a9350`](https://github.com/lucuket/washington-house-finder/commit/78a935022ea3258bb438dd478992b0ac22534d8f) — Refine dark listings, improve Smart Shortlist on mobile and clarify score weights
+
+| Desktop Light (`1280×800`) | Desktop Dark (`1280×800`) |
+|---|---|
+| ![78a9350 Desktop Light](screenshots/2026-12-17_78a9350/desktop-light.jpg) | ![78a9350 Desktop Dark](screenshots/2026-12-17_78a9350/desktop-dark.jpg) |
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-17_78a9350/mobile-light.jpg" alt="78a9350 Mobile Light" width="320" />
 
 </details>
