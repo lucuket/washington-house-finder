@@ -21,21 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let API_WRITES_ENABLED = false;
     let scraperAvailable = false;
     let backendCapabilitiesPromise = null;
-    const STORAGE_THEME_KEY = 'wa_home_search_theme_v1';
 
-    function applyTheme(theme) {
-        const dark = theme === 'dark';
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        const button = document.getElementById('btn-theme-toggle');
-        button?.setAttribute('aria-pressed', String(dark));
-        button?.setAttribute('title', `Switch to ${dark ? 'light' : 'dark'} mode`);
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171a1c' : '#fffefa');
-    }
-
+    // Legacy appearance is available only by command for the current page.
     function toggleTheme() {
-        const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-        try { localStorage.setItem(STORAGE_THEME_KEY, theme); } catch (_) {}
-        applyTheme(theme);
+        const root = document.documentElement;
+        const dark = root.dataset.theme !== 'dark';
+        root.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171a1c' : '#fffefa');
     }
 
     async function detectBackendCapabilities() {
@@ -3713,11 +3705,14 @@ document.addEventListener('DOMContentLoaded', () => {
             { category: 'Sorting', title: 'Sort by Price/SqFt: Low to High', action: () => { changeSort('price_per_sqft_asc'); } },
             { category: 'Tools', title: 'Tune Smart Score Factor Weights', action: () => openScoringModal() },
             ...(scraperAvailable ? [{ category: 'Tools', title: 'Open Live MLS Scraper Utility', action: () => openScraperModal() }] : []),
-            { category: 'Appearance', title: 'Toggle Dark / Light Mode', action: () => toggleTheme() },
             { category: 'Filters', title: 'Open Saved Searches and Presets', action: () => setPresetMenuOpen(true) },
             { category: 'Tools', title: 'Export Matching Listings to CSV', action: () => exportCsv() },
             { category: 'Tools', title: 'Toggle Layout Density (Compact/Comfortable)', action: () => toggleDensity() },
         ];
+
+        if (q.length >= 3) {
+            commands.push({ category: 'Appearance', title: 'Toggle dark mode / light mode (legacy theme)', action: toggleTheme });
+        }
 
         // Add City Quick Filters
         const cities = [...new Set(allProperties.map(p => p.city))].sort();
@@ -5298,7 +5293,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // Density Switcher
-        document.getElementById('btn-theme-toggle')?.addEventListener('click', toggleTheme);
         if (btnDensityToggle) btnDensityToggle.addEventListener('click', toggleDensity);
 
         // Command Palette Trigger & Input
@@ -5751,13 +5745,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     listenMedia(mobileLayout, syncSidebarAccess);
     syncSidebarAccess();
-    applyTheme(document.documentElement.dataset.theme);
-    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-    listenMedia(systemTheme, (event) => {
-        let saved;
-        try { saved = localStorage.getItem(STORAGE_THEME_KEY); } catch (_) {}
-        if (saved !== 'light' && saved !== 'dark') applyTheme(event.matches ? 'dark' : 'light');
-    });
     window.addEventListener('storage', (event) => {
         if (event.key === STORAGE_USER_DATA_KEY) {
             userDataCache = null;
@@ -5795,8 +5782,6 @@ document.addEventListener('DOMContentLoaded', () => {
             renderRecentHomes();
             applyFilters(false);
         }
-        if (event.key === STORAGE_THEME_KEY) applyTheme(event.newValue === 'light' || event.newValue === 'dark'
-            ? event.newValue : (systemTheme.matches ? 'dark' : 'light'));
     });
     backendCapabilitiesPromise = detectBackendCapabilities();
     setupMapResize();

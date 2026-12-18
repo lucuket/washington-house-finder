@@ -723,42 +723,40 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     await phone.screenshot({path:path.join(out,`${engine}-430-map.png`)});
     await phone.close();
   });
-  for(const width of [320,360,375,768,769,1024,1280,1360,1440,1920,2560]) await check(`responsive light/dark layout at ${width}px`, async () => {
+  for(const width of [320,360,375,768,769,1024,1280,1360,1440,1920,2560]) await check(`responsive light layout at ${width}px`, async () => {
     await page.setViewportSize({width,height:width===2560?1440:900});
-    for(const theme of ['light','dark']) {
-      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      assert.ok(await page.locator('.property-card').first().locator('.spec-val').evaluateAll(
-        values=>values.every(el=>el.scrollWidth<=el.clientWidth+1)), 'specifications must be readable');
-      assert.ok(await page.evaluate(()=>['.app-topbar','.workspace-toolbar','.card-body'].every(selector=>{
-        const el=document.querySelector(selector);
-        return el.scrollWidth<=el.clientWidth+1;
-      })));
-      if(width<=768) {
-        await page.click('#btn-mobile-filters');await visible(page,'#app-sidebar.mobile-open');await page.click('#btn-mobile-sidebar-close');
-        await page.locator('#app-sidebar').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
-        assert.ok(await page.locator('#app-sidebar').evaluate(el=>el.getBoundingClientRect().right<=1));
-        assert.equal(await page.locator('#app-sidebar').evaluate(el=>getComputedStyle(el).boxShadow),'none');
-      }
-      else await page.click('#view-tab-grid');
-      await page.screenshot({path:path.join(out,`${engine}-${width}-${theme}.png`)});
-      if(width===2560 || width===1440) {
-        await page.click('#view-tab-split');
-        await page.locator('.leaflet-marker-icon:visible').first().waitFor();
-        const grid=await page.locator('#cards-grid').boundingBox();
-        const map=await page.locator('#leaflet-map').boundingBox();
-        assert.ok(grid.x+grid.width<=map.x && map.x+map.width<=width+1 && map.height>400);
-        await page.locator('.card-view-drawer-btn').first().click();
-        await visible(page,'#property-detail-drawer');
-        await page.locator('.drawer-panel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
-        assert.ok(await page.locator('#property-detail-drawer').evaluate(el=>{
-          const r=el.getBoundingClientRect();
-          return r.left>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && el.scrollWidth<=el.clientWidth+1;
-        }), 'drawer should fit the viewport');
-        await page.keyboard.press('Escape');
-        await hidden(page,'#property-detail-drawer');
-        await page.click('#view-tab-grid');
-      }
+    assert.equal(await page.getAttribute('html','data-theme'), 'light');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.ok(await page.locator('.property-card').first().locator('.spec-val').evaluateAll(
+      values=>values.every(el=>el.scrollWidth<=el.clientWidth+1)), 'specifications must be readable');
+    assert.ok(await page.evaluate(()=>['.app-topbar','.workspace-toolbar','.card-body'].every(selector=>{
+      const el=document.querySelector(selector);
+      return el.scrollWidth<=el.clientWidth+1;
+    })));
+    if(width<=768) {
+      await page.click('#btn-mobile-filters');await visible(page,'#app-sidebar.mobile-open');await page.click('#btn-mobile-sidebar-close');
+      await page.locator('#app-sidebar').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
+      assert.ok(await page.locator('#app-sidebar').evaluate(el=>el.getBoundingClientRect().right<=1));
+      assert.equal(await page.locator('#app-sidebar').evaluate(el=>getComputedStyle(el).boxShadow),'none');
+    }
+    else await page.click('#view-tab-grid');
+    await page.screenshot({path:path.join(out,`${engine}-${width}-light.png`)});
+    if(width===2560 || width===1440) {
+      await page.click('#view-tab-split');
+      await page.locator('.leaflet-marker-icon:visible').first().waitFor();
+      const grid=await page.locator('#cards-grid').boundingBox();
+      const map=await page.locator('#leaflet-map').boundingBox();
+      assert.ok(grid.x+grid.width<=map.x && map.x+map.width<=width+1 && map.height>400);
+      await page.locator('.card-view-drawer-btn').first().click();
+      await visible(page,'#property-detail-drawer');
+      await page.locator('.drawer-panel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      assert.ok(await page.locator('#property-detail-drawer').evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return r.left>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && el.scrollWidth<=el.clientWidth+1;
+      }), 'drawer should fit the viewport');
+      await page.keyboard.press('Escape');
+      await hidden(page,'#property-detail-drawer');
+      await page.click('#view-tab-grid');
     }
   });
   await check('simulated authorized refresh sends criteria, renders progress and escapes logs', async () => {

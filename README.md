@@ -50,9 +50,11 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 
 ## Common Commands
 
-Appearance and UI verification: [UI_QA_REPORT.md](UI_QA_REPORT.md). The workstation
-supports persistent light/dark mode and follows the system appearance until a
-mode is selected. Live refresh controls are shown only when a writable backend
+Light mode is the only maintained appearance. Every page opens in light mode.
+For a temporary preview of the legacy theme, open the command palette with
+Ctrl+K or / and search for "dark mode". Reload to return to light mode.
+
+Live refresh controls are shown only when a writable backend
 confirms scraping authorization; the public static site uses the saved snapshot.
 Public Render, Docker, and tunnel configurations default to `WHS_READ_ONLY=1`;
 read-only API responses omit private research. Use writable mode only for private use.
