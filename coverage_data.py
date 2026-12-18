@@ -4,8 +4,9 @@ import csv
 import io
 import json
 import math
+import struct
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -82,27 +83,116 @@ def fiber_cells(html):
     return str(vintage), cells
 
 
-def read_fcc_with_counts(rows, wanted):
-    """Aggregate FCC fixed availability CSVs by H3 cell.
+def _point_in_rings(px, py, rings):
+    inside = False
+    for ring in rings:
+        n = len(ring)
+        if n < 3:
+            continue
+        x1, y1 = ring[-1]
+        for x2, y2 in ring:
+            if (y1 > py) != (y2 > py):
+                if px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
+                    inside = not inside
+            x1, y1 = x2, y2
+    return inside
 
-    Per (cell, brand_name, tech): keeps each unique location's best valid
+
+def match_census_blocks(lookup, tabblock_zip):
+    """Offline point-in-polygon match of lookup coords to 2020 Census Block GEOID20.
+
+    Uses only stdlib struct/zipfile against public-domain TIGER/Line shapefiles.
+    No property coordinates or addresses leave the machine.
+    """
+    grid = defaultdict(list)
+    targets = {}
+    for pid, (_, _, _, _, lat, lng) in lookup.items():
+        if lat is None or lng is None:
+            continue
+        targets[pid] = (lng, lat)
+        grid[(math.floor(lng * 100), math.floor(lat * 100))].append(pid)
+
+    matched = {}
+    with zipfile.ZipFile(tabblock_zip) as zf:
+        shp_name = next(n for n in zf.namelist() if n.lower().endswith(".shp"))
+        dbf_name = next(n for n in zf.namelist() if n.lower().endswith(".dbf"))
+        with zf.open(dbf_name) as df:
+            dbf_bytes = io.BytesIO(df.read())
+        header = dbf_bytes.read(32)
+        _, header_len, record_len = struct.unpack("<4xIHH20x", header)
+        offset = 1
+        geoid_offset = geoid_len = None
+        while True:
+            desc = dbf_bytes.read(32)
+            if not desc or desc[0] == 0x0D:
+                break
+            name = desc[:11].split(b"\x00", 1)[0].decode("ascii", "ignore")
+            flen = desc[16]
+            if name == "GEOID20":
+                geoid_offset, geoid_len = offset, flen
+            offset += flen
+        if geoid_offset is None:
+            raise ValueError("GEOID20 field not found in DBF")
+        dbf_bytes.seek(header_len)
+        rec_buf = dbf_bytes.read()
+
+        with zf.open(shp_name) as sf:
+            sf.read(100)
+            while True:
+                rh = sf.read(8)
+                if len(rh) < 8:
+                    break
+                rec_num, content_words = struct.unpack(">II", rh)
+                rec_bytes = sf.read(content_words * 2)
+                if struct.unpack_from("<i", rec_bytes, 0)[0] != 5:
+                    continue
+                xmin, ymin, xmax, ymax = struct.unpack_from("<4d", rec_bytes, 4)
+                cands = []
+                for gx in range(math.floor(xmin * 100), math.floor(xmax * 100) + 1):
+                    for gy in range(math.floor(ymin * 100), math.floor(ymax * 100) + 1):
+                        bucket = grid.get((gx, gy))
+                        if not bucket:
+                            continue
+                        for pid in bucket:
+                            if pid not in matched:
+                                px, py = targets[pid]
+                                if xmin <= px <= xmax and ymin <= py <= ymax:
+                                    cands.append((pid, px, py))
+                if not cands:
+                    continue
+                num_parts, num_points = struct.unpack_from("<ii", rec_bytes, 36)
+                parts = struct.unpack_from(f"<{num_parts}i", rec_bytes, 44)
+                coords = struct.unpack_from(f"<{num_points * 2}d", rec_bytes, 44 + 4 * num_parts)
+                rings = [
+                    [(coords[j * 2], coords[j * 2 + 1]) for j in range(parts[i], parts[i + 1] if i + 1 < num_parts else num_points)]
+                    for i in range(num_parts)
+                ]
+                for pid, px, py in cands:
+                    if _point_in_rings(px, py, rings):
+                        base = (rec_num - 1) * record_len + geoid_offset
+                        matched[pid] = rec_buf[base:base + geoid_len].decode("ascii", "ignore").strip()
+    return matched
+
+
+def read_fcc_with_counts(rows, wanted, key_field="h3_res8_id"):
+    """Aggregate FCC fixed availability CSVs by geographic key (H3 cell or block).
+
+    Per (key, brand_name, tech): keeps each unique location's best valid
     (down, up) pair, then stores the modal (most common) speed across
     locations (ties break conservatively toward lower speed). Also stores
     aggregate served/total location counts, the cell's exact any-fiber
     union count, and sparse [max_down, max_up] overrides where a cell's max
     differs from its modal speed. Never stores any location_id.
     """
-    from collections import Counter
-
-    loc_best = {}  # (hex, brand, tech) -> {loc_id: (down, up)}
-    pair_max = {}  # (hex, brand, tech) -> (down, up)
+    loc_best = {}  # (key, brand, tech) -> {loc_id: (down, up)}
+    pair_max = {}  # (key, brand, tech) -> (down, up)
     pair_fallback_counts = defaultdict(Counter)  # when location_id is absent
-    cell_locs = defaultdict(set)  # hex -> set[location_id]
-    cell_fiber_locs = defaultdict(set)  # hex -> set[location_id]
+    cell_locs = defaultdict(set)  # key -> set[location_id]
+    cell_fiber_locs = defaultdict(set)  # key -> set[location_id]
     skipped_speeds = 0
     matched_rows = 0
     for row in rows:
-        key = row["h3_res8_id"]
+        key = row[key_field]
         if key not in wanted or row["business_residential_code"] not in ("R", "X"):
             continue
         tech = TECH.get(row["technology"])
@@ -166,7 +256,7 @@ def read_fcc_with_counts(rows, wanted):
             if max_overrides:
                 meta.append(max_overrides)
             fcc_locs[hex_id] = meta
-    print(f"FCC rows matched: {matched_rows:,} | skipped invalid speeds: {skipped_speeds:,} | cells: {len(fcc):,}")
+    print(f"FCC rows matched ({key_field}): {matched_rows:,} | skipped invalid speeds: {skipped_speeds:,} | cells: {len(fcc):,}")
     return fcc, fcc_locs
 
 
@@ -228,10 +318,26 @@ def build(homes, archive, prior, fiber=None, fcc=None):
         kept_locs = {k: prior_locs[k] for k in wanted if k in prior_locs and k in result["fcc"]}
         if kept_locs:
             result["fcc_locs"] = kept_locs
+    # Preserve optional Census-block precision layer for unchanged listing identities.
+    prior_block_lookup = prior.get("block_lookup")
+    if prior_block_lookup and not fcc:
+        prior_lookup = prior.get("lookup", {})
+        kept_block_lookup = {
+            pid: blk for pid, blk in prior_block_lookup.items()
+            if pid in lookup and prior_lookup.get(pid) == lookup[pid]
+        }
+        if kept_block_lookup:
+            kept_blocks = set(kept_block_lookup.values())
+            prior_bfcc = prior.get("block_fcc", {})
+            prior_blocs = prior.get("block_fcc_locs", {})
+            result["block_lookup"] = kept_block_lookup
+            result["block_fcc"] = {b: prior_bfcc[b] for b in sorted(kept_blocks) if b in prior_bfcc}
+            if prior_blocs:
+                result["block_fcc_locs"] = {b: prior_blocs[b] for b in sorted(kept_blocks) if b in prior_blocs and b in result["block_fcc"]}
     return result
 
 
-def refresh(html=None, csv_files=None, vintage=None):
+def refresh(html=None, csv_files=None, vintage=None, tabblock_zip=None):
     prior = load(OUTPUT) if OUTPUT.exists() else {}
     data = build(load(PROPERTIES_FILE), load(ISPMAP_ARCHIVE), prior,
                  fiber_cells(html) if html else None)
@@ -239,7 +345,8 @@ def refresh(html=None, csv_files=None, vintage=None):
         day = date.fromisoformat(vintage)
         if day > _utc_today() or vintage < (prior.get("fcc_date") or ""):
             raise ValueError("Invalid FCC vintage")
-        matches, counts = read_fcc_with_counts(_iter_csv_rows(csv_files), {v[0] for v in data["lookup"].values()})
+        hex_wanted = {v[0] for v in data["lookup"].values()}
+        matches, counts = read_fcc_with_counts(_iter_csv_rows(csv_files), hex_wanted)
         if not matches:
             raise ValueError("No residential matches in supplied files")
         data.update(fcc_date=vintage, fcc=matches)
@@ -247,6 +354,24 @@ def refresh(html=None, csv_files=None, vintage=None):
             data["fcc_locs"] = counts
         else:
             data.pop("fcc_locs", None)
+        if tabblock_zip:
+            block_map = match_census_blocks(data["lookup"], tabblock_zip)
+            block_wanted = set(block_map.values())
+            b_matches, b_counts = read_fcc_with_counts(_iter_csv_rows(csv_files), block_wanted, key_field="block_geoid")
+            # Keep Census block only where strictly smaller (or equal) than the listing's H3 hex.
+            kept_block_map = {}
+            for pid, blk in block_map.items():
+                if blk not in b_matches or blk not in b_counts:
+                    continue
+                hex_id = data["lookup"][pid][0]
+                hex_total = counts.get(hex_id, [float("inf")])[0]
+                if b_counts[blk][0] <= hex_total:
+                    kept_block_map[pid] = blk
+            kept_blocks = sorted(set(kept_block_map.values()))
+            data["block_lookup"] = kept_block_map
+            data["block_fcc"] = {b: b_matches[b] for b in kept_blocks}
+            data["block_fcc_locs"] = {b: b_counts[b] for b in kept_blocks}
+            print(f"Census blocks kept (tighter than H3): {len(kept_blocks):,} covering {len(kept_block_map):,}/{len(block_map):,} listings")
     keys = set(data["fiber"]) | set(data["isp"]) | set(data["fcc"])
     print("Location matches", len(data["lookup"]), "with providers",
           sum(v[0] in keys for v in data["lookup"].values()))
@@ -258,6 +383,7 @@ if __name__ == "__main__":
     parser.add_argument("--fiber-map", type=Path)
     parser.add_argument("--fcc-csv", nargs="+")
     parser.add_argument("--as-of")
+    parser.add_argument("--tabblock-zip", type=Path)
     args = parser.parse_args()
     refresh(args.fiber_map.read_text(encoding="utf-8") if args.fiber_map else None,
-            args.fcc_csv, args.as_of)
+            args.fcc_csv, args.as_of, args.tabblock_zip)

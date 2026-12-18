@@ -25,17 +25,22 @@ const Internet = (() => {
     function index(data) {
         cache = new Map();
         providerNames = new Set();
+        const pctOf = (served, total) => served >= total ? 100 : Math.floor((served * 100) / total);
         for (const [key, [hex,...location]] of Object.entries(data.lookup || {})) {
             const providers = [];
-            const fccRows = data.fcc?.[hex] || [];
-            const locMeta = data.fcc_locs?.[hex];
+            const blockId = data.block_lookup?.[key];
+            const blockRows = blockId ? (data.block_fcc?.[blockId] || []) : [];
+            const useBlock = blockRows.length > 0;
+            const fccRows = useBlock ? blockRows : (data.fcc?.[hex] || []);
+            const locMeta = useBlock ? data.block_fcc_locs?.[blockId] : data.fcc_locs?.[hex];
+            const scope = useBlock ? 'block' : (fccRows.length ? 'cell' : null);
             const totalLocs = locMeta?.[0] || null;
             const servedList = locMeta?.[1] || [];
             const anyFiberLocs = locMeta?.[2] ?? null;
             const maxOverrides = locMeta?.[3] || {};
             function add([name,technology,download_mbps,upload_mbps], source, day, servedLocs = null, maxSpeed = null) {
                 const hasLocs = servedLocs != null && totalLocs > 0;
-                const servedPct = hasLocs ? Math.round((servedLocs * 100) / totalLocs) : null;
+                const servedPct = hasLocs ? pctOf(servedLocs, totalLocs) : null;
                 providers.push({
                     name,technology,download_mbps,upload_mbps,source,day,
                     servedLocs: hasLocs ? servedLocs : null,
@@ -47,15 +52,16 @@ const Internet = (() => {
                 providerNames.add(name);
             }
             if (fccRows.length) {
-                // Direct official FCC BDC supersedes speedless fiber footprint and older ISPMap rows for this cell.
+                // Direct official FCC BDC supersedes speedless fiber footprint and older ISPMap rows.
+                // Prefer Census-block aggregation when available and tighter than the H3 cell.
                 fccRows.forEach((row, i) => add(row, 'FCC', data.fcc_date, servedList[i] ?? null, maxOverrides[String(i)] || null));
             } else {
                 for (const name of data.fiber?.[hex] || []) add([name,'Fiber',null,null], 'FCC fiber', data.fiber_date);
                 for (const row of data.isp?.[hex] || []) add(row,'ISPMap',data.isp_date);
             }
-            const anyFiberPct = totalLocs > 0 && anyFiberLocs != null ? Math.round((anyFiberLocs * 100) / totalLocs) : null;
+            const anyFiberPct = totalLocs > 0 && anyFiberLocs != null ? pctOf(anyFiberLocs, totalLocs) : null;
             if (providers.length) cache.set(key, {
-                location, providers, location_method: !location[3],
+                location, providers, location_method: !location[3], scope,
                 totalLocs: fccRows.length ? totalLocs : null,
                 anyFiberLocs: fccRows.length ? anyFiberLocs : null,
                 anyFiberPct: fccRows.length ? anyFiberPct : null
@@ -242,7 +248,7 @@ const Internet = (() => {
             tr.insertCell().append(providerName(row.name), ' ', tech);
             const share = tr.insertCell();
             share.textContent = row.servedPct == null ? '—' : row.servedPct + '%';
-            if (row.servedPct != null) share.title = `${row.servedLocs} of ${row.totalLocs} nearby locations`;
+            if (share && row.servedPct != null) share.title = `${row.servedLocs} of ${row.totalLocs} ${area.scope === 'block' ? 'Census block' : 'nearby'} locations`;
             const speed = tr.insertCell();
             speed.textContent = row.technology.includes(',') ? 'Mixed' :
                 row.download_mbps || row.upload_mbps ? `${(row.download_mbps ?? '?').toLocaleString()}↓ ${(row.upload_mbps ?? '?').toLocaleString()}↑` : 'Unknown';
@@ -254,7 +260,8 @@ const Internet = (() => {
         const sources = [...new Set(rows.map(r => [r.source, r.day].filter(Boolean).join(' ')))];
         const notes = sources.length ? [sources.join(' · ') + '.'] : [];
         if (area.totalLocs) {
-            notes.push(`Coverage is the share of ${area.totalLocs} nearby locations. Speeds show each provider’s most common advertised plan.`);
+            const scopeLabel = area.scope === 'block' ? 'locations in this Census block' : 'nearby locations';
+            notes.push(`Coverage is the share of ${area.totalLocs} ${scopeLabel}. Speeds show each provider’s most common advertised plan.`);
             if (area.anyFiberLocs != null) notes.push(`Fiber was reported at ${area.anyFiberLocs} of ${area.totalLocs} locations (${area.anyFiberPct}%).`);
         } else {
             notes.push('Providers reported service somewhere in the neighborhood. Coverage percentages are unknown.');

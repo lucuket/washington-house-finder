@@ -1528,7 +1528,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const filePreview = window.location.protocol === 'file:';
         broadbandLoading = !filePreview;
         const broadbandRequest = filePreview ? Promise.resolve({}) : fetchJson('data/fcc_wa_broadband_by_city.json', 5000).catch(() => ({}));
-        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + (dataVersionQuery ? dataVersionQuery + '-fcc2' : '?v=20261218-fcc2'), 15000).catch(() => ({}));
+        const nearbyRequest = filePreview ? Promise.resolve({}) : fetchJson('data/coverage.json' + (dataVersionQuery ? dataVersionQuery + '-fcc3' : '?v=20261218-fcc3'), 15000).catch(() => ({}));
         // Coverage enriches the workstation, but a slow optional file must not
         // hold all listings behind its timeout. Refresh only the affected UI.
         const coverageRequest = Promise.all([broadbandRequest, nearbyRequest]).then(([city, nearby]) => {
@@ -2684,22 +2684,32 @@ document.addEventListener('DOMContentLoaded', () => {
             // Use one provider's coverage and paired tier for both the card and drawer.
             // A high combined fiber share can hide several small, disjoint footprints.
             if (nearby.totalLocs > 0) {
+                const areaUnit = nearby.scope === 'block' ? 'Census block' : 'nearby';
                 const fiber = pickTypical(fiberPure);
                 const cable = pickTypical(cablePure);
+                const fiberMajority = fiber?.servedPct >= 50 && fiber.servedPct < 80;
                 const best = fiber?.servedPct >= 80 ? fiber
-                    : cable?.servedPct >= 80 ? cable : pickTypical(nearby.providers);
+                    : cable?.servedPct >= 80 ? cable
+                    : fiberMajority ? fiber
+                    : pickTypical(nearby.providers);
                 if (best) {
                     const isFiber = best.technology === 'Fiber';
                     const isCable = best.technology === 'Cable';
-                    const share = best.servedPct != null ? `${best.servedPct}% of nearby locations` : 'Coverage share unknown';
+                    const share = best.servedPct != null ? `${best.servedPct}% of ${areaUnit} locations` : 'Coverage share unknown';
+                    const badgeText = isCable && fiberMajority
+                        ? `Cable · ${fiber.servedPct}% fiber`
+                        : isFiber && fiberMajority
+                            ? `Fiber (${fiber.servedPct}% ${nearby.scope === 'block' ? 'block' : 'cell'})`
+                            : `${best.technology} nearby`;
+                    const extra = isCable && fiberMajority ? ` ${fiber.name} fiber covers ${fiber.servedPct}%.` : '';
                     return {
-                        blockClass: isFiber ? 'fiber-ready-block' : isCable ? 'cable-only-block' : 'unverified-block',
-                        isCableOnly: isCable,
-                        badgeClass: isFiber ? 'badge-fiber-ready' : isCable ? 'badge-cable-only' : 'badge-unverified',
-                        badgeText: `${best.technology} nearby`,
-                        badgeTitle: `FCC · ${best.name} · ${share}. Typical advertised speeds. Verify this address.`,
+                        blockClass: isFiber && !fiberMajority ? 'fiber-ready-block' : isCable || fiberMajority ? 'cable-only-block' : 'unverified-block',
+                        isCableOnly: isCable || fiberMajority,
+                        badgeClass: isFiber && !fiberMajority ? 'badge-fiber-ready' : isCable || fiberMajority ? 'badge-cable-only' : 'badge-unverified',
+                        badgeText,
+                        badgeTitle: `FCC · ${best.name} · ${share}.${extra} Typical advertised speeds. Verify this address.`,
                         speedText: fmtSpeed(best), providersText: best.name,
-                        chipLabel: 'Nearby broadband', chipTitle: `FCC · ${share}`,
+                        chipLabel: 'Nearby broadband', chipTitle: `FCC · ${share}${extra}`,
                         fccUrl: safeUrl(regional.fccMapUrl)
                     };
                 }

@@ -522,6 +522,16 @@ test('broadband summaries pair one nearby provider with its speeds and never imp
     assert.equal(high.providersText, 'Ziply Fiber');
     assert.equal(high.isCableOnly, false);
 
+    // Single fiber provider at 61% + widespread cable (100%) -> surface fiber share alongside cable
+    const majority = makeSummary(61, [
+        { name: 'Ziply Fiber', technology: 'Fiber', download_mbps: 6000, upload_mbps: 6000, servedLocs: 328, servedPct: 61 },
+        { name: 'Xfinity', technology: 'Cable', download_mbps: 2000, upload_mbps: 250, servedLocs: 538, servedPct: 99 }
+    ]);
+    assert.equal(majority.badgeText, 'Cable · 61% fiber');
+    assert.equal(majority.providersText, 'Xfinity');
+    assert.match(majority.badgeTitle, /Ziply Fiber fiber covers 61%/);
+    assert.equal(majority.isCableOnly, true);
+
     // Partial fiber (36%) + widespread cable (100%) -> 7706 N Cedar Rd case!
     const partial = makeSummary(36, [
         { name: 'TDS Telecom', technology: 'Fiber', download_mbps: 8000, upload_mbps: 8000, servedLocs: 76, servedPct: 34 },
