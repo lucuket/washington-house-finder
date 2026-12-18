@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T01:44:54.712Z",
+  "updatedAt": "2026-12-18T20:17:29.864Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -223,6 +223,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-17_b7a508c/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-17_b7a508c/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "0e25a6b",
+      "fullSha": "0e25a6bb38e8d1c275234b3e1fef9f64456c1129",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18T14:16:43-06:00",
+      "subject": "Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap",
+      "label": "Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-18_0e25a6b/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-18_0e25a6b/mobile-light.jpg"
       }
     }
   ]

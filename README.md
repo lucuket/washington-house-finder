@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 18
-- **Date range:** 2026-08-15 → 2026-12-17
-- **Last updated:** 2026-12-18T01:44:54.712Z
+- **Snapshots tracked:** 19
+- **Date range:** 2026-08-15 → 2026-12-18
+- **Last updated:** 2026-12-18T20:17:29.864Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -31,6 +31,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 16 | 2026-12-17 | [`78a9350`](https://github.com/lucuket/washington-house-finder/commit/78a935022ea3258bb438dd478992b0ac22534d8f) | Refine dark listings, improve Smart Shortlist on mobile and clarify score weights | Desktop Light, Desktop Dark, Mobile |
 | 17 | 2026-12-17 | [`a4a453b`](https://github.com/lucuket/washington-house-finder/commit/a4a453b7fae047a66d4e19233ef46adba1e012f5) | Default to light mode and keep the legacy theme behind command search | Desktop Light, Mobile |
 | 18 | 2026-12-17 | [`b7a508c`](https://github.com/lucuket/washington-house-finder/commit/b7a508ccf471e619420c9e9a2f16c1a67520a7f1) | Fix Saved Searches overlay stacking and document dark mode deprecation | Desktop Light, Mobile |
+| 19 | 2026-12-18 | [`0e25a6b`](https://github.com/lucuket/washington-house-finder/commit/0e25a6bb38e8d1c275234b3e1fef9f64456c1129) | Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap | Desktop Light, Mobile |
 
 ---
 
@@ -274,5 +275,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-17_b7a508c/mobile-light.jpg" alt="b7a508c Mobile Light" width="320" />
+
+</details>
+
+## 19. Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap
+
+**Date:** 2026-12-18 · **Commit:** [`0e25a6b`](https://github.com/lucuket/washington-house-finder/commit/0e25a6bb38e8d1c275234b3e1fef9f64456c1129) — Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap
+
+![0e25a6b Desktop Light](screenshots/2026-12-18_0e25a6b/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-18_0e25a6b/mobile-light.jpg" alt="0e25a6b Mobile Light" width="320" />
 
 </details>
