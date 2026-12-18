@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 19
+- **Snapshots tracked:** 20
 - **Date range:** 2026-08-15 → 2026-12-18
-- **Last updated:** 2026-12-18T20:17:29.864Z
+- **Last updated:** 2026-12-18T20:52:49.763Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -32,6 +32,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 17 | 2026-12-17 | [`a4a453b`](https://github.com/lucuket/washington-house-finder/commit/a4a453b7fae047a66d4e19233ef46adba1e012f5) | Default to light mode and keep the legacy theme behind command search | Desktop Light, Mobile |
 | 18 | 2026-12-17 | [`b7a508c`](https://github.com/lucuket/washington-house-finder/commit/b7a508ccf471e619420c9e9a2f16c1a67520a7f1) | Fix Saved Searches overlay stacking and document dark mode deprecation | Desktop Light, Mobile |
 | 19 | 2026-12-18 | [`0e25a6b`](https://github.com/lucuket/washington-house-finder/commit/0e25a6bb38e8d1c275234b3e1fef9f64456c1129) | Fix drawer wrapping, initial focus handling, map sort visibility, and cluster overlap | Desktop Light, Mobile |
+| 20 | 2026-12-18 | [`5fa938b`](https://github.com/lucuket/washington-house-finder/commit/5fa938b5729afc2e83664fcb777e4de9be05cbf9) | Optimize photo switching and import official WA FCC 2026-06-30 broadband data | Desktop Light, Mobile |
 
 ---
 
@@ -288,5 +289,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-18_0e25a6b/mobile-light.jpg" alt="0e25a6b Mobile Light" width="320" />
+
+</details>
+
+## 20. Optimize photo switching and import official WA FCC 2026-06-30 broadband data
+
+**Date:** 2026-12-18 · **Commit:** [`5fa938b`](https://github.com/lucuket/washington-house-finder/commit/5fa938b5729afc2e83664fcb777e4de9be05cbf9) — Optimize photo switching and import official WA FCC 2026-06-30 broadband data
+
+![5fa938b Desktop Light](screenshots/2026-12-18_5fa938b/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-18_5fa938b/mobile-light.jpg" alt="5fa938b Mobile Light" width="320" />
 
 </details>
