@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T00:59:12.267Z",
+  "updatedAt": "2026-12-18T01:44:54.712Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -211,6 +211,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-17_a4a453b/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-17_a4a453b/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "b7a508c",
+      "fullSha": "b7a508ccf471e619420c9e9a2f16c1a67520a7f1",
+      "date": "2026-12-17",
+      "isoDate": "2026-12-17T19:43:35-06:00",
+      "subject": "Fix Saved Searches overlay stacking and document dark mode deprecation",
+      "label": "Fix Saved Searches overlay stacking and document dark mode deprecation",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-17_b7a508c/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-17_b7a508c/mobile-light.jpg"
       }
     }
   ]
