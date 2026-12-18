@@ -120,3 +120,36 @@ def test_bulk_import_keeps_paired_residential_offers():
     rows = [row, dict(row, business_residential_code="B"),dict(row, h3_res8_id="b"),
             dict(row, max_advertised_download_speed="500", max_advertised_upload_speed="500")]
     assert read_fcc(rows, {"a"}) == {"a":[("Test","Fiber",500,500),("Test","Fiber",1000,50)]}
+
+
+def test_modal_fcc_aggregation_and_any_fiber_union():
+    from coverage_data import read_fcc_with_counts
+    base = dict(h3_res8_id="hex1", business_residential_code="R")
+    rows = [
+        # Cable: 2 locs at 1200/35, 1 loc at 2000/250 -> modal 1200/35, max override [2000, 250]
+        dict(base, location_id="1", technology="40", brand_name="Xfinity", max_advertised_download_speed="1200", max_advertised_upload_speed="35"),
+        dict(base, location_id="2", technology="40", brand_name="Xfinity", max_advertised_download_speed="1200", max_advertised_upload_speed="35"),
+        dict(base, location_id="3", technology="40", brand_name="Xfinity", max_advertised_download_speed="2000", max_advertised_upload_speed="250"),
+        # Tie-break test on FW: 1 loc at 300/20, 1 loc at 25/6 -> conservative lower 25/6, max override [300, 20]
+        dict(base, location_id="1", technology="71", brand_name="Verizon", max_advertised_download_speed="25", max_advertised_upload_speed="6"),
+        dict(base, location_id="2", technology="71", brand_name="Verizon", max_advertised_download_speed="300", max_advertised_upload_speed="20"),
+        # Dedups multiple rows for same loc_id/brand/tech (picks loc's best first)
+        dict(base, location_id="1", technology="70", brand_name="Verizon", max_advertised_download_speed="10", max_advertised_upload_speed="2"),
+        # Any-fiber union: loc 1 served by BOTH TDS & Quantum -> union is 2 (not 3!)
+        dict(base, location_id="1", technology="50", brand_name="TDS", max_advertised_download_speed="8000", max_advertised_upload_speed="8000"),
+        dict(base, location_id="1", technology="50", brand_name="Quantum", max_advertised_download_speed="8000", max_advertised_upload_speed="8000"),
+        dict(base, location_id="2", technology="50", brand_name="TDS", max_advertised_download_speed="8000", max_advertised_upload_speed="8000"),
+    ]
+    fcc, fcc_locs = read_fcc_with_counts(rows, {"hex1"})
+    by_brand = {r[0]: r for r in fcc["hex1"]}
+    assert by_brand["Xfinity"] == ["Xfinity", "Cable", 1200, 35]
+    assert by_brand["Verizon"] == ["Verizon", "Fixed Wireless", 25, 6]
+    total, served, any_fiber, overrides = fcc_locs["hex1"]
+    assert total == 3
+    assert any_fiber == 2
+    idx_by_brand = {r[0]: str(i) for i, r in enumerate(fcc["hex1"])}
+    assert served[int(idx_by_brand["Xfinity"])] == 3
+    assert served[int(idx_by_brand["Verizon"])] == 2
+    assert overrides[idx_by_brand["Xfinity"]] == [2000, 250]
+    assert overrides[idx_by_brand["Verizon"]] == [300, 20]
+    assert idx_by_brand["TDS"] not in overrides

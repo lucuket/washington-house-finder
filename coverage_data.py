@@ -85,12 +85,20 @@ def fiber_cells(html):
 def read_fcc_with_counts(rows, wanted):
     """Aggregate FCC fixed availability CSVs by H3 cell.
 
-    Retains one highest-speed paired row per (cell, brand_name, tech) and
-    aggregate served/total location counts. Never stores any location_id.
+    Per (cell, brand_name, tech): keeps each unique location's best valid
+    (down, up) pair, then stores the modal (most common) speed across
+    locations (ties break conservatively toward lower speed). Also stores
+    aggregate served/total location counts, the cell's exact any-fiber
+    union count, and sparse [max_down, max_up] overrides where a cell's max
+    differs from its modal speed. Never stores any location_id.
     """
-    best = {}  # (hex, brand, tech) -> (down, up)
-    served_locs = defaultdict(set)  # (hex, brand, tech) -> set[location_id]
+    from collections import Counter
+
+    loc_best = {}  # (hex, brand, tech) -> {loc_id: (down, up)}
+    pair_max = {}  # (hex, brand, tech) -> (down, up)
+    pair_fallback_counts = defaultdict(Counter)  # when location_id is absent
     cell_locs = defaultdict(set)  # hex -> set[location_id]
+    cell_fiber_locs = defaultdict(set)  # hex -> set[location_id]
     skipped_speeds = 0
     matched_rows = 0
     for row in rows:
@@ -109,25 +117,55 @@ def read_fcc_with_counts(rows, wanted):
         brand = (row["brand_name"] or "").strip()
         if not brand:
             continue
-        loc_id = row.get("location_id")
+        speed = (down, up)
         pair_key = (key, brand, tech)
-        prev = best.get(pair_key)
-        if prev is None or (down, up) > prev:
-            best[pair_key] = (down, up)
+        prev_max = pair_max.get(pair_key)
+        if prev_max is None or speed > prev_max:
+            pair_max[pair_key] = speed
+        loc_id = row.get("location_id")
         if loc_id:
-            served_locs[pair_key].add(loc_id)
+            per_loc = loc_best.setdefault(pair_key, {})
+            prev_loc = per_loc.get(loc_id)
+            if prev_loc is None or speed > prev_loc:
+                per_loc[loc_id] = speed
             cell_locs[key].add(loc_id)
+            if tech == "Fiber":
+                cell_fiber_locs[key].add(loc_id)
+        else:
+            pair_fallback_counts[pair_key][speed] += 1
+
     by_hex = defaultdict(list)
-    for (hex_id, brand, tech), (down, up) in best.items():
-        by_hex[hex_id].append([brand, tech, down, up, len(served_locs[(hex_id, brand, tech)])])
+    for pair_key, max_speed in pair_max.items():
+        hex_id, brand, tech = pair_key
+        per_loc = loc_best.get(pair_key)
+        if per_loc:
+            counts = Counter(per_loc.values())
+            served = len(per_loc)
+        else:
+            counts = pair_fallback_counts[pair_key]
+            served = 0
+        # Choose highest location count; tie-break conservatively to lower speed.
+        modal_down, modal_up = min(counts.items(), key=lambda item: (-item[1], item[0]))[0]
+        by_hex[hex_id].append((brand, tech, modal_down, modal_up, served, max_speed))
+
     fcc = {}
     fcc_locs = {}
     for hex_id in sorted(by_hex):
         entries = sorted(by_hex[hex_id], key=lambda item: (item[0], item[1], -item[2], -item[3]))
-        fcc[hex_id] = [item[:4] for item in entries]
+        fcc[hex_id] = [[item[0], item[1], item[2], item[3]] for item in entries]
         total = len(cell_locs[hex_id])
         if total > 0:
-            fcc_locs[hex_id] = [total, [item[4] for item in entries]]
+            served_list = [item[4] for item in entries]
+            any_fiber = len(cell_fiber_locs[hex_id])
+            max_overrides = {
+                str(idx): [item[5][0], item[5][1]]
+                for idx, item in enumerate(entries)
+                if item[5] != (item[2], item[3])
+            }
+            meta = [total, served_list, any_fiber]
+            if max_overrides:
+                meta.append(max_overrides)
+            fcc_locs[hex_id] = meta
     print(f"FCC rows matched: {matched_rows:,} | skipped invalid speeds: {skipped_speeds:,} | cells: {len(fcc):,}")
     return fcc, fcc_locs
 

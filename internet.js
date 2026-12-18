@@ -31,18 +31,35 @@ const Internet = (() => {
             const locMeta = data.fcc_locs?.[hex];
             const totalLocs = locMeta?.[0] || null;
             const servedList = locMeta?.[1] || [];
-            function add([name,technology,download_mbps,upload_mbps], source, day, servedLocs = null) {
-                providers.push({name,technology,download_mbps,upload_mbps,source,day,servedLocs,totalLocs: servedLocs != null ? totalLocs : null});
+            const anyFiberLocs = locMeta?.[2] ?? null;
+            const maxOverrides = locMeta?.[3] || {};
+            function add([name,technology,download_mbps,upload_mbps], source, day, servedLocs = null, maxSpeed = null) {
+                const hasLocs = servedLocs != null && totalLocs > 0;
+                const servedPct = hasLocs ? Math.round((servedLocs * 100) / totalLocs) : null;
+                providers.push({
+                    name,technology,download_mbps,upload_mbps,source,day,
+                    servedLocs: hasLocs ? servedLocs : null,
+                    totalLocs: hasLocs ? totalLocs : null,
+                    servedPct,
+                    max_download_mbps: maxSpeed ? maxSpeed[0] : null,
+                    max_upload_mbps: maxSpeed ? maxSpeed[1] : null
+                });
                 providerNames.add(name);
             }
             if (fccRows.length) {
                 // Direct official FCC BDC supersedes speedless fiber footprint and older ISPMap rows for this cell.
-                fccRows.forEach((row, i) => add(row, 'FCC', data.fcc_date, servedList[i] ?? null));
+                fccRows.forEach((row, i) => add(row, 'FCC', data.fcc_date, servedList[i] ?? null, maxOverrides[String(i)] || null));
             } else {
                 for (const name of data.fiber?.[hex] || []) add([name,'Fiber',null,null], 'FCC fiber', data.fiber_date);
                 for (const row of data.isp?.[hex] || []) add(row,'ISPMap',data.isp_date);
             }
-            if (providers.length) cache.set(key, {location, providers, location_method: !location[3]});
+            const anyFiberPct = totalLocs > 0 && anyFiberLocs != null ? Math.round((anyFiberLocs * 100) / totalLocs) : null;
+            if (providers.length) cache.set(key, {
+                location, providers, location_method: !location[3],
+                totalLocs: fccRows.length ? totalLocs : null,
+                anyFiberLocs: fccRows.length ? anyFiberLocs : null,
+                anyFiberPct: fccRows.length ? anyFiberPct : null
+            });
         }
         providersDirty = true;
         const dates = [
@@ -137,7 +154,13 @@ const Internet = (() => {
         list.replaceChildren();
         const status = byId('drawer-bb-main-status');
         if (check) status.textContent = names[check.result]+' · '+check.provider+' · '+check.day;
-        for (const row of rows) {
+        const techRank = row => row.technology === 'Fiber' ? 0 : row.technology === 'Cable' ? 1 : row.technology === 'Fixed Wireless' ? 2 : row.technology === 'DSL' ? 3 : 4;
+        const orderedRows = [...rows].sort((a, b) =>
+            (b.servedLocs ?? -1) - (a.servedLocs ?? -1) ||
+            techRank(a) - techRank(b) ||
+            (b.download_mbps || 0) - (a.download_mbps || 0)
+        );
+        for (const row of orderedRows) {
             const line = document.createElement('div');
             const url = Object.hasOwn(portals,row.name) && portals[row.name];
             const name = document.createElement(url ? 'a' : 'strong');
@@ -145,16 +168,24 @@ const Internet = (() => {
             name.textContent = row.name + (url ? ' ↗' : '');
             const rate = document.createElement('span');
             rate.textContent = row.technology.includes(',') ? 'Mixed technologies' :
-                row.download_mbps || row.upload_mbps ? (row.download_mbps || '?')+' ↓ / '+(row.upload_mbps || '?')+' ↑ Mbps' : 'Speed unknown';
+                row.download_mbps || row.upload_mbps ? (row.download_mbps || '?').toLocaleString()+' ↓ / '+(row.upload_mbps || '?').toLocaleString()+' ↑ Mbps' : 'Speed unknown';
             const detail = document.createElement('small');
-            const locText = row.servedLocs != null && row.totalLocs ? `${row.servedLocs}/${row.totalLocs} cell locs` : '';
-            detail.textContent = [row.technology, row.source, row.day, locText].filter(Boolean).join(' · ');
+            const locText = row.servedLocs != null && row.totalLocs ? `${row.servedPct}% of cell (${row.servedLocs}/${row.totalLocs})` : '';
+            const maxText = row.max_download_mbps ? `up to ${row.max_download_mbps.toLocaleString()}/${(row.max_upload_mbps ?? '?').toLocaleString()}` : '';
+            detail.textContent = [row.technology, row.source, row.day, locText, maxText].filter(Boolean).join(' · ');
             line.append(name,rate,detail);
             list.append(line);
         }
-        const techRank = row => row.technology === 'Fiber' ? 0 : row.technology === 'Cable' ? 1 : row.technology === 'Fixed Wireless' ? 2 : row.technology === 'DSL' ? 3 : 4;
-        const portal = rows.filter(row=>Object.hasOwn(portals,row.name))
-            .sort((a,b) => techRank(a) - techRank(b) || (b.download_mbps || 0) - (a.download_mbps || 0))[0];
+        const portalRank = row => {
+            if (row.servedPct != null) {
+                if (row.technology === 'Fiber' && row.servedPct >= 50) return 0;
+                if (row.technology === 'Cable' && row.servedPct >= 50) return 1;
+                return 2 + techRank(row);
+            }
+            return techRank(row);
+        };
+        const portal = orderedRows.filter(row=>Object.hasOwn(portals,row.name))
+            .sort((a,b) => portalRank(a) - portalRank(b) || (b.servedLocs ?? -1) - (a.servedLocs ?? -1) || (b.download_mbps || 0) - (a.download_mbps || 0))[0];
         const btn = byId('btn-verify-carrier');
         btn.classList.toggle('hidden',!portal);
         if (portal) {

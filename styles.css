@@ -2934,6 +2934,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 }
 
 .tech-avail-badge.avail-yes { background: var(--positive-bg); color: var(--positive-ink); }
+.tech-avail-badge.avail-partial { background: var(--warning-bg); color: var(--warning-ink); }
 .tech-avail-badge.avail-no { background: var(--bg-surface-tertiary); color: var(--text-muted); }
 
 .tech-speed-specs { display: flex; flex-direction: column; gap: 2px; }

@@ -500,6 +500,47 @@ test('broadband card summary distinguishes mixed-tech and non-wireline cells acc
     assert.equal(fw.speedText, '100↓ 20↑ Mbps');
 });
 
+test('broadband card summary applies high, partial, and trace fiber coverage thresholds', () => {
+    const makeSummary = (anyFiberPct, providers) => {
+        const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
+            cityBroadband: {},
+            broadbandLoading: false,
+            Internet: {
+                names: { provider: 'Provider confirmed' },
+                nearby: () => ({ totalLocs: 222, anyFiberPct, providers })
+            }
+        });
+        return ctx.getCardBroadbandSummary({ id: 'p', address: '7706 N Cedar Rd', city: 'Spokane', zip: '99208', latitude: 47.728, longitude: -117.431 });
+    };
+    // High-confidence fiber (>=80%)
+    const high = makeSummary(92, [
+        { name: 'Ziply Fiber', technology: 'Fiber', download_mbps: 2000, upload_mbps: 2000, servedLocs: 204, servedPct: 92 },
+        { name: 'Xfinity', technology: 'Cable', download_mbps: 1200, upload_mbps: 35, servedLocs: 222, servedPct: 100 }
+    ]);
+    assert.equal(high.badgeText, 'Fiber likely (92% cell)');
+    assert.equal(high.isCableOnly, false);
+
+    // Partial fiber (36%) + widespread cable (100%) -> 7706 N Cedar Rd case!
+    const partial = makeSummary(36, [
+        { name: 'TDS Telecom', technology: 'Fiber', download_mbps: 8000, upload_mbps: 8000, servedLocs: 76, servedPct: 34 },
+        { name: 'Quantum Fiber', technology: 'Fiber', download_mbps: 8000, upload_mbps: 8000, servedLocs: 10, servedPct: 5 },
+        { name: 'Xfinity', technology: 'Cable', download_mbps: 1200, upload_mbps: 35, servedLocs: 222, servedPct: 100 }
+    ]);
+    assert.equal(partial.badgeText, 'Cable · 36% fiber cell');
+    assert.equal(partial.speedText, '1,200↓ 35↑ Mbps');
+    assert.equal(partial.isCableOnly, true);
+
+    // Trace fiber (5%) + widespread cable (100%) -> lead with Cable, never blue fiber
+    const trace = makeSummary(5, [
+        { name: 'Quantum Fiber', technology: 'Fiber', download_mbps: 8000, upload_mbps: 8000, servedLocs: 10, servedPct: 5 },
+        { name: 'Xfinity', technology: 'Cable', download_mbps: 1200, upload_mbps: 35, servedLocs: 222, servedPct: 100 }
+    ]);
+    assert.equal(trace.badgeText, 'Cable nearby');
+    assert.match(trace.badgeTitle, /5% trace fiber/);
+    assert.equal(trace.speedText, '1,200↓ 35↑ Mbps');
+    assert.equal(trace.isCableOnly, true);
+});
+
 test('photo preloader caches +1, -1, +2, deduplicates, decodes, evicts errors, and bounds memory', () => {
     const created = [];
     class FakeImage {
