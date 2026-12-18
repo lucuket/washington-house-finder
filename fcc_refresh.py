@@ -52,18 +52,21 @@ class RefreshError(RuntimeError):
     """Raised when an FCC refresh check or validation guard fails."""
 
 
+def _is_fcc_origin(url: urllib.parse.SplitResult) -> bool:
+    return url.scheme == "https" and url.netloc.lower() in (FCC_ALLOWED_HOST, f"{FCC_ALLOWED_HOST}:443")
+
+
 class _StripAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
-    """Never forward FCC credentials to a third-party object-store redirect."""
+    """Allow HTTPS downloads, keeping credentials only on the FCC origin."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urlsplit(newurl)
+        if target.scheme != "https":
+            raise RefreshError("FCC download redirects must use HTTPS.")
         redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if redirected is None:
-            return None
-        new_host = (urllib.parse.urlparse(newurl).hostname or "").lower()
-        if new_host != FCC_ALLOWED_HOST:
-            for key in ("Username", "Hash_value", "username", "hash_value"):
-                redirected.headers.pop(key, None)
-                redirected.unredirected_hdrs.pop(key, None)
+        if redirected is not None and not _is_fcc_origin(target):
+            redirected.remove_header("Username")
+            redirected.remove_header("Hash_value")
         return redirected
 
 
@@ -73,6 +76,9 @@ class FccClient:
         self.token = token.strip()
         if not self.username or not self.token:
             raise RefreshError("FCC_USERNAME and FCC_API_TOKEN must be non-empty.")
+        # http.client can include an invalid header value in its exception text.
+        if not all(value.isascii() and value.isprintable() for value in (self.username, self.token)):
+            raise RefreshError("FCC_USERNAME and FCC_API_TOKEN must contain only printable ASCII characters.")
         self.min_interval = min_interval
         self._last_request_at = 0.0
         self._opener = urllib.request.build_opener(_StripAuthOnCrossHostRedirect())
@@ -91,9 +97,9 @@ class FccClient:
             time.sleep(self.min_interval - elapsed)
 
     def _open(self, url: str, timeout: int, accept: str = "*/*"):
-        parsed = urllib.parse.urlparse(url)
-        if parsed.scheme != "https" or (parsed.hostname or "").lower() != FCC_ALLOWED_HOST:
-            raise RefreshError(f"Refusing unexpected FCC URL host: {parsed.hostname}")
+        parsed = urllib.parse.urlsplit(url)
+        if not _is_fcc_origin(parsed):
+            raise RefreshError("Refusing request outside the FCC HTTPS origin.")
         self._pace()
         req = urllib.request.Request(url, headers=self._headers(accept))
         try:

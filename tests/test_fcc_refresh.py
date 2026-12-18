@@ -1,8 +1,11 @@
+import traceback
 import urllib.request
+from unittest.mock import patch
 
 import pytest
 
 from fcc_refresh import (
+    FccClient,
     RefreshError,
     _StripAuthOnCrossHostRedirect,
     compute_drift,
@@ -44,18 +47,63 @@ def test_select_wa_fixed_manifest_requires_core_techs():
         select_wa_fixed_manifest(items[1:])
 
 
-def test_redirect_handler_strips_auth_headers_cross_host():
-    handler = _StripAuthOnCrossHostRedirect()
-    req = urllib.request.Request(
+def _download_request():
+    return urllib.request.Request(
         "https://broadbandmap.fcc.gov/api/public/map/downloads/downloadFile/availability/1",
         headers={"username": "u", "hash_value": "secret"},
     )
-    redirected = handler.redirect_request(req, None, 302, "Found", {}, "https://s3.example.com/file.zip")
-    assert redirected is not None
-    assert "Username" not in redirected.headers
-    assert "Hash_value" not in redirected.headers
-    assert "username" not in redirected.unredirected_hdrs
-    assert "hash_value" not in redirected.unredirected_hdrs
+
+
+@pytest.mark.parametrize("url", [
+    "https://s3.example.com/file.zip",
+    "https://broadbandmap.fcc.gov:8443/file.zip",
+])
+def test_redirect_strips_credentials_outside_fcc_origin(url):
+    handler = _StripAuthOnCrossHostRedirect()
+    redirected = handler.redirect_request(_download_request(), None, 302, "Found", {}, url)
+    assert redirected.full_url == url
+    assert {"username", "hash_value"}.isdisjoint(k.lower() for k, _ in redirected.header_items())
+
+
+@pytest.mark.parametrize("url", [
+    "http://broadbandmap.fcc.gov/file.zip",
+    "http://s3.example.com/file.zip",
+    "ftp://broadbandmap.fcc.gov/file.zip",
+])
+def test_redirect_rejects_non_https_downloads(url):
+    with pytest.raises(RefreshError, match="HTTPS"):
+        _StripAuthOnCrossHostRedirect().redirect_request(_download_request(), None, 302, "Found", {}, url)
+
+
+@pytest.mark.parametrize("port", ["", ":443"])
+def test_redirect_keeps_credentials_on_fcc_origin(port):
+    url = f"https://broadbandmap.fcc.gov{port}/file.zip"
+    redirected = _StripAuthOnCrossHostRedirect().redirect_request(_download_request(), None, 307, "Redirect", {}, url)
+    assert redirected.get_header("Username") == "u"
+    assert redirected.get_header("Hash_value") == "secret"
+
+
+@pytest.mark.parametrize("url", [
+    "http://broadbandmap.fcc.gov/",
+    "https://broadbandmap.fcc.gov:8443/",
+    "https://s3.example.com/",
+])
+def test_client_refuses_initial_request_outside_fcc_origin(url):
+    client = FccClient("user", "token")
+    with patch.object(client._opener, "open") as send:
+        with pytest.raises(RefreshError):
+            client._open(url, timeout=1)
+        send.assert_not_called()
+
+
+@pytest.mark.parametrize("field", ["username", "token"])
+@pytest.mark.parametrize("invalid", ["\n", "\r", "\r\n ", "\x00", "\x7f", "\u2603"])
+def test_malformed_credentials_rejected_without_traceback_disclosure(field, invalid):
+    credentials = {"username": "private-user", "token": "private-token"}
+    credentials[field] += invalid + "private-suffix"
+    with pytest.raises(RefreshError) as error:
+        FccClient(**credentials)
+    assert "private-" not in "".join(traceback.format_exception(error.value))
 
 
 def test_compute_drift_detects_block_decay():
