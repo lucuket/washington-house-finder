@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 26
+- **Snapshots tracked:** 27
 - **Date range:** 2026-08-15 → 2026-12-25
-- **Last updated:** 2026-12-25T15:37:05.873Z
+- **Last updated:** 2026-12-25T15:45:05.520Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -39,6 +39,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 24 | 2026-12-18 | [`0b389ef`](https://github.com/lucuket/washington-house-finder/commit/0b389ef66e69a74ecb4304f4a47cfa0a6d42ab2e) | Add offline WA 2020 Census Block broadband precision and 50%+ fiber headlines | Desktop Light, Mobile |
 | 25 | 2026-12-18 | [`a115c4c`](https://github.com/lucuket/washington-house-finder/commit/a115c4cbbcf8d7ffa89a317f6cf299b53443a7a4) | Add automated monthly GitHub Actions FCC BDC refresh workflow | Desktop Light, Mobile |
 | 26 | 2026-12-25 | [`bb48b64`](https://github.com/lucuket/washington-house-finder/commit/bb48b64ea1a6dfa82825b4e783e9c62ac9837257) | Harden data integrity, refresh sync, backup recovery, and extract domain.js | Desktop Light, Mobile |
+| 27 | 2026-12-25 | [`c3af2c6`](https://github.com/lucuket/washington-house-finder/commit/c3af2c613a81b7de973c308394826991b86da710) | Extract filters/broadband modules, add z-index tokens, E2E backup QA, and CI Playwright cache | Desktop Light, Mobile |
 
 ---
 
@@ -386,5 +387,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-25_bb48b64/mobile-light.jpg" alt="bb48b64 Mobile Light" width="320" />
+
+</details>
+
+## 27. Extract filters/broadband modules, add z-index tokens, E2E backup QA, and CI Playwright cache
+
+**Date:** 2026-12-25 · **Commit:** [`c3af2c6`](https://github.com/lucuket/washington-house-finder/commit/c3af2c613a81b7de973c308394826991b86da710) — Extract filters/broadband modules, add z-index tokens, E2E backup QA, and CI Playwright cache
+
+![c3af2c6 Desktop Light](screenshots/2026-12-25_c3af2c6/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-25_c3af2c6/mobile-light.jpg" alt="c3af2c6 Mobile Light" width="320" />
 
 </details>
