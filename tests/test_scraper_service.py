@@ -68,17 +68,26 @@ def test_nan_values_are_treated_as_missing():
     assert evaluate(hoa_fee=float("nan"))[1] == "hoa_unknown"
 
 
-def test_description_is_only_a_lower_bound_for_garage():
-    listing, _ = evaluate(parking_garage=None, description="Attached 3-car garage with shop.")
-    assert listing["garage"] == 3
-    assert evaluate(parking_garage=None, description="Detached carport only.")[1] == "garage"
-    assert svc.garage_from_text("double garage and a two car carport") == 2
+def test_description_prose_never_fabricates_garage_capacity():
+    for text in (
+        "Attached 3-car garage with shop.",
+        "Room to build a 3-car garage.",
+        "Former 2-car garage converted to living space.",
+        "Detached carport only.",
+        "Room for three cars on the driveway, two-car carport",
+    ):
+        assert evaluate(parking_garage=None, description=text)[1] == "garage"
 
-
-def test_driveway_parking_is_not_garage_capacity():
-    assert svc.garage_from_text("Room for three cars on the driveway, two-car carport") is None
-    assert evaluate(parking_garage=None, parking_spaces=4,
-                    description="Three-car driveway with covered carport")[1] == "garage"
+    # When garage_min is 0, missing structured garage stays 0 and is flagged unknown.
+    criteria_any_garage = {**CRITERIA, "garage_min": 0}
+    listing, reason = svc.evaluate_row(
+        good_row(parking_garage=None, description="Room to build a 3-car garage."),
+        criteria_any_garage,
+        snapshot_date="2026-10-28",
+    )
+    assert reason == "" and listing is not None
+    assert listing["garage"] == 0 and "garage" in listing["unknown_fields"]
+    assert not has_metric(listing, "garage")
 
 
 def test_any_minimum_does_not_turn_missing_specs_into_reported_zeros():

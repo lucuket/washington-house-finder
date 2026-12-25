@@ -50,9 +50,7 @@ records the subsequent startup-payload, browser-compatibility, and UI improvemen
 
 ## Common Commands
 
-Light mode is the only maintained appearance. Every page opens in light mode.
-For a temporary preview of the legacy theme, open the command palette with
-Ctrl+K or / and search for "dark mode". Reload to return to light mode.
+Light mode is the only supported appearance. Every page opens in light mode.
 
 Live refresh controls are shown only when a writable backend
 confirms scraping authorization; the public static site uses the saved snapshot.

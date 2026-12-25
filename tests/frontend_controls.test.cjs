@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
+const domain = require('../domain.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 
 function appFunction(name) {
@@ -32,13 +33,11 @@ function element(view) {
 }
 
 test('years have no grouping while quantities retain grouping and unknowns stay unknown', () => {
-    const ctx = vm.createContext({});
-    vm.runInContext(appFunction('hasListingMetric') + appFunction('listingMetric'), ctx);
-    assert.equal(ctx.listingMetric({ year_built: 1957 }, 'year_built'), '1957');
-    assert.equal(ctx.listingMetric({ year_built: 1951 }, 'year_built'), '1951');
-    assert.equal(ctx.listingMetric({ sqft: 1957 }, 'sqft', ' sqft'), '1,957 sqft');
-    assert.equal(ctx.listingMetric({ year_built: 0 }, 'year_built'), 'Unknown');
-    assert.equal(ctx.listingMetric({ year_built: 1957, unknown_fields: ['year_built'] }, 'year_built'), 'Unknown');
+    assert.equal(domain.listingMetric({ year_built: 1957 }, 'year_built'), '1957');
+    assert.equal(domain.listingMetric({ year_built: 1951 }, 'year_built'), '1951');
+    assert.equal(domain.listingMetric({ sqft: 1957 }, 'sqft', ' sqft'), '1,957 sqft');
+    assert.equal(domain.listingMetric({ year_built: 0 }, 'year_built'), 'Unknown');
+    assert.equal(domain.listingMetric({ year_built: 1957, unknown_fields: ['year_built'] }, 'year_built'), 'Unknown');
 });
 
 test('map opens on demand, flushes deferred markers, and closing clears its bounds filter', () => {
@@ -131,9 +130,12 @@ test('divider handles pointer drag, cancellation, bounds, keyboard, and mobile o
 });
 
 function oddContext() {
-    const ctx = vm.createContext({ oddFindsCache: new Map() });
-    vm.runInContext(appFunction('classifyOddFind') + appFunction('selectOddFinds') + appFunction('rotateOddFindsForMonth'), ctx);
-    return ctx;
+    const cache = new Map();
+    return {
+        classifyOddFind: domain.classifyOddFind,
+        selectOddFinds: properties => domain.selectOddFinds(properties, cache),
+        rotateOddFindsForMonth: domain.rotateOddFindsForMonth,
+    };
 }
 
 test('Odd Finds identify actual unusual features and retain verbatim supporting evidence', () => {

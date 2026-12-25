@@ -16,18 +16,26 @@ browser bundles, rewrites ``data/listing_snapshot.json``, syncs
 """
 import argparse
 import asyncio
+import json
 import sys
-from datetime import date
+from pathlib import Path
 
 import validate_data
 from build_data_js import DATA_JS_FILE, publish_bundles
 from compact_data import COMPACT_FILE
-from datastore import INDEX_FILE, SNAPSHOT_FILE, PropertyStore, publishable_listings
+from datastore import (
+    INDEX_FILE, PROPERTIES_FILE, SNAPSHOT_FILE, PropertyStore,
+    atomic_write_text, publishable_listings,
+)
 from models import SearchCriteria
 from scraper_service import (
     SOURCE_LABEL, ScrapeError, run_live_scraper_detailed, resolve_markets,
 )
-from snapshot_sync import build_snapshot_metadata, sync_index_snapshot, write_listing_snapshot
+from snapshot_sync import (
+    EVENTS_FILE, PREVIOUS_PRICES_FILE, build_snapshot_metadata,
+    publish_merged_refresh, record_changes, sync_index_snapshot,
+    utc_today, write_listing_snapshot, write_previous_prices,
+)
 
 SNAPSHOT_DELAY_SECONDS = 4.0
 
@@ -94,13 +102,28 @@ async def refresh(args: argparse.Namespace) -> int:
             print(f"Dry run: {len(listings)} listings matched; nothing saved.")
             return 0
 
-        result = store.replace(listings)
+        day = utc_today()
+        before_listings = publishable_listings(store.all())
+        prior_meta = {}
+        if Path(SNAPSHOT_FILE).exists():
+            try:
+                prior_meta = json.loads(Path(SNAPSHOT_FILE).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                prior_meta = {}
+        stamped = [{**dict(p), "last_observed": p.get("last_observed") or day, "snapshot_date": day} for p in listings]
+        candidate, result = store.prepare_replace(stamped)
+        publishable = publishable_listings(candidate)
+        errors, warnings = validate_data.check_dataset(publishable)
+        if errors:
+            for line in errors:
+                print(f"ERROR: {line}", file=sys.stderr)
+            return 1
+        store.commit_listings(candidate)
         print(f"Replaced dataset with {result.total} listings "
               f"({result.added} new, {result.updated} updated, "
               f"{result.previous_ids_preserved} previous IDs preserved); "
               f"dataset now {len(store)}.")
         if not args.no_build:
-            publishable = publishable_listings(store.all())
             publish_bundles(publishable, data_js_file=DATA_JS_FILE, compact_file=COMPACT_FILE)
             print("Rebuilt data.js and properties.compact.json.")
             version = getattr(scrape_result, "source_version", "") or ""
@@ -111,7 +134,7 @@ async def refresh(args: argparse.Namespace) -> int:
                     criteria.get("location", "Washington"), "snapshot"))]
             metadata = build_snapshot_metadata(
                 publishable,
-                snapshot_date=date.today().isoformat(),
+                snapshot_date=day,
                 source=source,
                 cities=cities,
                 price_min=criteria["price_min"],
@@ -123,12 +146,35 @@ async def refresh(args: argparse.Namespace) -> int:
                 rejected=getattr(scrape_result, "rejected", {}) or {},
                 duplicate_records_removed=getattr(scrape_result, "duplicates_removed", 0),
             )
+            metadata.update(
+                last_full_counts=metadata["market_source_counts"],
+                last_full_date=day,
+                refresh_mode="full",
+            )
             write_listing_snapshot(metadata, path=SNAPSHOT_FILE)
+            is_repo_target = Path(store.properties_file).resolve() == Path(PROPERTIES_FILE).resolve()
+            prior_date = prior_meta.get("snapshot_date")
+            updated_prev = False
+            if is_repo_target and prior_date and prior_date < day and Path(PREVIOUS_PRICES_FILE).exists():
+                write_previous_prices(before_listings, prior_date, path=PREVIOUS_PRICES_FILE)
+                updated_prev = True
             sync_index_snapshot(
                 INDEX_FILE, snapshot_date=metadata["snapshot_date"],
                 market_count=len(metadata["query"]["cities"]),
-                price_min=criteria["price_min"], price_max=criteria["price_max"])
-            errors, warnings = validate_data.check_dataset(publishable)
+                price_min=criteria["price_min"], price_max=criteria["price_max"],
+                update_previous_prices=updated_prev)
+            if is_repo_target:
+                if Path(EVENTS_FILE).exists():
+                    history = json.loads(Path(EVENTS_FILE).read_text(encoding="utf-8"))
+                    updated_history = record_changes(
+                        before_listings, publishable, day, True, history, scrape_result.inactive_listings)
+                    atomic_write_text(EVENTS_FILE, json.dumps(updated_history, sort_keys=True, separators=(",", ":")) + "\n")
+                try:
+                    import coverage_data
+                    if coverage_data.OUTPUT.exists() and coverage_data.ISPMAP_ARCHIVE.exists():
+                        coverage_data.refresh()
+                except ImportError:
+                    pass
             repo_errors, repo_warnings = validate_data.check_repository(publishable)
             errors += repo_errors
             warnings += repo_warnings
@@ -156,15 +202,30 @@ async def refresh(args: argparse.Namespace) -> int:
         print(f"Dry run: {len(listings)} listings matched; nothing saved.")
         return 0
 
-    result = store.merge(listings, inactive_listings=scrape_result.inactive_listings)
+    is_repo_target = Path(store.properties_file).resolve() == Path(PROPERTIES_FILE).resolve()
+    if args.no_build:
+        result = store.merge(listings, inactive_listings=scrape_result.inactive_listings)
+    else:
+        try:
+            result = publish_merged_refresh(
+                store,
+                listings,
+                inactive_listings=scrape_result.inactive_listings,
+                data_js_file=DATA_JS_FILE,
+                compact_file=COMPACT_FILE,
+                snapshot_file=SNAPSHOT_FILE if is_repo_target else None,
+                index_file=INDEX_FILE if is_repo_target else None,
+                events_file=EVENTS_FILE if is_repo_target else None,
+                previous_prices_file=PREVIOUS_PRICES_FILE if is_repo_target else None,
+                refresh_coverage=is_repo_target,
+            )
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
     print(f"Merged {result.total} listings ({result.added} new, {result.updated} updated, {result.removed} removed); "
           f"dataset now {len(store)}.")
     if not args.no_build:
-        publish_bundles(publishable_listings(store.all()),
-                        data_js_file=DATA_JS_FILE, compact_file=COMPACT_FILE)
         print("Rebuilt data.js and properties.compact.json.")
-    print("Next: update the snapshot date in index.html and data/listing_snapshot.json, "
-          "then run python validate_data.py.")
     return 0
 
 

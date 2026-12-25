@@ -337,6 +337,43 @@ def build(homes, archive, prior, fiber=None, fcc=None):
     return result
 
 
+def apply_fcc_layers(data: dict, csv_files, *, vintage: str, tabblock_zip=None) -> dict:
+    """Replace the direct FCC layer (and optional Census-block layer) on ``data``.
+
+    Clears any prior Census-block layer before writing so an import without
+    ``tabblock_zip`` can never leave older block speeds labeled under the new
+    FCC vintage.
+    """
+    hex_wanted = {v[0] for v in data["lookup"].values()}
+    matches, counts = read_fcc_with_counts(_iter_csv_rows(csv_files), hex_wanted)
+    if not matches:
+        raise ValueError("No residential matches in supplied files")
+    data.update(fcc_date=vintage, fcc=matches)
+    if counts:
+        data["fcc_locs"] = counts
+    else:
+        data.pop("fcc_locs", None)
+    # Never retain prior block-level coverage from an earlier vintage.
+    for key in ("block_lookup", "block_fcc", "block_fcc_locs"):
+        data.pop(key, None)
+    if tabblock_zip:
+        block_map = match_census_blocks(data["lookup"], tabblock_zip)
+        block_wanted = set(block_map.values())
+        b_matches, b_counts = read_fcc_with_counts(_iter_csv_rows(csv_files), block_wanted, key_field="block_geoid")
+        # Keep Census block only where strictly smaller (or equal) than the listing's H3 hex.
+        kept_block_map = {
+            pid: blk for pid, blk in block_map.items()
+            if blk in b_matches and blk in b_counts
+            and b_counts[blk][0] <= counts.get(data["lookup"][pid][0], [float("inf")])[0]
+        }
+        kept_blocks = sorted(set(kept_block_map.values()))
+        data["block_lookup"] = kept_block_map
+        data["block_fcc"] = {b: b_matches[b] for b in kept_blocks}
+        data["block_fcc_locs"] = {b: b_counts[b] for b in kept_blocks}
+        print(f"Census blocks kept (tighter than H3): {len(kept_blocks):,} covering {len(kept_block_map):,}/{len(block_map):,} listings")
+    return data
+
+
 def refresh(html=None, csv_files=None, vintage=None, tabblock_zip=None):
     prior = load(OUTPUT) if OUTPUT.exists() else {}
     data = build(load(PROPERTIES_FILE), load(ISPMAP_ARCHIVE), prior,
@@ -345,33 +382,7 @@ def refresh(html=None, csv_files=None, vintage=None, tabblock_zip=None):
         day = date.fromisoformat(vintage)
         if day > _utc_today() or vintage < (prior.get("fcc_date") or ""):
             raise ValueError("Invalid FCC vintage")
-        hex_wanted = {v[0] for v in data["lookup"].values()}
-        matches, counts = read_fcc_with_counts(_iter_csv_rows(csv_files), hex_wanted)
-        if not matches:
-            raise ValueError("No residential matches in supplied files")
-        data.update(fcc_date=vintage, fcc=matches)
-        if counts:
-            data["fcc_locs"] = counts
-        else:
-            data.pop("fcc_locs", None)
-        if tabblock_zip:
-            block_map = match_census_blocks(data["lookup"], tabblock_zip)
-            block_wanted = set(block_map.values())
-            b_matches, b_counts = read_fcc_with_counts(_iter_csv_rows(csv_files), block_wanted, key_field="block_geoid")
-            # Keep Census block only where strictly smaller (or equal) than the listing's H3 hex.
-            kept_block_map = {}
-            for pid, blk in block_map.items():
-                if blk not in b_matches or blk not in b_counts:
-                    continue
-                hex_id = data["lookup"][pid][0]
-                hex_total = counts.get(hex_id, [float("inf")])[0]
-                if b_counts[blk][0] <= hex_total:
-                    kept_block_map[pid] = blk
-            kept_blocks = sorted(set(kept_block_map.values()))
-            data["block_lookup"] = kept_block_map
-            data["block_fcc"] = {b: b_matches[b] for b in kept_blocks}
-            data["block_fcc_locs"] = {b: b_counts[b] for b in kept_blocks}
-            print(f"Census blocks kept (tighter than H3): {len(kept_blocks):,} covering {len(kept_block_map):,}/{len(block_map):,} listings")
+        apply_fcc_layers(data, csv_files, vintage=vintage, tabblock_zip=tabblock_zip)
     keys = set(data["fiber"]) | set(data["isp"]) | set(data["fcc"])
     print("Location matches", len(data["lookup"]), "with providers",
           sum(v[0] in keys for v in data["lookup"].values()))

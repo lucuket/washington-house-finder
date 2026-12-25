@@ -21,17 +21,15 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from coverage_data import (
+    ISPMAP_ARCHIVE,
     OUTPUT,
     PROPERTIES_FILE,
     TECH,
-    _iter_csv_rows,
+    apply_fcc_layers,
     build,
     load,
-    match_census_blocks,
-    read_fcc_with_counts,
 )
 from datastore import BASE_DIR, atomic_write_text
-from coverage_data import ISPMAP_ARCHIVE
 
 FCC_API_BASE = "https://broadbandmap.fcc.gov/api/public/map"
 FCC_ALLOWED_HOST = "broadbandmap.fcc.gov"
@@ -398,32 +396,17 @@ def main(argv: list[str] | None = None) -> int:
             zip_paths.append(dest)
 
         staged = build(homes, load(ISPMAP_ARCHIVE), prior)
-        hex_wanted = {v[0] for v in staged["lookup"].values()}
-        matches, counts = read_fcc_with_counts(_iter_csv_rows(zip_paths), hex_wanted)
-        if not matches or not counts:
+        try:
+            apply_fcc_layers(staged, zip_paths, vintage=latest_date, tabblock_zip=tabblock_path)
+        except ValueError as exc:
+            raise RefreshError(str(exc)) from exc
+        if not staged.get("fcc") or not staged.get("fcc_locs"):
             raise RefreshError("FCC aggregation produced empty H3 coverage.")
-        staged["fcc_date"] = latest_date
-        staged["fcc"] = matches
-        staged["fcc_locs"] = counts
-
-        block_map = match_census_blocks(staged["lookup"], tabblock_path)
-        b_matches, b_counts = read_fcc_with_counts(
-            _iter_csv_rows(zip_paths), set(block_map.values()), key_field="block_geoid"
-        )
-        kept_block_map = {
-            pid: blk for pid, blk in block_map.items()
-            if blk in b_matches and blk in b_counts
-            and b_counts[blk][0] <= counts.get(staged["lookup"][pid][0], [float("inf")])[0]
-        }
-        kept_blocks = sorted(set(kept_block_map.values()))
-        staged["block_lookup"] = kept_block_map
-        staged["block_fcc"] = {b: b_matches[b] for b in kept_blocks}
-        staged["block_fcc_locs"] = {b: b_counts[b] for b in kept_blocks}
 
         raw = validate_coverage_payload(staged, prior, homes, allow_same_vintage=True)
         print(
             f"Validated coverage.json: {len(raw)/1024:.1f} KB raw | "
-            f"{len(matches):,} hexes | {len(kept_blocks):,} blocks ({len(kept_block_map):,} listings)"
+            f"{len(staged['fcc']):,} hexes | {len(staged.get('block_fcc', {})):,} blocks ({len(staged.get('block_lookup', {})):,} listings)"
         )
 
         if args.mode == "dry_run":

@@ -27,9 +27,9 @@
     <link rel="preload" href="vendor/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Application Stylesheets (Tokens first, then layout & components) -->
-    <link rel="stylesheet" href="theme.css?v=20261217-3">
-    <link rel="stylesheet" href="styles.css?v=20261218-4">
-    <link rel="stylesheet" href="tour.css?v=20261217-3">
+    <link rel="stylesheet" href="theme.css?v=20261225-1">
+    <link rel="stylesheet" href="styles.css?v=20261225-1">
+    <link rel="stylesheet" href="tour.css?v=20261225-1">
     <script>
         // Start fetching the compact listing bundle immediately while CSS/JS parse.
         (() => {
@@ -664,14 +664,7 @@
                         <div class="deals-region-filter-bar">
                             <span class="deals-filter-label">Area</span>
                             <div class="deals-filter-pills" id="deals-filter-pills">
-                                <button class="deal-pill active" data-city="all">All areas</button>
-                                <button class="deal-pill" data-city="Everett">Everett</button>
-                                <button class="deal-pill" data-city="Marysville">Marysville</button>
-                                <button class="deal-pill" data-city="Lynnwood">Lynnwood</button>
-                                <button class="deal-pill" data-city="Lake Stevens">Lake Stevens</button>
-                                <button class="deal-pill" data-city="Snohomish">Snohomish</button>
-                                <button class="deal-pill" data-city="Spokane">Spokane</button>
-                                <button class="deal-pill" data-city="Tri-Cities">Tri-Cities</button>
+                                <!-- Populated dynamically from active markets -->
                             </div>
                         </div>
 
@@ -681,7 +674,7 @@
                         </div>
                     </div>
 
-                    <!-- Analytics Dashboard Tab (Hidden by default) -->
+                    <!-- Odd Finds Collection Tab -->
                     <section class="odd-finds-view" id="odd-finds-view" role="tabpanel" aria-labelledby="view-tab-odd">
                         <header class="odd-finds-header">
                             <div><h2>Off the beaten floor plan</h2><p>For when “three beds, two baths” leaves out the bomb shelter, car lift, or backyard putting green.</p></div>
@@ -1566,7 +1559,8 @@
     <!-- Primary data loads asynchronously. The generated bundle is loaded only
          if JSON loading fails, including offline file:// previews. -->
     <script defer src="previous-prices.js?v=20261217"></script>
+    <script defer src="domain.js?v=20261225-1"></script>
     <script defer src="internet.js?v=20261218-9"></script>
-    <script defer src="app.js?v=20261218-10" data-listings-fallback="data.js?v=20261217" data-coverage-version="20260630-20261218"></script>
+    <script defer src="app.js?v=20261225-1" data-listings-fallback="data.js?v=20261217" data-coverage-version="20260630-20261218"></script>
 </body>
 </html>

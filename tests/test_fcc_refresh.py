@@ -132,6 +132,33 @@ def test_validate_coverage_payload_blocks_privacy_and_regressions():
         validate_coverage_payload(dropped, data, homes)
 
 
+def test_manual_fcc_import_without_tabblock_clears_stale_block_layer(tmp_path):
+    from coverage_data import apply_fcc_layers
+
+    csv_path = tmp_path / "fcc_new.csv"
+    csv_path.write_text(
+        "h3_res8_id,block_geoid,technology,brand_name,business_residential_code,"
+        "max_advertised_download_speed,max_advertised_upload_speed,location_id\n"
+        "hex1,530530001001001,50,Ziply Fiber,R,2000,2000,loc1\n",
+        encoding="utf-8",
+    )
+    data = {
+        "fcc_date": "2025-12-31",
+        "lookup": {"p1": ["hex1", "1 Main", "Tacoma", "98422", 47.3, -122.4]},
+        "fcc": {"hex1": [["Old ISP", "Cable", 500, 20]]},
+        "fcc_locs": {"hex1": [10, [10], 0]},
+        "block_lookup": {"p1": "530530001001001"},
+        "block_fcc": {"530530001001001": [["Old ISP", "Cable", 500, 20]]},
+        "block_fcc_locs": {"530530001001001": [4, [4], 0]},
+    }
+    apply_fcc_layers(data, [csv_path], vintage="2026-06-30", tabblock_zip=None)
+    assert data["fcc_date"] == "2026-06-30"
+    assert data["fcc"]["hex1"] == [["Ziply Fiber", "Fiber", 2000, 2000]]
+    assert "block_lookup" not in data
+    assert "block_fcc" not in data
+    assert "block_fcc_locs" not in data
+
+
 def test_update_index_coverage_version(tmp_path):
     index = tmp_path / "index.html"
     index.write_text('<script src="app.js?v=1" data-coverage-version="20260630-20261218"></script>', encoding="utf-8")

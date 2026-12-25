@@ -9,6 +9,8 @@ on:
       - 'theme.css'
       - 'tour.css'
       - 'app.js'
+      - 'domain.js'
+      - 'internet.js'
       - 'tour.js'
   workflow_dispatch:
 

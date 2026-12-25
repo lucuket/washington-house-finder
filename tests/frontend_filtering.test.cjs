@@ -4,13 +4,12 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { performance } = require('node:perf_hooks');
 const vm = require('node:vm');
+const domain = require('../domain.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 const listings = JSON.parse(readFileSync(join(__dirname, '..', 'properties.json'), 'utf8'));
 test('price distribution covers boundary and above-cap homes without double counting', () => {
-    const ctx = vm.createContext({});
-    vm.runInContext(fn(source, 'priceBuckets'), ctx);
     const rows = [199999, 200000, 474999, 475000, 750000, 790000, NaN].map(price => ({price}));
-    assert.deepEqual([...ctx.priceBuckets(rows, 200000, 750000, 2)], [2, 3]);
+    assert.deepEqual([...domain.priceBuckets(rows, 200000, 750000, 2)], [2, 3]);
 });
 function fn(text, name) {
     const functions = [...text.matchAll(/^    (?:async )?function (\w+)\(/gm)];
@@ -20,7 +19,7 @@ function fn(text, name) {
 }
 function context(text = source) {
     const noop = () => {};
-    const ctx = vm.createContext({ performance, allProperties: listings.map(p => ({ ...p,
+    const ctx = vm.createContext({ ...domain, DOMAIN: domain, performance, allProperties: listings.map(p => ({ ...p,
         _cityLower: p.city.toLowerCase(), _ppsqft: Math.round(p.price / Math.max(1, p.sqft)),
         _searchCorpus: `${p.address} ${p.city} ${p.zip} ${p.description} ${p.user_notes || ''}`.toLowerCase(),
     })), filteredProperties: [], matchesInSourceOrder: [], cityMedians: {}, marketMedians: {},
@@ -32,7 +31,7 @@ function context(text = source) {
     });
     const defaults = text.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
     vm.runInContext(`const FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
-    vm.runInContext(['finiteNumberOrNull', 'hasListingMetric', 'listingMetric', 'listingHoa', 'computeMarketMedians', 'calculateValueSignals', 'computeExecutiveDealEvaluation', 'computeSmartScore', 'applyFilters', 'sortFilteredProperties']
+    vm.runInContext(['computeMarketMedians', 'calculateValueSignals', 'computeExecutiveDealEvaluation', 'computeSmartScore', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(text, name)).join('\n'), ctx);
     ctx.computeMarketMedians();
     return ctx;
@@ -219,6 +218,8 @@ test('record memoized deal evaluation throughput', t => {
 
 test('quickselect medians match full sort on odd/even sets and lazy search builds corpus on demand', () => {
     const ctx = vm.createContext({
+        ...domain,
+        DOMAIN: domain,
         performance,
         allProperties: listings.map(p => ({ ...p, _cityLower: p.city.toLowerCase(), _ppsqft: Math.round(p.price / Math.max(1, p.sqft)) })),
         filteredProperties: [], matchesInSourceOrder: [], cityMedians: {}, marketMedians: {},
@@ -230,7 +231,7 @@ test('quickselect medians match full sort on odd/even sets and lazy search build
     });
     const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
     vm.runInContext(`const FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
-    vm.runInContext(['finiteNumberOrNull', 'hasListingMetric', 'computeMarketMedians', 'computeMarketStats', 'computeSmartScore', 'findSimilarHomes', 'applyFilters', 'sortFilteredProperties']
+    vm.runInContext(['computeMarketMedians', 'computeSmartScore', 'findSimilarHomes', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(source, name)).join('\n'), ctx);
 
     // Consecutive sizes guarantee both parities after each snapshot refresh.
@@ -277,4 +278,16 @@ test('changing sort preserves the filtered set and restores discovery order with
     assert.equal(ctx.filteredProperties[0].price, Math.max(...ctx.filteredProperties.map(p => p.price)));
     ctx.changeSort('default');
     assert.deepEqual(ctx.filteredProperties.map(p => p.id), original);
+});
+
+test('max $/sqft filter compares exact values instead of rounded display numbers', () => {
+    const ctx = context();
+    ctx.allProperties = [
+        { ...listings[0], id: 'exact', price: 275000, sqft: 1000, _ppsqft: 275, unknown_fields: [] },
+        { ...listings[0], id: 'over_rounds_down', price: 275400, sqft: 1000, _ppsqft: 275, unknown_fields: [] },
+        { ...listings[0], id: 'unknown_sqft', price: 250000, sqft: 0, _ppsqft: null, unknown_fields: ['sqft'] },
+    ];
+    ctx.filterState.maxPpsqft = 275;
+    ctx.applyFilters();
+    assert.deepEqual(Array.from(ctx.filteredProperties, p => p.id), ['exact']);
 });

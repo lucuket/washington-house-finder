@@ -438,6 +438,10 @@ async function check(name, run) { await run(); checks.push(name); console.log('P
     const t=await openPage(context,'research filters');
     await t.goto(base); await ready(t);
     await t.fill('#monthly-limit','2500');
+    await t.waitForFunction(total => {
+      const n = Number(document.querySelector('#matched-count-badge').textContent);
+      return n > 0 && n < total && location.hash.includes('maxMonthly=2500');
+    }, listingCount);
     const count=Number(await t.textContent('#matched-count-badge'));
     assert.ok(count>0 && count<listingCount);
     for(const payment of await t.locator('.card-mortgage-badge').allTextContents())

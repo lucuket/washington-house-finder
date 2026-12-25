@@ -1,6 +1,4 @@
 # Direct dependencies tested together on Python 3.12, including optional live refresh.
-fastapi==0.168.0
-uvicorn==0.56.0
-pydantic==2.14.4
+-r requirements-server.txt
 pandas==2.3.3
 homeharvest==2.1.0

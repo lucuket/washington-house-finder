@@ -71,9 +71,20 @@ def test_dataset_compression_is_cached_and_invalidated(client, monkeypatch):
     assert first.headers["content-encoding"] == "gzip"
     plain = client.get("/properties.json", headers={"Accept-Encoding": "identity"})
     assert "content-encoding" not in plain.headers and plain.content == first.content
+    opt_out = client.get("/properties.json", headers={"Accept-Encoding": "gzip;q=0"})
+    assert "content-encoding" not in opt_out.headers and opt_out.content == first.content
     client.patch("/api/properties/a/note", json={"rating": 2})
     client.get("/properties.json", headers={"Accept-Encoding": "gzip"})
     assert len(calls) == 2
+
+
+def test_gzip_q0_opt_out_is_honored_on_general_routes(client):
+    resp = client.get("/", headers={"Accept-Encoding": "gzip;q=0"})
+    assert resp.status_code == 200
+    assert "content-encoding" not in resp.headers
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("x-frame-options") == "SAMEORIGIN"
+    assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
 
 
 def test_compact_payload_matches_raw_and_revalidates_after_save(client, monkeypatch):
@@ -128,7 +139,30 @@ def test_appearance_assets_are_served_by_the_local_backend(client):
     assert '<svg' in icon.text
     assert theme.status_code == 200
     assert theme.headers['content-type'].startswith('text/css')
-    assert ':root[data-theme="dark"]' in theme.text
+    assert 'color-scheme: light;' in theme.text
+    assert 'data-theme="dark"' not in theme.text
+
+
+def test_referenced_local_assets_are_served_and_packaged(client):
+    import re
+    from pathlib import Path
+    from datastore import BASE_DIR
+
+    html = (Path(BASE_DIR) / "index.html").read_text(encoding="utf-8")
+    dockerfile = (Path(BASE_DIR) / "Dockerfile").read_text(encoding="utf-8")
+    # Every local href/src asset referenced by index.html must be served by FastAPI
+    # and included in the Dockerfile COPY lines.
+    raw_refs = re.findall(r'(?:href|src)="([^"]+)"', html)
+    local_assets = sorted({
+        ref.split("?", 1)[0].lstrip("./")
+        for ref in raw_refs
+        if not ref.startswith(("http://", "https://", "data:", "#", "mailto:"))
+    })
+    assert local_assets
+    for asset in local_assets:
+        assert client.get("/" + asset).status_code == 200, f"FastAPI missing {asset}"
+        top = asset.split("/", 1)[0]
+        assert (asset in dockerfile) or (f"{top}/" in dockerfile), f"Dockerfile missing {asset}"
 
 
 def test_properties_filter_sort_and_unknown_marker_preserved(client):

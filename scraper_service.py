@@ -72,14 +72,6 @@ NON_HOUSE_DESCRIPTION = re.compile(
     re.IGNORECASE,
 )
 
-_NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
-_GARAGE_PHRASE = re.compile(
-    r"\b(\d|one|two|three|four|five)[\s-]*car(?:[\s-]+(?:attached|detached|oversized|tandem))?"
-    r"[\s-]+garage\b|\b(double|triple)\s+garage\b",
-    re.IGNORECASE,
-)
-
-
 class ScrapeError(RuntimeError):
     """Raised when collection must stop; existing data is left untouched."""
 
@@ -150,18 +142,6 @@ def _format_source_updated_at(value: Any) -> str:
         return parsed.strftime("%Y-%m-%dT%H:%M:%S.000Z")
     except Exception:
         return ""
-
-
-def garage_from_text(text: str) -> Optional[int]:
-    """Lower bound on garage spaces implied by listing prose, if any."""
-    best: Optional[int] = None
-    for match in _GARAGE_PHRASE.finditer(text):
-        token = next((g for g in match.groups() if g), "").lower()
-        count = {"double": 2, "triple": 3}.get(token) or _NUMBER_WORDS.get(token) or (
-            int(token) if token.isdigit() else None)
-        if count:
-            best = max(best or 0, count)
-    return best
 
 
 def _status_reject(row: Mapping[str, Any]) -> bool:
@@ -378,12 +358,14 @@ def evaluate_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
         return None, "hoa"
 
     description = str(get_val(row, ["description", "text"], ""))
-    garage = _known_nonnegative(get_val(row, ["garage", "parking_garage", "garage_spaces"], None))
-    if garage is None:
-        # Description phrases establish a lower bound, not an exact count.
-        garage = garage_from_text(description.lower())
-    if garage is None or garage < criteria.get("garage_min", 2):
-        return None, "garage"
+    garage_min = criteria.get("garage_min", 2)
+    garage_val = _known_nonnegative(get_val(row, ["garage", "parking_garage", "garage_spaces"], None))
+    # Never infer numeric garage counts from listing prose (e.g. "room to build
+    # a 3-car garage" or "former 2-car garage converted to living space").
+    if garage_min > 0:
+        if garage_val is None or garage_val < garage_min:
+            return None, "garage"
+    garage = 0 if garage_val is None else int(garage_val)
 
     if _is_non_house(row, description):
         return None, "property_type"
@@ -392,10 +374,14 @@ def evaluate_row(row: Mapping[str, Any], criteria: Mapping[str, Any],
     if not url:
         return None, "missing_url"  # Cannot be linked back to its source.
 
+    unknown_fields: List[str] = []
+    if garage_val is None:
+        unknown_fields.append("garage")
+
     listing = _build_listing(
         row, price=int(price), beds=beds, baths=baths, sqft=int(sqft),
-        lot_sqft=int(lot), year_built=year, hoa=int(hoa), garage=int(garage),
-        unknown_fields=[], description=description, url=url,
+        lot_sqft=int(lot), year_built=year, hoa=int(hoa), garage=garage,
+        unknown_fields=unknown_fields, description=description, url=url,
         snapshot_date=snapshot_date, include_features=False,
     )
     # With an "Any" minimum, a missing specification can pass the filter. It
@@ -545,7 +531,7 @@ async def run_live_scraper_detailed(
     matched: List[Dict[str, Any]] = []
     inactive = set()
     rejected: Counter = Counter()
-    today = date.today().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()
     for row in combined.to_dict("records"):
         try:
             listing, reason = evaluate_row(row, criteria, snapshot_date=today, mode=effective_mode)

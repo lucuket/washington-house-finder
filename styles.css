@@ -1030,11 +1030,6 @@ input[type="range"]:focus-visible {
     font: 500 clamp(30px, 2.75vw, 44px)/1.05 var(--font-display);
     letter-spacing: -.045em;
 }
-[data-theme="dark"] .app-topbar { background: #171a1c; }
-[data-theme="dark"] .market-heading { --mist: #141d1f; color: var(--text-primary); border-bottom: 1px solid var(--border-subtle); }
-[data-theme="dark"] .market-heading::before { background-image: url('cascades.svg?v=20261212#night'); }
-[data-theme="dark"] .market-heading::after { background-image: url('cascades.svg?v=20261212#coast-night'); }
-[data-theme="dark"] .market-heading::before, [data-theme="dark"] .market-heading::after { filter: brightness(.76) saturate(.72) contrast(1.06); }
 body.density-compact .market-heading { height: 64px; gap: 1px; }
 body.density-compact .market-heading h2 { font-size: 24px; }
 .results-chip { font-size: 14px; font-weight: 800; }
@@ -1400,8 +1395,6 @@ body.density-compact .market-heading h2 { font-size: 24px; }
 }
 .card-deal-badge { background: #fff4db; color: #593d1e; font-weight: 750; border-radius: 4px; }
 .card-photo-counter { position: absolute; right: 10px; bottom: 10px; background: var(--photo-scrim); border-radius: 5px; min-height: 26px; }
-[data-theme="dark"] .card-deal-badge { background: rgba(24, 20, 14, 0.9); color: var(--warning-ink); border: 1px solid rgba(245, 200, 105, 0.34); }
-[data-theme="dark"] .card-photo-counter { border: 1px solid rgba(255, 255, 255, 0.12); }
 .score-dial {
     position: absolute;
     right: 0;
@@ -1451,43 +1444,6 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     cursor: pointer;
     transition: transform 0.12s ease, color 0.12s ease;
     z-index: 5;
-}
-
-[data-theme="dark"] .card-favorite-btn,
-[data-theme="dark"] .card-nav-arrow {
-    border-color: rgba(255, 255, 255, 0.14);
-    color: var(--photo-control-ink);
-}
-
-[data-theme="dark"] .property-card:not(:hover, :focus-within, .active-highlight) { box-shadow: none; }
-[data-theme="dark"] .app-sidebar,
-[data-theme="dark"] .sidebar-header { background: #162021; }
-[data-theme="dark"] .pill-group { background: var(--bg-page); border-color: var(--border-subtle); }
-[data-theme="dark"] .pill-btn.active { background: var(--brand-primary-light); color: var(--text-primary); }
-
-[data-theme="dark"] .search-input-wrapper input,
-[data-theme="dark"] .form-select,
-[data-theme="dark"] .form-select-sm,
-[data-theme="dark"] .form-input {
-    background-color: var(--bg-page);
-}
-
-[data-theme="dark"] .search-input-wrapper input:focus,
-[data-theme="dark"] .form-select:focus,
-[data-theme="dark"] .form-select-sm:focus,
-[data-theme="dark"] .form-input:focus {
-    background-color: var(--bg-surface);
-    box-shadow: 0 0 0 3px rgba(79, 209, 165, 0.16);
-}
-
-[data-theme="dark"] .range-dual-container input[type="range"]::-webkit-slider-thumb {
-    background-color: var(--bg-elevated);
-    border-color: var(--brand-primary);
-}
-
-[data-theme="dark"] .range-dual-container input[type="range"]::-moz-range-thumb {
-    background-color: var(--bg-elevated);
-    border-color: var(--brand-primary);
 }
 
 .card-favorite-btn:hover {
@@ -1558,26 +1514,6 @@ body.density-compact .market-heading h2 { font-size: 24px; }
     cursor: pointer;
 }
 .card-mortgage-badge:hover { border-color: currentColor; }
-[data-theme="dark"] .card-mortgage-badge {
-    background: transparent;
-    border-color: transparent;
-    color: var(--text-secondary);
-    padding-inline: 3px;
-    text-decoration: underline dotted var(--border-strong);
-    text-underline-offset: 4px;
-}
-[data-theme="dark"] .card-mortgage-badge:hover { color: var(--brand-primary); text-decoration-color: currentColor; }
-[data-theme="dark"] .card-city-row .listing-source-link { color: var(--text-secondary); }
-[data-theme="dark"] .card-address-block .listing-observed { order: 1; font-size: 11px; color: var(--text-muted); }
-[data-theme="dark"] .card-score-badge { color: var(--text-primary); font-size: 16px; height: 27px; }
-[data-theme="dark"] .card-score-badge::before {
-    inset: auto 0 0;
-    height: 3px;
-    border-radius: 1px;
-    background: linear-gradient(to right, var(--brand-primary) var(--score), var(--border-medium) var(--score));
-    mask-image: none;
-}
-[data-theme="dark"] .score-dial { text-transform: none; letter-spacing: normal; font-weight: 500; }
 .card-address-block {
     position: relative;
     display: grid;
@@ -1802,10 +1738,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .fiber-ready-block .bb-speed-tag { color: var(--info-ink); }
 .cable-only-block .bb-speed-tag { color: var(--warning-ink); }
 
-[data-theme="dark"] .listing-research:not([open], :hover, :focus-within) { background: transparent; }
-[data-theme="dark"] .listing-research summary { padding-inline: 2px; }
-[data-theme="dark"] .listing-research :is(.bb-type-pill, .bb-speed-tag) { color: var(--text-secondary); }
-
 .bb-card-providers-row {
     display: flex;
     align-items: baseline;
@@ -1920,15 +1852,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     color: white;
 }
 .card-view-drawer-btn:hover { background: var(--masthead); color: white; }
-[data-theme="dark"] .card-view-drawer-btn {
-    background: var(--brand-primary-subtle);
-    border: 1px solid var(--brand-primary-light);
-    color: var(--brand-primary);
-}
-[data-theme="dark"] .card-view-drawer-btn:is(:hover, :focus-visible) {
-    background: var(--action-primary);
-    color: white;
-}
 .card-body .card-star-rating { color: var(--border-strong); font-size: 17px; gap: 0; }
 .card-body .card-note-trigger { font-size: 11.5px; background: transparent; border-color: transparent; }
 .card-body .card-note-trigger:hover, .card-body .has-note { background: var(--brand-primary-subtle); }
@@ -2232,10 +2155,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .leaflet-bar a, .leaflet-bar a:hover { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-medium); }
 .leaflet-control-attribution { background: var(--bg-surface) !important; color: var(--text-muted); font-size: 10px; }
 .leaflet-control-attribution a { color: var(--brand-primary); }
-[data-theme="dark"] .theme-street-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(1.06) saturate(0.45); }
-[data-theme="dark"] .leaflet-bar a { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-medium); }
-[data-theme="dark"] .leaflet-bar a:hover { background: var(--bg-surface-tertiary); color: var(--text-primary); }
-[data-theme="dark"] .leaflet-control-attribution { background: rgba(23, 26, 28, 0.88) !important; color: var(--text-muted); }
 
 .leaflet-bottom.leaflet-right { margin-bottom: 16px; margin-right: 12px; }
 .leaflet-control-zoom {
@@ -2278,26 +2197,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     color: var(--negative-ink);
 }
 
-[data-theme="dark"] .realtor-price-pin {
-    background-color: #1b2023;
-    border-color: var(--brand-primary);
-    color: var(--text-primary);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-}
-
-[data-theme="dark"] .realtor-price-pin:hover,
-[data-theme="dark"] .realtor-price-pin.selected {
-    background-color: #c8643a;
-    border-color: #f5c869;
-    color: #ffffff;
-}
-
-[data-theme="dark"] .realtor-price-pin.favorited-pin {
-    border-color: var(--accent-rose);
-    background-color: var(--negative-bg);
-    color: var(--negative-ink);
-}
-
 .realtor-cluster-pin {
     width: 36px;
     height: 36px;
@@ -2319,11 +2218,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .realtor-cluster-pin:hover {
     background-color: var(--brand-primary-hover);
     transform: scale(1.1);
-}
-
-[data-theme="dark"] .realtor-cluster-pin {
-    border-color: #171a1c;
-    box-shadow: 0 0 0 4px rgba(79, 209, 165, 0.24), var(--shadow-md);
 }
 
 .realtor-map-popup .leaflet-popup-content-wrapper {
@@ -2772,23 +2666,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .dmc-val { font-size: 12px; font-weight: 700; color: var(--text-primary); }
 .dmc-val.good { color: var(--positive-ink); }
 
-[data-theme="dark"] .drawer-est-monthly { color: var(--text-secondary); }
-[data-theme="dark"] :is(.deal-eval-card, .internet-broadband-card) {
-    padding: 4px 2px 16px;
-    border: 0;
-    border-bottom: 1px solid var(--border-subtle);
-}
-[data-theme="dark"] .deal-eval-score-badge { background: transparent; padding-inline: 0; color: var(--text-primary); }
-[data-theme="dark"] .deal-eval-summary-box { background: transparent; padding: 0; line-height: 1.6; }
-[data-theme="dark"] .deal-metric-cell {
-    background: transparent;
-    border: 0;
-    border-top: 1px solid var(--border-subtle);
-    border-radius: 0;
-    padding: 8px 0 0;
-}
-[data-theme="dark"] .dmc-label { text-transform: none; font-size: 11.5px; }
-
 .score-card-header { display: flex; align-items: center; gap: 12px; }
 
 .score-badge-large {
@@ -2850,9 +2727,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .d-seg-tax, .dot-tax, .seg-tax { background-color: #d97706; }
 .d-seg-ins, .dot-ins, .seg-ins { background-color: #2563eb; }
 .d-seg-hoa, .dot-hoa, .seg-hoa { background-color: #7c3aed; }
-[data-theme="dark"] .d-seg-tax, [data-theme="dark"] .dot-tax, [data-theme="dark"] .seg-tax { background-color: #eab308; }
-[data-theme="dark"] .d-seg-ins, [data-theme="dark"] .dot-ins, [data-theme="dark"] .seg-ins { background-color: #3b82f6; }
-[data-theme="dark"] .d-seg-hoa, [data-theme="dark"] .dot-hoa, [data-theme="dark"] .seg-hoa { background-color: #8b5cf6; }
 
 .d-mortgage-legend { display: grid; gap: 6px; }
 .d-leg-item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); }
@@ -3175,8 +3049,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
 .distributions { padding-block: 6px; }
 .distributions .chart-card:nth-child(2) .dist-fill { background: #b7633b; }
 .distributions .chart-card:nth-child(3) .dist-fill { background: #527b8c; }
-[data-theme="dark"] .distributions .chart-card:nth-child(2) .dist-fill { background: #e0895e; }
-[data-theme="dark"] .distributions .chart-card:nth-child(3) .dist-fill { background: #6ea2b8; }
 .metric-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 .m-label { color: var(--text-muted); }
 .m-val { font-weight: 700; color: var(--text-primary); }
@@ -3562,12 +3434,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     justify-content: center;
 }
 
-[data-theme="dark"] .dock-thumb-remove {
-    background-color: var(--bg-page);
-    color: var(--text-primary);
-    border: 1px solid var(--border-strong);
-}
-
 /* Fullscreen Lightbox */
 #photo-lightbox-modal {
     background-color: rgba(8, 11, 15, 0.9);
@@ -3636,12 +3502,6 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     animation: toastSlideUp 0.14s ease;
 }
 
-[data-theme="dark"] .toast-msg {
-    background-color: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-medium);
-}
-
 .toast-msg.toast-error {
     background-color: var(--negative-bg);
     color: var(--negative-ink);
@@ -3672,10 +3532,6 @@ body.density-compact .cards-grid {
 body.density-compact .card-body { padding: 9px 10px; gap: 6px; }
 body.density-compact .card-price { font-size: 18px; }
 body.density-compact .card-specs-grid { padding: 5px 0; }
-
-[data-theme="dark"] img[src^="data:image/svg+xml"] {
-    filter: invert(0.9) hue-rotate(180deg) brightness(0.92);
-}
 
 /* --------------------------------------------------------------------------
    12. Responsive Breakpoints (Laptop, Tablet & Mobile >= 44px Touch Targets)
@@ -4129,3 +3985,6 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 #internet-tools select, #net-form select { padding-block: 0; height: 44px; }
 #net-clear[hidden] { display: none; }
 #net-symmetric { accent-color: var(--brand-primary); width: 18px; height: 18px; flex: none; }
+@media (max-width: 1400px) { #toolbar-unit-price { display: none; } }
+@media (max-width: 1240px) { .median-summary { display: none; } }
+@media (max-width: 360px) { .sort-wrapper .form-select-sm { max-width: 124px; } }

@@ -6,6 +6,34 @@
 document.addEventListener('DOMContentLoaded', () => {
     'use strict';
 
+    const DOMAIN = window.WHS_DOMAIN;
+    const {
+        DEFAULT_SCORE_WEIGHTS,
+        finiteNumberOrNull,
+        hasListingMetric,
+        quickselect,
+        medianOf,
+        listingPpsqftValue,
+        listingMetric,
+        listingHoa,
+        listingPpsqft,
+        escapeHtml,
+        safeUrl,
+        thumbUrl,
+        sanitizeCsvText,
+        priceBuckets,
+        observationLabel,
+        sanitizeMortgageAssumptions,
+        projectedY,
+        validBoundary,
+        insideBoundary,
+        computeMarketStats,
+        formatMarketMedians,
+        benchmarkLabel,
+        classifyOddFind,
+        rotateOddFindsForMonth
+    } = DOMAIN;
+
     // -------------------------------------------------------------------------
     // Global Application State & Storage Keys
     // -------------------------------------------------------------------------
@@ -15,20 +43,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_RECENT_KEY = 'wa_home_search_recent_v1';
     const STORAGE_DENSITY_KEY = 'wa_home_search_density_v1';
     const STORAGE_USER_DATA_KEY = 'wa_home_search_userdata_v1';
+    const STORAGE_PENDING_SYNC_KEY = 'wa_home_search_pending_sync_v1';
     const STORAGE_COMPARE_KEY = 'wa_home_search_compare_v1';
     const API_CANDIDATE = window.location.protocol.startsWith('http')
         && !!document.querySelector('meta[name="whs-api"][content="enabled"]');
     let API_WRITES_ENABLED = false;
     let scraperAvailable = false;
     let backendCapabilitiesPromise = null;
-
-    // Legacy appearance is available only by command for the current page.
-    function toggleTheme() {
-        const root = document.documentElement;
-        const dark = root.dataset.theme !== 'dark';
-        root.dataset.theme = dark ? 'dark' : 'light';
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171a1c' : '#fffefa');
-    }
 
     async function detectBackendCapabilities() {
         if (!API_CANDIDATE) return;
@@ -174,99 +195,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Shared fast number formatter (avoids repeated Intl / locale lookups in hot loops)
     const NUM_FMT = typeof Intl !== 'undefined' ? new Intl.NumberFormat('en-US') : null;
     const fmtInt = value => (NUM_FMT ? NUM_FMT.format(value) : value.toLocaleString());
-
-    // Security & Sanitization Utilities
-    function hasListingMetric(property, field) {
-        if (!Number.isFinite(property[field])) return false;
-        const unknown = property.unknown_fields;
-        if (Array.isArray(unknown)) return unknown.length === 0 || !unknown.includes(field);
-        return property[field] > 0;
-    }
-
-    // Shared quickselect median helpers (in-place O(n); mutates the input array).
-    const quickselect = (arr, k) => {
-        let left = 0, right = arr.length - 1;
-        while (left < right) {
-            const pivot = arr[(left + right) >>> 1];
-            let i = left, j = right;
-            while (i <= j) {
-                while (arr[i] < pivot) i++;
-                while (arr[j] > pivot) j--;
-                if (i <= j) {
-                    const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
-                    i++; j--;
-                }
-            }
-            if (j < k) left = i;
-            if (k < i) right = j;
-        }
-        return arr[k];
-    };
-
-    const medianOf = (values) => {
-        const n = values ? values.length : 0;
-        if (!n) return 0;
-        const mid = n >>> 1;
-        const hi = quickselect(values, mid);
-        if (n & 1) return hi;
-        let lo = values[0];
-        for (let i = 1; i < mid; i++) if (values[i] > lo) lo = values[i];
-        return (lo + hi) / 2;
-    };
-
-    // Price per sqft, or null when sqft is unknown / price is not positive (never fabricates via sqft=0 or 1).
-    const listingPpsqftValue = (p) => (!hasListingMetric(p, 'sqft') || !(p.price > 0)) ? null : p.price / p.sqft;
-
-    function listingMetric(property, field, suffix = '') {
-        if (!hasListingMetric(property, field)) return 'Unknown';
-        const value = field === 'year_built' ? String(property[field]) : property[field].toLocaleString();
-        return `${value}${suffix}`;
-    }
-
-    function listingHoa(property) {
-        if (!hasListingMetric(property, 'hoa')) return 'HOA unknown';
-        return property.hoa === 0 ? 'No HOA ($0)' : `$${property.hoa}/mo HOA`;
-    }
-
-    function listingPpsqft(property) {
-        return hasListingMetric(property, 'sqft') && property.sqft > 0
-            ? `$${Math.round(property.price / property.sqft)}/sqft` : '$/sqft unknown';
-    }
-
-    function escapeHtml(str) {
-        if (str === null || str === undefined) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-    }
-
-    function safeUrl(url) {
-        if (!url || typeof url !== 'string') return '#';
-        const trimmed = url.trim();
-        // Reject attribute-breaking characters so interpolated src/href values
-        // cannot escape their quotes (dataset URLs are always encoded).
-        if (/["'<>\s`]/.test(trimmed)) return '#';
-        if (/^(https?:\/\/|mailto:|\/|\.\/)/i.test(trimmed)) {
-            return trimmed;
-        }
-        return '#';
-    }
-
-    // Downsizes Realtor CDN photos for small surfaces (cards, popups, deal tiles).
-    // Full-resolution URLs are still used in the detail drawer and lightbox.
-    function thumbUrl(url, width = 600) {
-        if (!url || typeof url !== 'string') return url;
-        if (/(?:^|\/\/)(?:ap|nh)\.rdcpix\.com\//i.test(url)) {
-            // This CDN encodes its actual size in the filename. Query-only
-            // changes leave a 960px image unchanged, even for a 100px thumbnail.
-            return url.replace(/w\d+_h\d+_x\d+(?=\.(?:webp|jpe?g|png))/i,
-                `w${width}_h${Math.round(width * 0.75)}_x1`).replace(/([?&])w=\d+/, '$1w=' + width);
-        }
-        return url;
-    }
 
     // Neutral inline placeholder for missing or broken listing photos.
     // Preserves zero-fabrication data integrity without displaying arbitrary stock homes.
@@ -599,47 +527,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let boundaryLayer;
     let paintedArea;
 
-    function validBoundary(points) {
-        if (!Array.isArray(points) || points.length < 3 || points.length > 64) return false;
-        if (!points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
-            && Math.abs(p[0]) <= 85 && Math.abs(p[1]) <= 180)) return false;
-        points = points.map(([lat,lng]) => [projectedY(lat),lng]);
-        const side = (a, b, c) => (b[1]-a[1])*(c[0]-a[0]) - (b[0]-a[0])*(c[1]-a[1]);
-        let area = 0;
-        for (let i = 0; i < points.length; i++) {
-            const a = points[i], b = points[(i + 1) % points.length];
-            if (a[0] === b[0] && a[1] === b[1]) return false;
-            area += side(points[0], a, b);
-            for (let j = i + 2; j < points.length; j++) {
-                if (i === 0 && j === points.length - 1) continue;
-                const c = points[j], d = points[(j + 1) % points.length];
-                if (side(a,b,c)*side(a,b,d) <= 0 && side(c,d,a)*side(c,d,b) <= 0 &&
-                    [0,1].every(k => Math.max(a[k],b[k]) >= Math.min(c[k],d[k]) &&
-                        Math.max(c[k],d[k]) >= Math.min(a[k],b[k]))) return false;
-            }
-        }
-        return Math.abs(area) > 1e-12;
-    }
-
-    // Leaflet draws straight edges in Web Mercator. Project latitude once per
-    // vertex so the search follows diagonal edges even at statewide zoom.
-    function projectedY(latitude) {
-        return Math.asinh(Math.tan(latitude * Math.PI / 180));
-    }
-
-    function insideBoundary(points, latitude, lng) {
-        if (!Number.isFinite(latitude) || !Number.isFinite(lng)) return false;
-        const lat = projectedY(latitude);
-        let inside = false;
-        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-            const [y, x] = points[i], [y2, x2] = points[j];
-            if (lat >= Math.min(y,y2) && lat <= Math.max(y,y2) && lng >= Math.min(x,x2) && lng <= Math.max(x,x2)
-                && Math.abs((lat-y)*(x2-x) - (lng-x)*(y2-y)) < 1e-14) return true;
-            if ((y > lat) !== (y2 > lat) && lng < x + (lat-y)*(x2-x)/(y2-y)) inside = !inside;
-        }
-        return inside;
-    }
-
     function paintBoundary() {
         if (!map || (!draftArea && paintedArea === filterState.area)) return;
         if (boundaryLayer) boundaryLayer.remove();
@@ -647,12 +534,11 @@ document.addEventListener('DOMContentLoaded', () => {
         paintedArea = draftArea ? undefined : points;
         if (!points) return;
         boundaryLayer = L.layerGroup().addTo(map);
-        const dark = document.documentElement.dataset.theme === 'dark';
-        const options = { color: dark ? '#4fd1a5' : '#116658', fillOpacity: 0.14, interactive: false, weight: 3 };
+        const options = { color: '#116658', fillOpacity: 0.14, interactive: false, weight: 3 };
         if (points.length >= 3) L.polygon(points, options).addTo(boundaryLayer);
         else if (points.length === 2) L.polyline(points, options).addTo(boundaryLayer);
         if (draftArea) {
-            for (const p of points) L.circleMarker(p, { ...options, radius: 5, fillColor: dark ? '#171a1c' : '#fff', fillOpacity: 1 }).addTo(boundaryLayer);
+            for (const p of points) L.circleMarker(p, { ...options, radius: 5, fillColor: '#fff', fillOpacity: 1 }).addTo(boundaryLayer);
             document.getElementById('area-instructions').textContent = points.length < 3 ? 'Tap corners' :
                 validBoundary(points) ? `${points.length} corners` : 'Check edges';
             document.getElementById('undo-corner').disabled = !points.length;
@@ -978,8 +864,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="mob-prev-city">${safeCity}, WA • <strong style="color: ${bbSummary.isCableOnly ? 'var(--warning-ink)' : 'var(--info-ink)'}; font-size: 10px;">${escapeHtml(bbSummary.badgeText)}</strong></span>
                 <div class="mob-prev-specs mono">${listingMetric(p, 'beds')}b • ${listingMetric(p, 'baths')}ba • ${listingMetric(p, 'sqft', ' sf')}</div>
                 <div style="display: flex; gap: 6px; margin-top: 6px;">
-                    <button class="btn btn-primary btn-sm mob-prev-open-btn" data-id="${p.id}" style="flex: 1;">Details &rarr;</button>
-                    <a href="${safeFcc}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="font-size: 10.5px; padding: 4px 8px; font-weight: 700; color: var(--info-ink);" onclick="event.stopPropagation();">FCC Map ↗</a>
+                    <button class="btn btn-primary btn-sm mob-prev-open-btn" data-id="${escapeHtml(p.id)}" style="flex: 1;">Details &rarr;</button>
+                    <a href="${safeFcc}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="font-size: 10.5px; padding: 4px 8px; font-weight: 700; color: var(--info-ink);">FCC Map ↗</a>
                 </div>
             </div>
         `;
@@ -991,7 +877,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 openPropertyDrawer(p.id);
             });
         }
-        mobilePreviewContent.onclick = () => openPropertyDrawer(p.id);
+        mobilePreviewContent.onclick = (e) => {
+            if (e.target.closest('a')) return;
+            openPropertyDrawer(p.id);
+        };
 
         mobileMapPreviewCard.dataset.listingId = p.id;
         mobileMapPreviewCard.classList.remove('hidden');
@@ -1088,157 +977,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -------------------------------------------------------------------------
-    // Calculations & Value Signals (100% Real Data)
+    // Calculations & Value Signals (Delegated to pure domain.js helpers)
     // -------------------------------------------------------------------------
     function computeMarketMedians() {
         if (!allProperties.length) return;
-
-        cityMedians = {};
-        const cityBuckets = {};
-        const allPrices = [];
-        const allSqfts = [];
-        const allLots = [];
-        const allPpsqfts = [];
-
-        for (let i = 0; i < allProperties.length; i++) {
-            const p = allProperties[i];
-            const city = p.city || 'Other';
-            let bucket = cityBuckets[city];
-            if (!bucket) bucket = cityBuckets[city] = { prices: [], ppsqfts: [], sqfts: [], lots: [] };
-            bucket.prices.push(p.price);
-            allPrices.push(p.price);
-            if (hasListingMetric(p, 'sqft') && p.sqft > 0) {
-                const ppsqft = p.price / p.sqft;
-                bucket.sqfts.push(p.sqft);
-                bucket.ppsqfts.push(ppsqft);
-                allSqfts.push(p.sqft);
-                allPpsqfts.push(ppsqft);
-            }
-            if (hasListingMetric(p, 'lot_sqft') && p.lot_sqft > 0) {
-                bucket.lots.push(p.lot_sqft);
-                allLots.push(p.lot_sqft);
-            }
-        }
-
-        for (const [city, data] of Object.entries(cityBuckets)) {
-            cityMedians[city] = {
-                price: Math.round(medianOf(data.prices)),
-                ppsqft: Math.round(medianOf(data.ppsqfts)),
-                sqft: Math.round(medianOf(data.sqfts)),
-                lot: Math.round(medianOf(data.lots)),
-                count: data.prices.length
-            };
-        }
-
-        marketMedians = {
-            price: Math.round(medianOf(allPrices)),
-            ppsqft: Math.round(medianOf(allPpsqfts)),
-            sqft: Math.round(medianOf(allSqfts)),
-            lot: Math.round(medianOf(allLots))
-        };
+        const computed = DOMAIN.computeCityAndMarketMedians(allProperties);
+        cityMedians = computed.cityMedians;
+        marketMedians = computed.marketMedians;
     }
 
     function calculateValueSignals(p) {
-        const cityMed = cityMedians[p.city] || marketMedians;
-        const unkKey = Array.isArray(p.unknown_fields) ? p.unknown_fields.join(',') : '';
-        const sigKey = `${p.price}|${p.sqft}|${p.lot_sqft}|${p.hoa}|${p.garage}|${p.year_built}|${cityMed?.ppsqft || 0}|${unkKey}`;
-        if (p._signalsKey === sigKey && p._valueSignals) return p._valueSignals;
-
-        const signals = [];
-        const ppsqftValue = listingPpsqftValue(p);
-        const ppsqft = ppsqftValue === null ? 0 : Math.round(ppsqftValue);
-
-        // $/sqft vs city median
-        if (hasListingMetric(p, 'sqft') && p.sqft > 0 && cityMed.ppsqft > 0) {
-            const deltaPct = Math.round(((ppsqft - cityMed.ppsqft) / cityMed.ppsqft) * 100);
-            if (deltaPct <= -8) {
-                signals.push({ label: `↓ ${Math.abs(deltaPct)}% below median $/sqft`, type: 'good' });
-            } else if (deltaPct >= 15) {
-                signals.push({ label: `↑ ${deltaPct}% above median $/sqft`, type: 'amber' });
-            }
-        }
-
-        // Lot Size signal
-        if (hasListingMetric(p, 'lot_sqft') && p.lot_sqft >= 10000) {
-            const acres = (p.lot_sqft / 43560).toFixed(2);
-            signals.push({ label: `★ ${acres} Ac Lot`, type: 'good' });
-        }
-
-        // Garage capacity
-        if (hasListingMetric(p, 'garage') && p.garage >= 3) {
-            signals.push({ label: `★ ${p.garage}-Car Garage`, type: 'good' });
-        }
-
-        // Low / No HOA
-        if (hasListingMetric(p, 'hoa') && p.hoa > 0 && p.hoa <= 35) {
-            signals.push({ label: `★ Low HOA ($${p.hoa}/mo)`, type: 'good' });
-        }
-
-        // Newer construction
-        if (hasListingMetric(p, 'year_built') && p.year_built >= 2018) {
-            signals.push({ label: `★ Built ${p.year_built}`, type: 'good' });
-        }
-
-        p._signalsKey = sigKey;
-        p._valueSignals = signals;
-        return signals;
+        return DOMAIN.calculateValueSignals(p, cityMedians, marketMedians);
     }
 
     function computeSmartScore(p, currentYear = new Date().getFullYear()) {
-        const ppsqft = listingPpsqftValue(p);
-        const cityMed = cityMedians[p.city] || marketMedians;
-
-        // 1. PPSQFT score (0 - 100): Lower is better
-        let scorePpsqft = 50;
-        if (hasListingMetric(p, 'sqft') && p.sqft > 0 && cityMed.ppsqft > 0) {
-            const ratio = (ppsqft || 0) / cityMed.ppsqft;
-            scorePpsqft = Math.max(0, Math.min(100, Math.round(100 - (ratio - 0.7) * 100)));
-        }
-
-        // 2. Living SqFt score (0 - 100): 1200 - 2500 normalized
-        const scoreSqft = hasListingMetric(p, 'sqft') && p.sqft > 0 ? Math.max(0, Math.min(100, Math.round(((p.sqft - 1000) / 1500) * 100))) : 50;
-
-        // 3. Lot Size score (0 - 100): 5000 - 20000 normalized
-        const scoreLot = hasListingMetric(p, 'lot_sqft') ? Math.max(0, Math.min(100, Math.round(((p.lot_sqft - 4000) / 16000) * 100))) : 50;
-
-        // 4. Garage score (0 - 100)
-        const scoreGarage = !hasListingMetric(p, 'garage') ? 50 : p.garage >= 3 ? 100 : (p.garage === 2 ? 75 : 40);
-
-        // 5. Year built score (0 - 100)
-        const age = Math.max(0, currentYear - (p.year_built || 1980));
-        const scoreYear = hasListingMetric(p, 'year_built') ? Math.max(0, Math.min(100, Math.round(100 - (age / 50) * 100))) : 50;
-
-        // 6. Low HOA score (0 - 100)
-        const scoreHoa = !hasListingMetric(p, 'hoa') ? 50 : Math.max(0, Math.min(100, Math.round(100 - (p.hoa / 100) * 100)));
-
-        // 7. Rating score (0 - 100)
-        const scoreRating = (p.rating || 0) > 0 ? (p.rating / 5) * 100 : 50;
-
-        const totalWeight = scoreWeights.ppsqft + scoreWeights.sqft + scoreWeights.lot + scoreWeights.garage + scoreWeights.year + scoreWeights.hoa + scoreWeights.rating;
-        const w = scoreWeights;
-
-        const composite = (
-            scorePpsqft * w.ppsqft +
-            scoreSqft * w.sqft +
-            scoreLot * w.lot +
-            scoreGarage * w.garage +
-            scoreYear * w.year +
-            scoreHoa * w.hoa +
-            scoreRating * w.rating
-        ) / Math.max(1, totalWeight);
-
-        return {
-            total: Math.round(composite),
-            factors: {
-                ppsqft: { score: scorePpsqft, weight: w.ppsqft, label: '$/sqft vs Median' },
-                sqft: { score: scoreSqft, weight: w.sqft, label: 'Living Area' },
-                lot: { score: scoreLot, weight: w.lot, label: 'Lot Size' },
-                garage: { score: scoreGarage, weight: w.garage, label: 'Garage Spaces' },
-                year: { score: scoreYear, weight: w.year, label: 'Construction Age' },
-                hoa: { score: scoreHoa, weight: w.hoa, label: 'Low HOA Benefit' },
-                rating: { score: Math.round(scoreRating), weight: w.rating, label: 'Personal Rating' }
-            }
-        };
+        return DOMAIN.computeSmartScore(p, scoreWeights, cityMedians, marketMedians, currentYear);
     }
 
     function findSimilarHomes(targetProp, limit = 4) {
@@ -1275,176 +1028,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -------------------------------------------------------------------------
-    // Executive Deal & Value Evaluation Algorithm (100% Transparent MLS Analysis)
+    // Executive Deal & Mortgage Wrappers (Delegated to domain.js)
     // -------------------------------------------------------------------------
     function computeExecutiveDealEvaluation(p) {
-        if (!p) return null;
-        const cityMed = cityMedians[p.city] || marketMedians;
-        const cityMedPpsqft = cityMed?.ppsqft || 0;
-        const cityCount = cityMed?.count || allProperties.length;
-        const unkKey = Array.isArray(p.unknown_fields) ? p.unknown_fields.join(',') : '';
-        const cacheKey = `${p.price}|${p.sqft}|${p.lot_sqft}|${p.hoa}|${p.garage}|${p.year_built}|${p.city}|${cityMedPpsqft}|${cityCount}|${unkKey}`;
-        if (p._dealEvalKey === cacheKey && p._dealEval) return p._dealEval;
-
-        const knownSqft = hasListingMetric(p, 'sqft') && p.sqft > 0;
-        const ppsqft = knownSqft ? Math.round(p.price / p.sqft) : null;
-        const hasBenchmark = knownSqft && cityMedPpsqft > 0;
-        const ppsqftDiff = hasBenchmark ? cityMedPpsqft - ppsqft : 0;
-        const ppsqftPct = hasBenchmark ? Math.round((ppsqftDiff / cityMedPpsqft) * 100) : 0;
-        const estDollarSavings = hasBenchmark ? Math.round(ppsqftDiff * p.sqft) : 0;
-
-        // 1. Price / SqFt Score (0-100)
-        let priceScore = hasBenchmark ? 60 + Math.round(ppsqftPct * 1.3) : 50;
-        priceScore = Math.max(10, Math.min(100, priceScore));
-
-        // 2. Lot Value Score (0-100)
-        const acres = p.lot_sqft / 43560;
-        let lotScore = 50;
-        if (hasListingMetric(p, 'lot_sqft')) {
-            if (acres >= 0.5) lotScore = 100;
-            else if (acres >= 0.25) lotScore = 85 + Math.round((acres - 0.25) * 60);
-            else if (acres >= 0.15) lotScore = 70 + Math.round((acres - 0.15) * 150);
-            else lotScore = Math.max(20, Math.round(acres * 400));
-        }
-        lotScore = Math.min(100, lotScore);
-
-        // 3. Carrying Cost (HOA) Score (0-100)
-        let hoaScore = 50;
-        if (hasListingMetric(p, 'hoa')) {
-            if (p.hoa <= 35) hoaScore = 85;
-            else if (p.hoa <= 75) hoaScore = 70;
-            else if (p.hoa <= 150) hoaScore = 50;
-            else hoaScore = Math.max(10, 50 - Math.round((p.hoa - 150) / 5));
-        }
-
-        // 4. Garage & Workshop Capacity (0-100)
-        let garageScore = 50;
-        if (hasListingMetric(p, 'garage')) {
-            if (p.garage >= 3) garageScore = 100;
-            else if (p.garage === 2) garageScore = 85;
-            else if (p.garage === 1) garageScore = 60;
-        }
-
-        // 5. Living Space Efficiency (0-100)
-        let spaceScore = 50;
-        if (knownSqft) {
-            if (p.sqft >= 2400) spaceScore = 98;
-            else if (p.sqft >= 1800) spaceScore = 85 + Math.round((p.sqft - 1800) / 40);
-            else if (p.sqft >= 1400) spaceScore = 70 + Math.round((p.sqft - 1400) / 26);
-            else spaceScore = Math.max(30, 40 + Math.round((p.sqft - 800) / 20));
-        }
-        spaceScore = Math.min(100, spaceScore);
-
-        // 6. Age & Modern Efficiency (0-100)
-        let ageScore = 50;
-        if (hasListingMetric(p, 'year_built')) {
-            if (p.year_built >= 2015) ageScore = 100;
-            else if (p.year_built >= 2000) ageScore = 85 + Math.round((p.year_built - 2000));
-            else if (p.year_built >= 1980) ageScore = 65 + Math.round((p.year_built - 1980));
-            else ageScore = Math.max(30, 40 + Math.round((p.year_built - 1940) / 2));
-        }
-        ageScore = Math.min(100, ageScore);
-
-        // Weighted composite deal score
-        const dealScore = Math.round(
-            (priceScore * 0.35) +
-            (lotScore * 0.20) +
-            (hoaScore * 0.15) +
-            (spaceScore * 0.15) +
-            (garageScore * 0.10) +
-            (ageScore * 0.05)
-        );
-
-        // Factual Deal Narrative
-        const ppsqftText = !hasBenchmark ? 'with no reliable price-per-square-foot benchmark' : ppsqftPct > 0
-            ? `priced ${ppsqftPct}% below the ${p.city} median ($${cityMedPpsqft}/sqft)` 
-            : `priced at $${ppsqft}/sqft in ${p.city}`;
-        const lotText = !hasListingMetric(p, 'lot_sqft') ? 'an unreported lot size' : acres >= 0.2 ? `a substantial ${acres.toFixed(2)}-acre (${p.lot_sqft.toLocaleString()} sqft) parcel` : `a ${p.lot_sqft.toLocaleString()} sqft lot`;
-        const hoaText = hasListingMetric(p, 'hoa') ? `$${p.hoa}/mo in reported HOA dues` : `unverified HOA dues`;
-        const garageText = !hasListingMetric(p, 'garage') ? 'unreported garage capacity' : p.garage >= 2 ? `a ${p.garage}-car garage` : `${p.garage} garage space`;
-
-        const narrative = `This ${p.city} property offers ${listingMetric(p, 'sqft', ' sqft')} ${ppsqftText}, paired with ${lotText}, ${hoaText}, and ${garageText}. The benchmark uses ${cityCount} listings in this snapshot; it does not estimate condition or resale value.`;
-
-        let grade = "C";
-        let gradeLabel = "Fair Value";
-        if (dealScore >= 90) { grade = "A+"; gradeLabel = "Exceptional Value Score"; }
-        else if (dealScore >= 82) { grade = "A"; gradeLabel = "Strong Value Find"; }
-        else if (dealScore >= 74) { grade = "B+"; gradeLabel = "Above Average Value"; }
-        else if (dealScore >= 65) { grade = "B"; gradeLabel = "Market Parity"; }
-
-        const result = {
-            dealScore,
-            hasBenchmark,
-            grade,
-            gradeLabel,
-            ppsqft,
-            cityMedPpsqft,
-            ppsqftDiff,
-            ppsqftPct,
-            estDollarSavings,
-            acres,
-            factors: {
-                price: { label: "$/SqFt Advantage", score: priceScore, desc: hasBenchmark ? `${ppsqftPct > 0 ? '-' + ppsqftPct + '%' : '+' + Math.abs(ppsqftPct) + '%'} vs median` : 'Benchmark unavailable' },
-                lot: { label: "Lot & Acreage Space", score: lotScore, desc: hasListingMetric(p, 'lot_sqft') ? `${acres.toFixed(2)} Acres (${p.lot_sqft.toLocaleString()} sf)` : 'Lot size unknown' },
-                hoa: { label: "Carrying Cost Efficiency", score: hoaScore, desc: listingHoa(p) },
-                space: { label: "Living Area Usability", score: spaceScore, desc: knownSqft ? `${p.sqft.toLocaleString()} SqFt` : 'Unknown SqFt' },
-                garage: { label: "Garage & Workshop", score: garageScore, desc: listingMetric(p, 'garage', '-Car Garage') },
-                age: { label: "Construction & Era", score: ageScore, desc: `Built ${listingMetric(p, 'year_built')}` }
-            },
-            narrative
-        };
-        p._dealEvalKey = cacheKey;
-        p._dealEval = result;
-        return result;
-    }
-
-    function sanitizeMortgageAssumptions(values) {
-        const bounded = (value, fallback, max) => value !== null && value !== '' && Number.isFinite(Number(value)) ? Math.max(0, Math.min(max, Number(value))) : fallback;
-        return {
-            downPct: bounded(values?.downPct, 20, 100),
-            termYears: [15, 20, 30].includes(Number(values?.termYears)) ? Number(values.termYears) : 30,
-            rate: bounded(values?.rate, 6.65, 25),
-            taxRate: bounded(values?.taxRate, 1.02, 5),
-            insurance: bounded(values?.insurance, 1200, 100000)
-        };
-    }
-
-    function benchmarkLabel(evaluation) {
-        if (!evaluation.hasBenchmark) return 'Benchmark unavailable';
-        if (evaluation.ppsqftPct > 0) return `↓ ${evaluation.ppsqftPct}% below median`;
-        if (evaluation.ppsqftPct < 0) return `↑ ${Math.abs(evaluation.ppsqftPct)}% above median`;
-        return 'At median';
+        return DOMAIN.computeExecutiveDealEvaluation(p, cityMedians, marketMedians, allProperties.length);
     }
 
     function calculateEstimatedMonthly(price, hoa = 0, customDownPct = null, assumptions = mortgageAssumptions) {
-        price = Number.isFinite(price) ? Math.max(0, price) : 0;
-        hoa = Number.isFinite(hoa) ? Math.max(0, hoa) : 0;
-        const downPct = customDownPct !== null ? Math.max(0, Math.min(100, customDownPct)) : assumptions.downPct;
-        const downAmount = price * (downPct / 100);
-        const principal = Math.max(0, price - downAmount);
-        const monthlyRate = (assumptions.rate / 100) / 12;
-        const totalPayments = assumptions.termYears * 12;
-
-        let monthlyPi = 0;
-        if (monthlyRate > 0 && principal > 0) {
-            monthlyPi = principal * (monthlyRate * Math.pow(1 + monthlyRate, totalPayments)) / (Math.pow(1 + monthlyRate, totalPayments) - 1);
-        } else if (principal > 0) {
-            monthlyPi = principal / totalPayments;
-        }
-
-        const monthlyTax = (price * (assumptions.taxRate / 100)) / 12;
-        const monthlyIns = assumptions.insurance / 12;
-        const total = monthlyPi + monthlyTax + monthlyIns + hoa;
-
-        return {
-            total: Math.round(total),
-            pi: Math.round(monthlyPi),
-            tax: Math.round(monthlyTax),
-            ins: Math.round(monthlyIns),
-            hoa: Math.round(hoa),
-            principal: Math.round(principal),
-            downAmount: Math.round(downAmount)
-        };
+        return DOMAIN.calculateEstimatedMonthly(price, hoa, customDownPct, assumptions);
     }
 
     // -------------------------------------------------------------------------
@@ -1477,8 +1068,43 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function getPendingSyncRegistry() {
+        try {
+            const raw = localStorage.getItem(STORAGE_PENDING_SYNC_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function setPendingSyncRegistry(registry) {
+        try {
+            if (Object.keys(registry).length === 0) localStorage.removeItem(STORAGE_PENDING_SYNC_KEY);
+            else localStorage.setItem(STORAGE_PENDING_SYNC_KEY, JSON.stringify(registry));
+        } catch (_) {}
+    }
+
+    function recordPendingSync(propId, updates) {
+        const pending = getPendingSyncRegistry();
+        pending[propId] = { ...pending[propId], ...updates };
+        setPendingSyncRegistry(pending);
+    }
+
+    function clearPendingSync(propId, syncedUpdates) {
+        const pending = getPendingSyncRegistry();
+        const entry = pending[propId];
+        if (!entry) return;
+        for (const [key, value] of Object.entries(syncedUpdates)) {
+            if (entry[key] === value) delete entry[key];
+        }
+        if (Object.keys(entry).length === 0) delete pending[propId];
+        setPendingSyncRegistry(pending);
+    }
+
     function queueUserUpdate(propId, updates) {
         if (!API_WRITES_ENABLED) return Promise.resolve(false);
+        if (typeof recordPendingSync === 'function') recordPendingSync(propId, updates);
         // Keep writes for each home in order, including rapid rating/favorite changes.
         const pending = (apiSaveQueues.get(propId) || Promise.resolve()).then(async () => {
             let timer;
@@ -1496,9 +1122,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     body: JSON.stringify(updates), signal
                 });
                 if (!response.ok) throw new Error(`Save failed (${response.status})`);
+                if (typeof clearPendingSync === 'function') clearPendingSync(propId, updates);
                 return true;
             } catch (_) {
-                showToast('Server save failed. Your research is still available in this browser; use Export CSV to back it up.', 'error');
+                showToast('Server save failed. Unsynced changes were kept in this browser and will retry on reload; use Backup & restore to save a copy.', 'error');
                 return false;
             } finally {
                 if (timer) clearTimeout(timer);
@@ -1611,9 +1238,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (generation !== loadGeneration) return;
             }
 
-            // Merge local storage user data (favorites, notes, ratings) only when
-            // running statically/read-only; writable backend state comes from user_state.json.
+            // Merge local storage user data (favorites, notes, ratings) when running
+            // statically/read-only. In writable server mode, keep server authority
+            // except for explicitly tracked unsynced changes from prior failed saves.
             const localUserData = getUserDataRegistry();
+            const pendingSync = API_WRITES_ENABLED ? getPendingSyncRegistry() : {};
+            const retrySyncs = [];
             if (!API_WRITES_ENABLED) {
                 data.forEach(p => {
                     if (localUserData[p.id]) {
@@ -1622,6 +1252,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (Number.isInteger(u.rating) && u.rating >= 0 && u.rating <= 5) p.rating = u.rating;
                         if (typeof u.user_notes === 'string') p.user_notes = u.user_notes;
                     }
+                });
+            } else {
+                data.forEach(p => {
+                    const unsynced = pendingSync[p.id];
+                    if (!unsynced || typeof unsynced !== 'object') return;
+                    const patch = {};
+                    if (typeof unsynced.favorite === 'boolean') { p.favorite = unsynced.favorite; patch.favorite = unsynced.favorite; }
+                    if (Number.isInteger(unsynced.rating) && unsynced.rating >= 0 && unsynced.rating <= 5) { p.rating = unsynced.rating; patch.rating = unsynced.rating; }
+                    if (typeof unsynced.user_notes === 'string') { p.user_notes = unsynced.user_notes; patch.user_notes = unsynced.user_notes; }
+                    if (Object.keys(patch).length) retrySyncs.push([p.id, patch]);
                 });
             }
 
@@ -1675,7 +1315,20 @@ document.addEventListener('DOMContentLoaded', () => {
             if (sharedId && !propertyById.has(sharedId)) showToast('This home is no longer in the current snapshot.');
             else if (sharedId || history.state?.whsListing) openPropertyDrawer(sharedId || history.state.whsListing);
             initialized = true;
-            document.getElementById('research-backup').hidden = API_WRITES_ENABLED;
+            const backupPanel = document.getElementById('research-backup');
+            if (backupPanel) {
+                backupPanel.hidden = false;
+                const helpText = backupPanel.querySelector('p:not(#backup-message)');
+                if (helpText) {
+                    helpText.textContent = API_WRITES_ENABLED
+                        ? 'Download a private backup of all research, or restore browser-local progress, address checks, hidden homes, and saved searches. Favorites, ratings, and notes stay managed by the local server.'
+                        : 'Save favorites, progress, address checks, ratings, private notes, hidden homes and saved searches to a file. Keep it private.';
+                }
+            }
+            if (retrySyncs.length) {
+                showToast(`Retrying ${retrySyncs.length} unsynced server save${retrySyncs.length === 1 ? '' : 's'}…`);
+                retrySyncs.forEach(([id, patch]) => queueUserUpdate(id, patch));
+            }
             loadSavedPresets();
         } catch (err) {
             if (generation !== loadGeneration) return;
@@ -1719,18 +1372,6 @@ document.addEventListener('DOMContentLoaded', () => {
         block.hidden = false;
     }
 
-    function observationLabel(p, today = new Date().toISOString().slice(0, 10)) {
-        const day = p.last_observed || p.snapshot_date;
-        const stamp = Date.parse(day + 'T00:00:00Z');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(stamp)
-            || new Date(stamp).toISOString().slice(0, 10) !== day || day > today) {
-            return 'Date unknown · Verify listing';
-        }
-        const retained = p.snapshot_date && day < p.snapshot_date;
-        const overdue = Date.parse(today) - stamp >= 7 * 86400000;
-        return 'Seen ' + day + (retained || overdue ? ' · Verify listing' : '');
-    }
-
     function updateDatasetNotice() {
         const notice = document.querySelector('.dataset-notice');
         if (!notice) return;
@@ -1766,17 +1407,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Filtering, Sorting & Search Engine
     // -------------------------------------------------------------------------
-    function priceBuckets(listings, minimum, maximum, count) {
-        const bins = Array(count).fill(0);
-        const width = (maximum - minimum) / count;
-        for (const { price } of listings) {
-            if (!Number.isFinite(price) || price < minimum) continue;
-            // The maximum slider position includes higher-priced listings.
-            bins[Math.min(count - 1, Math.floor((price - minimum) / width))]++;
-        }
-        return bins;
-    }
-
     function renderPriceHistogram(listings) {
         const chart = document.getElementById('price-histogram');
         const min = Number(priceMinSlider.min);
@@ -1851,10 +1481,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // Year Built
             if (filterState.minYear > 0 && (!hasListingMetric(p, 'year_built') || p.year_built < filterState.minYear)) return false;
 
-            // Max $/SqFt
+            // Max $/SqFt (compare exact price/sqft rather than rounded display values)
             if (filterState.maxPpsqft < FILTER_DEFAULTS.maxPpsqft) {
-                const ppsqft = p._ppsqft || listingPpsqftValue(p);
-                if (!hasListingMetric(p, 'sqft') || p.sqft <= 0 || ppsqft > filterState.maxPpsqft) return false;
+                const ppsqft = listingPpsqftValue(p);
+                if (ppsqft === null || ppsqft > filterState.maxPpsqft) return false;
             }
 
             // Star Rating
@@ -2534,43 +2164,6 @@ document.addEventListener('DOMContentLoaded', () => {
         clearBtn.textContent = 'Clear all';
         clearBtn.addEventListener('click', resetAllFilters);
         activeFilterTags.appendChild(clearBtn);
-    }
-
-    function computeMarketStats(properties) {
-        const prices = [];
-        const sqfts = [];
-        const lots = [];
-        const ppsqfts = [];
-        for (let i = 0; i < properties.length; i++) {
-            const p = properties[i];
-            const validPrice = Number.isFinite(p.price);
-            if (validPrice) prices.push(p.price);
-            if (hasListingMetric(p, 'sqft') && p.sqft > 0) {
-                sqfts.push(p.sqft);
-                if (validPrice) ppsqfts.push(p.price / p.sqft);
-            }
-            if (hasListingMetric(p, 'lot_sqft')) lots.push(p.lot_sqft);
-        }
-
-        return {
-            medPrice: Math.round(medianOf(prices)),
-            medPpsqft: Math.round(medianOf(ppsqfts)),
-            medSqft: Math.round(medianOf(sqfts)),
-            medLot: Math.round(medianOf(lots)),
-            lotCount: lots.length,
-            prices,
-            sqfts,
-            ppsqfts
-        };
-    }
-
-    function formatMarketMedians(stats) {
-        return {
-            price: stats.prices.length ? `$${stats.medPrice.toLocaleString()}` : 'Unknown',
-            ppsqft: stats.ppsqfts.length ? `$${stats.medPpsqft}/sqft` : 'Unknown',
-            sqft: stats.sqfts.length ? `${stats.medSqft.toLocaleString()} sqft` : 'Unknown',
-            lot: stats.lotCount ? `${stats.medLot.toLocaleString()} sqft` : 'Unknown'
-        };
     }
 
     function renderAnalytics() {
@@ -3805,12 +3398,10 @@ document.addEventListener('DOMContentLoaded', () => {
             { category: 'Tools', title: 'Toggle Layout Density (Compact/Comfortable)', action: () => toggleDensity() },
         ];
 
-        if (q.length >= 3) {
-            commands.push({ category: 'Appearance', title: 'Toggle dark mode / light mode (legacy theme)', action: toggleTheme });
-        }
-
-        // Add City Quick Filters
-        const cities = [...new Set(allProperties.map(p => p.city))].sort();
+        // Add City Quick Filters (reuse precomputed city list)
+        const cities = Object.keys(cityMedians).length
+            ? Object.keys(cityMedians).sort()
+            : [...new Set(allProperties.map(p => p.city))].sort();
         cities.forEach(c => {
             commands.push({
                 category: 'Jump to City',
@@ -3991,11 +3582,6 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
     }
 
-    function finiteNumberOrNull(value) {
-        if (typeof value === 'string' && value.trim() !== '') value = Number(value);
-        return Number.isFinite(value) ? value : null;
-    }
-
     function normalizeFilterState(state = {}) {
         if (!state || typeof state !== 'object') state = {};
         const normalized = { ...FILTER_DEFAULTS };
@@ -4064,8 +3650,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Smart Score Weights Modal
     // -------------------------------------------------------------------------
-    const DEFAULT_SCORE_WEIGHTS = Object.freeze({ ppsqft: 30, sqft: 15, lot: 15, garage: 10, year: 10, hoa: 10, rating: 10 });
-
     function updateScoringTotal() {
         const total = Object.keys(DEFAULT_SCORE_WEIGHTS).reduce((sum, key) => sum + (parseInt(document.getElementById(`w-${key}`)?.value, 10) || 0), 0);
         const totalEl = document.getElementById('scoring-total-val');
@@ -4434,132 +4018,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -------------------------------------------------------------------------
-    // Mobile Off-Canvas Drawer Control
+    // Odd Finds Selection & Rendering (Rules delegated to domain.js)
     // -------------------------------------------------------------------------
-    // A deliberately audited collection of verifiable clues from saved listing
-    // descriptions. Generic marketing adjectives, speculative phrasing, and
-    // numerical outliers do not qualify. Keep community facilities explicit and
-    // retain verbatim source evidence.
-    function classifyOddFind(property) {
-        const description = String(property.description || '');
-        const rules = [
-            { key: 'shelter', label: 'Bomb shelter', title: 'The downstairs plot twist.', pattern: /\bbomb shelter downstairs\b/i },
-            { key: 'silo', label: 'Silo entertaining area', title: 'Dinner at the silo?', pattern: /\ba unique silo entertaining area\b/i },
-            { key: 'church', label: 'Church / meeting hall', title: 'Yes, it’s a church.', pattern: /\blong used as a church and meeting hall\b/i, note: 'Residential conversion and occupancy require City approval and buyer verification, per the listing.' },
-            { key: 'speakeasy', label: 'Hidden speakeasy', title: 'Your house has a secret nightlife.', pattern: /\bhidden speakeasy lounge\b/i },
-            { key: 'hidden-room', label: 'Hidden room', title: 'There’s another room. Somewhere.', pattern: /\bwall safes and a hidden room\b/i },
-            { key: 'pool-room', label: 'Enclosed pool room', title: 'The pool gets its own room.', pattern: /\bpermitted [\d,]+ sq ft enclosed pool room\b/i },
-            { key: 'treehouse', label: 'Backyard treehouse', title: 'The backyard has an upstairs.', pattern: /\b(?:magical|charming) treehouse\b/i },
-            { key: 'climbing', label: 'Climbing wall', title: 'Permission to climb the walls.', pattern: /\bbasketball hoop, and climbing wall\b/i },
-            { key: 'a-frame', label: 'A-frame architecture', title: 'A roof with main-character energy.', pattern: /\ba[- ]frame(?:-style)?\s+(?:home|retreat|cabin)\b/i },
-            { key: 'airstrip', label: 'Community airstrip', title: 'The neighbors have a runway.', pattern: /\bcommunity(?:-owned)?\b[^.!?]{0,45}\bairstrip\b|\bairstrip within the community\b/i, allowCommunity: true, note: 'The airstrip is a community feature. Verify access and rules.' },
-            { key: 'island', label: 'Hat Island ferry access', title: 'Getting home includes a boat.', pattern: /\b(?:private|passenger|foot|Hat Island)\b[^.!?]{0,65}\bferry\b/i, islandOnly: true, allowCommunity: true, note: 'Verify ferry access, schedules, dues and year-round logistics.' },
-            { key: 'elevator', label: 'Indoor elevator', title: 'Take the elevator downstairs.', pattern: /\b(?:indoor|private|residential)\s+elevator\b/i },
-            { key: 'pizza-oven', label: 'Wood-fired pizza oven', title: 'Backyard pizza night, escalated.', pattern: /\b(?:wood[- ]fired|brick|built[- ]in)\s+pizza\s+oven\b/i },
-            { key: 'car-lift', label: 'Garage car lift', title: 'Your garage has its own mechanic bay.', pattern: /\b(?:\d[- ]post\s+)?(?:car|auto|vehicle|hydraulic)\s+lift\b/i },
-            { key: 'putting-green', label: 'Private putting green', title: 'Par-3 practice before coffee.', pattern: /\b(?:own|private|backyard|pitching\s+and)\s+putting\s+green\b/i },
-            { key: 'sauna', label: 'Private sauna', title: 'A backyard sweat session.', pattern: /\b(?:private|cedar|barrel|infrared|finnish)\s+sauna\b/i },
-            { key: 'tiki-bar', label: 'Backyard tiki bar', title: 'Island time in the backyard.', pattern: /\btiki\s+bar\b/i },
-            { key: 'root-cellar', label: 'Rock root cellar', title: 'Old-school cold storage.', pattern: /\b(?:rock\s+)?root\s+cellar\b/i },
-            { key: 'catwalk', label: 'Loft catwalk', title: 'An upstairs runway indoors.', pattern: /\bloft\s+catwalk\b/i },
-            { key: 'solarium', label: 'Solarium', title: 'A glass-wrapped sun retreat.', pattern: /\bsolarium\b|\bconservatory\b/i },
-            { key: 'studio', label: 'Creative / soundproof studio', title: 'Built for loud hobbies.', pattern: /\bdetached\s+art\s+studio\b|\bsoundproof(?:ed)?\s+(?:studio|room|spaces)\b|\brecording\s+studio\b/i },
-            { key: 'stained-glass', label: 'Custom stained glass', title: 'A window with a view of its own.', pattern: /\bstained[- ]glass\s+window\b/i },
-            { key: 'log-home', label: 'Timber log home', title: 'Full timber cabin energy.', pattern: /\blog\s+(?:home|cabin)\b/i },
-            { key: 'wine-cellar', label: 'Wine cellar', title: 'Downstairs bottle storage.', pattern: /\bwine\s+(?:cellar|cave|vault)\b/i },
-            { key: 'spiral-stair', label: 'Spiral staircase', title: 'The scenic route between floors.', pattern: /\bspiral\s+stair(?:case|way)\b/i },
-            { key: 'laundry-chute', label: 'Laundry chute', title: 'Gravity does the laundry.', pattern: /\blaundry\s+chute\b/i },
-            { key: 'theater', label: 'Dedicated theater room', title: 'Movie night gets its own room.', pattern: /\b(?:dedicated|exclusive|in-home)\s+theater(?:\s+room)?\b|\btheater\s+room\s+(?:complete|with|behind)\b/i },
-            { key: 'swim-spa', label: 'Swim spa / saltwater pool', title: 'Year-round lap swim at home.', pattern: /\b(?:built[- ]in|covered|oversized)\s+swim\s+spa\b|\bsaltwater\s+(?:in[- ]?ground\s+)?pool\b/i },
-            { key: 'private-dock', label: 'Private dock', title: 'Step off the yard onto the dock.', pattern: /\b(?:your|a|with|\+)\s+private\s+dock\b/i, note: 'Verify waterfront rights, dock permits, and shoreline rules.' },
-            { key: 'koi-pond', label: 'Koi pond', title: 'Comes with its own koi pond.', pattern: /\bkoi\s+pond\b/i },
-            { key: 'chicken-coop', label: 'Backyard chicken coop', title: 'Fresh eggs on the property.', pattern: /\bchicken\s+coop\b/i },
-        ];
-        const speculativeBase = /\b(?:could|potential|future|build|imagine|envision|room for|space for)\b[^.!?]{0,65}$/i;
-        const speculativePrivate = /\b(?:could|potential|future|build|imagine|envision|ideal for|room for|space for|double as|add a|transform|possibilities|opportunities|perfect for a|turn\b[^.!?]{0,20}\binto|ready for|wired for|support|near|close to|minutes away|steps away|community|clubhouse|lodge|hoa|neighborhood amenities)\b[^.!?]{0,135}$/i;
-        for (const rule of rules) {
-            if (rule.islandOnly && property.city !== 'Hat Island' && !/\bon private Hat Island\b/i.test(description)) continue;
-            const match = rule.pattern.exec(description);
-            if (!match) continue;
-            const guard = rule.allowCommunity ? speculativeBase : speculativePrivate;
-            const lookback = rule.allowCommunity ? 90 : 140;
-            if (guard.test(description.slice(Math.max(0, match.index - lookback), match.index))) continue;
-            // Quote the sentence containing the actual clue, with enough local
-            // context for inspection. Trim long marketing sentences on both ends.
-            const before = description.slice(0, match.index);
-            const sentenceStart = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '));
-            let start = Math.max(sentenceStart < 0 ? 0 : sentenceStart + 2, match.index - 90);
-            if (start > 0 && start !== sentenceStart + 2) {
-                const wordStart = description.indexOf(' ', start);
-                if (wordStart >= 0 && wordStart < match.index) start = wordStart + 1;
-            }
-            const after = description.slice(match.index + match[0].length);
-            const stop = after.search(/[.!?](?:\s|$)/);
-            let end = Math.min(description.length, match.index + match[0].length + (stop < 0 ? after.length : stop + 1), match.index + match[0].length + 180);
-            if (end < description.length && !/[.!?]$/.test(description.slice(0, end))) {
-                const wordEnd = description.lastIndexOf(' ', end);
-                if (wordEnd > match.index + match[0].length) end = wordEnd;
-            }
-            return { key: rule.key, label: rule.label, title: rule.title, note: rule.note || '', evidence: description.slice(start, end).trim(), leadingTrim: start > 0 && start !== sentenceStart + 2, trailingTrim: end < description.length && !/[.!?]$/.test(description.slice(0, end)) };
-        }
-        return null;
-    }
-
     function selectOddFinds(properties) {
-        const counts = new Map();
-        const finds = [];
-        for (const property of properties) {
-            const cached = oddFindsCache.get(property.id);
-            const feature = cached && cached.description === property.description && cached.city === property.city
-                ? cached.feature : classifyOddFind(property);
-            if (!cached || cached.description !== property.description || cached.city !== property.city) oddFindsCache.set(property.id, { description: property.description, city: property.city, feature });
-            if (!feature || (counts.get(feature.key) || 0) >= 3) continue;
-            counts.set(feature.key, (counts.get(feature.key) || 0) + 1);
-            finds.push({ property, feature });
-        }
-        return finds;
-    }
-
-    function rotateOddFindsForMonth(finds, { date = new Date(), limit = 12 } = {}) {
-        const year = date.getFullYear();
-        const month = date.getMonth();
-        const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
-        const monthLabel = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        if (!Array.isArray(finds) || finds.length === 0 || limit <= 0 || finds.length <= limit) {
-            return { items: Array.isArray(finds) ? finds.slice() : [], total: Array.isArray(finds) ? finds.length : 0, rotated: false, monthLabel, monthKey };
-        }
-        const byKey = new Map();
-        for (const item of finds) {
-            const list = byKey.get(item.feature.key) || [];
-            list.push(item);
-            byKey.set(item.feature.key, list);
-        }
-        const sortedKeys = Array.from(byKey.keys()).sort();
-        for (const key of sortedKeys) {
-            byKey.get(key).sort((a, b) => String(a.property.id).localeCompare(String(b.property.id)));
-        }
-        const interleaved = [];
-        let round = 0;
-        while (interleaved.length < finds.length) {
-            let added = false;
-            for (const key of sortedKeys) {
-                const list = byKey.get(key);
-                if (round < list.length) {
-                    interleaved.push(list[round]);
-                    added = true;
-                }
-            }
-            if (!added) break;
-            round += 1;
-        }
-        const monthIndex = year * 12 + month;
-        const offset = (monthIndex * limit) % interleaved.length;
-        const selectedIds = new Set();
-        for (let i = 0; i < limit; i++) {
-            selectedIds.add(interleaved[(offset + i) % interleaved.length].property.id);
-        }
-        const items = finds.filter(item => selectedIds.has(item.property.id));
-        return { items, total: finds.length, rotated: true, monthLabel, monthKey };
+        return DOMAIN.selectOddFinds(properties, oddFindsCache);
     }
 
     function renderOddFinds() {
@@ -4769,14 +4231,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     // Instant Client-Side CSV Export (Works 100% on GitHub Pages & Localhost)
     // -------------------------------------------------------------------------
-    function sanitizeCsvText(val) {
-        let s = String(val ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ');
-        if (/^[=+\-@\t\r]/.test(s)) {
-            s = `'${s}`;
-        }
-        return `"${s}"`;
-    }
-
     function validateBackup(data) {
         const record = value => value && typeof value === 'object' && !Array.isArray(value);
         if (data?.format !== 'whs-research-v1' || !record(data.homes) || !Array.isArray(data.searches)) throw Error();
@@ -4801,14 +4255,55 @@ document.addEventListener('DOMContentLoaded', () => {
         return { homes: data.homes, searches };
     }
 
+    function buildResearchBackupPayload(readSearches) {
+        const homes = {};
+        for (const [id, values] of Object.entries(getUserDataRegistry())) {
+            if (values && typeof values === 'object' && !Array.isArray(values)) {
+                homes[id] = { ...values };
+            }
+        }
+        if (API_WRITES_ENABLED) {
+            for (const p of allProperties) {
+                const hasServerResearch = p.favorite === true || (p.rating || 0) > 0 || Boolean(p.user_notes);
+                if (hasServerResearch || homes[p.id]) {
+                    homes[p.id] = {
+                        ...homes[p.id],
+                        favorite: !!p.favorite,
+                        rating: p.rating || 0,
+                        user_notes: p.user_notes || ''
+                    };
+                }
+            }
+        }
+        const data = { format: 'whs-research-v1', homes, searches: readSearches() };
+        validateBackup(data);
+        return data;
+    }
+
+    function mergeRestoredHomes(existingRegistry, incomingHomes, serverBacked) {
+        const browserOnlyFields = ['stage', 'hidden', 'internet'];
+        const merged = { ...existingRegistry };
+        for (const [id, values] of Object.entries(incomingHomes)) {
+            if (!serverBacked) {
+                merged[id] = { ...merged[id], ...values };
+                continue;
+            }
+            const localPatch = {};
+            for (const key of browserOnlyFields) {
+                if (Object.prototype.hasOwnProperty.call(values, key)) localPatch[key] = values[key];
+            }
+            if (Object.keys(localPatch).length) merged[id] = { ...merged[id], ...localPatch };
+        }
+        return merged;
+    }
+
     function setupResearchBackup() {
         const input = document.getElementById('backup-file');
         const message = document.getElementById('backup-message');
         const readSearches = () => JSON.parse(localStorage.getItem(STORAGE_PRESETS_KEY) || '[]');
         document.getElementById('save-backup').addEventListener('click', () => {
             try {
-                const data = { format: 'whs-research-v1', homes: getUserDataRegistry(), searches: readSearches() };
-                validateBackup(data);
+                const data = buildResearchBackupPayload(readSearches);
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
                 link.download = `washington-research-${new Date().toISOString().slice(0, 10)}.json`;
@@ -4823,7 +4318,7 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('change', async () => {
             const file = input.files[0];
             input.value = '';
-            if (!file || API_WRITES_ENABLED) return;
+            if (!file) return;
             let backup;
             try {
                 if (file.size > 16 * 1024 * 1024) throw Error();
@@ -4833,13 +4328,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             const entries = Object.entries(backup.homes);
-            const merged = { ...getUserDataRegistry() };
-            const overlap = entries.filter(([id]) => merged[id]).length;
-            if (!confirm(`Merge research for ${entries.length} homes and ${backup.searches.length} saved searches? Incoming fields take priority for ${overlap} existing homes. Other research stays intact. The page will reload.`)) {
+            const existing = getUserDataRegistry();
+            const overlap = entries.filter(([id]) => existing[id]).length;
+            const scopeNotice = API_WRITES_ENABLED
+                ? `Merge browser-local progress, address checks, hidden homes (${entries.length} homes) and ${backup.searches.length} saved searches? Favorites, ratings, and notes stored on the local server remain unchanged. The page will reload.`
+                : `Merge research for ${entries.length} homes and ${backup.searches.length} saved searches? Incoming fields take priority for ${overlap} existing homes. Other research stays intact. The page will reload.`;
+            if (!confirm(scopeNotice)) {
                 message.textContent = 'Restore cancelled.';
                 return;
             }
-            for (const [id, values] of entries) merged[id] = { ...merged[id], ...values };
+            const merged = mergeRestoredHomes(existing, backup.homes, API_WRITES_ENABLED);
             try {
                 const raw = localStorage.getItem(STORAGE_PRESETS_KEY);
                 const searches = readSearches();
@@ -5262,11 +4760,28 @@ document.addEventListener('DOMContentLoaded', () => {
             filterState.change = changeFilter.value;
             applyFilters();
         });
+        let monthlyRafId = null;
+        const applyMonthlyLimit = () => {
+            if (monthlyRafId !== null) {
+                cancelAnimationFrame(monthlyRafId);
+                monthlyRafId = null;
+            }
+            filterState.maxMonthly = Math.max(0, Math.min(99999, Math.floor(monthlyLimit.valueAsNumber || 0)));
+            applyFilters(true, true);
+        };
         monthlyLimit.addEventListener('input', () => {
             filterState.maxMonthly = Math.max(0, Math.min(99999, Math.floor(monthlyLimit.valueAsNumber || 0)));
-            applyFilters();
+            if (monthlyRafId === null) {
+                monthlyRafId = requestAnimationFrame(() => {
+                    monthlyRafId = null;
+                    applyFilters(true, true);
+                });
+            }
         });
-        monthlyLimit.addEventListener('change', () => { monthlyLimit.value = filterState.maxMonthly || ''; });
+        monthlyLimit.addEventListener('change', () => {
+            applyMonthlyLimit();
+            monthlyLimit.value = filterState.maxMonthly || '';
+        });
         if (hoaSlider) {
             hoaSlider.addEventListener('input', () => {
                 const val = parseInt(hoaSlider.value, 10);
@@ -5838,14 +5353,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -------------------------------------------------------------------------
-    // Global API Expose for popups & matrix
-    // -------------------------------------------------------------------------
-    window.HouseFinderApp = {
-        openDrawerById: (id) => openPropertyDrawer(id),
-        openLightboxById: (id) => openPhotoLightbox(id)
-    };
-
-    // -------------------------------------------------------------------------
     // Initial Boot
     // -------------------------------------------------------------------------
     try {
@@ -5925,19 +5432,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 property._hidden = data?.hidden === true;
                 if (selected) drawerHideHome.textContent = property._hidden ? 'Restore home' : 'Hide home';
                 if (!data) return;
-                if (typeof data.favorite === 'boolean' && property.favorite !== data.favorite) {
-                    property.favorite = data.favorite;
-                    if (selected) updateDrawerFavorite(property);
-                }
-                if (Number.isInteger(data.rating) && data.rating >= 0 && data.rating <= 5 && property.rating !== data.rating) {
-                    property.rating = data.rating;
-                    if (selected) {
-                        updateDrawerStarPicker(property.rating);
-                        updateDrawerScore(property);
+                if (!API_WRITES_ENABLED) {
+                    if (typeof data.favorite === 'boolean' && property.favorite !== data.favorite) {
+                        property.favorite = data.favorite;
+                        if (selected) updateDrawerFavorite(property);
                     }
+                    if (Number.isInteger(data.rating) && data.rating >= 0 && data.rating <= 5 && property.rating !== data.rating) {
+                        property.rating = data.rating;
+                        if (selected) {
+                            updateDrawerStarPicker(property.rating);
+                            updateDrawerScore(property);
+                        }
+                    }
+                    if (typeof data.user_notes === 'string') property.user_notes = data.user_notes;
+                    delete property._searchCorpus;
                 }
-                if (typeof data.user_notes === 'string') property.user_notes = data.user_notes;
-                delete property._searchCorpus;
             });
             Internet.markDirty();
             renderRecentHomes();

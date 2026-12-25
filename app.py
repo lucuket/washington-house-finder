@@ -23,6 +23,7 @@ import os
 import re
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -31,10 +32,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from analytics import ListingFilter, apply_filters, compute_stats, listings_to_csv, sort_listings
-from build_data_js import publish_bundles, render_data_js
+from build_data_js import render_data_js
 from compact_data import COMPACT_FILE, render_compact_json
 from datastore import (
-    BASE_DIR, DATA_JS_FILE, INDEX_FILE, PropertyStore, publishable_listings,
+    BASE_DIR, DATA_JS_FILE, INDEX_FILE, PROPERTIES_FILE, SNAPSHOT_FILE,
+    PropertyStore, publishable_listings,
 )
 from models import (
     FavoriteToggle,
@@ -44,6 +46,7 @@ from models import (
     SearchCriteria,
 )
 from scraper_service import ScrapeError, run_live_scraper_detailed, scraping_authorized
+from snapshot_sync import EVENTS_FILE, PREVIOUS_PRICES_FILE, publish_merged_refresh
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("washington-home-search")
@@ -66,6 +69,7 @@ STATIC_FILES: Dict[str, tuple] = {
     "/theme.css": ("theme.css", "text/css"),
     "/styles.css": ("styles.css", "text/css"),
     "/previous-prices.js": ("previous-prices.js", "application/javascript"),
+    "/domain.js": ("domain.js", "application/javascript"),
     "/internet.js": ("internet.js", "application/javascript"),
     "/data/listing_events.json": ("data/listing_events.json", "application/json"),
     "/app.js": ("app.js", "application/javascript"),
@@ -173,6 +177,31 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+def _accepts_gzip(header: Optional[str]) -> bool:
+    if not header:
+        return False
+    for part in header.split(","):
+        token = part.split(";", 1)[0].strip().lower()
+        if token == "gzip" and not re.search(r";\s*q=0(?:\.0*)?\s*(?:;|$)", part, re.I):
+            return True
+    return False
+
+
+class _NegotiatedGZipMiddleware(GZipMiddleware):
+    """Honor RFC 9110 ``gzip;q=0`` opt-outs before Starlette compresses."""
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            accept_enc = next(
+                (v.decode("latin-1") for k, v in scope.get("headers", []) if k.lower() == b"accept-encoding"),
+                "",
+            )
+            if not _accepts_gzip(accept_enc):
+                await self.app(scope, receive, send)
+                return
+        await super().__call__(scope, receive, send)
+
+
 # The UI is served same-origin, so CORS only needs to admit other local ports
 # (e.g. a static preview server) - never arbitrary websites.
 app.add_middleware(
@@ -181,7 +210,16 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type"],
 )
-app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
+app.add_middleware(_NegotiatedGZipMiddleware, minimum_size=1024, compresslevel=4)
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    return response
 
 
 # -----------------------------------------------------------------------------
@@ -261,11 +299,7 @@ def _etag_matches(header: Optional[str], etag: str) -> bool:
 def listing_payload_response(request: Request, *, kind: str = "json", compact: Optional[bool] = None):
     if compact is not None:
         kind = "compact" if compact else "json"
-    accepts_gzip = any(
-        part.split(";", 1)[0].strip().lower() == "gzip"
-        and not re.search(r";\s*q=0(?:\.0*)?\s*(?:;|$)", part, re.I)
-        for part in request.headers.get("accept-encoding", "").split(",")
-    )
+    accepts_gzip = _accepts_gzip(request.headers.get("accept-encoding"))
     cache = _payload_caches[kind]
     is_data_js = kind == "data_js"
     media_type = "application/javascript" if is_data_js else "application/json"
@@ -400,23 +434,33 @@ def export_properties_csv(filters: ListingFilter = Depends(listing_filters),
 # -----------------------------------------------------------------------------
 
 async def run_scraper_job(criteria: Dict[str, Any]) -> None:
-    """Collect listings, merge them into the store, and report progress."""
+    """Collect listings, validate, merge, and synchronize published artifacts."""
     try:
         result = await run_live_scraper_detailed(
             criteria=criteria, log_callback=scrape_job.log, progress_callback=scrape_job.progress)
         collected = result.listings
-        merged = await asyncio.to_thread(store.merge, collected, inactive_listings=result.inactive_listings)
+        is_repo_target = Path(store.properties_file).resolve() == Path(PROPERTIES_FILE).resolve()
+        try:
+            merged = await asyncio.to_thread(
+                lambda: publish_merged_refresh(
+                    store,
+                    collected,
+                    inactive_listings=result.inactive_listings,
+                    data_js_file=DATA_JS_FILE,
+                    compact_file=COMPACT_FILE,
+                    snapshot_file=SNAPSHOT_FILE if is_repo_target else None,
+                    index_file=INDEX_FILE if is_repo_target else None,
+                    events_file=EVENTS_FILE if is_repo_target else None,
+                    previous_prices_file=PREVIOUS_PRICES_FILE if is_repo_target else None,
+                    refresh_coverage=is_repo_target,
+                )
+            )
+        except Exception as exc:
+            logger.exception("Failed to publish refreshed listings")
+            scrape_job.log(f"Error publishing refreshed listings: {exc}")
+            scrape_job.finish(f"Scraper error: could not publish refreshed listings: {exc}")
+            return
         if merged and merged.total:
-            try:
-                await asyncio.to_thread(
-                    lambda: publish_bundles(
-                        publishable_listings(store.all()),
-                        data_js_file=DATA_JS_FILE, compact_file=COMPACT_FILE))
-            except Exception as exc:
-                logger.exception("Failed to rebuild listing bundles after refresh")
-                scrape_job.log(f"Error rebuilding listing bundles: {exc}")
-                scrape_job.finish(f"Scraper error: could not rebuild listing bundles: {exc}")
-                return
             scrape_job.log(f"Merged {merged.total} listings ({merged.added} new, "
                            f"{merged.updated} updated, {merged.removed} removed). Total saved: {len(store)}")
         scrape_job.finish(f"Scan complete! {len(collected)} properties processed.", len(collected))

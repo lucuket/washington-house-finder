@@ -151,6 +151,59 @@ def test_update_unknown_id_returns_none(make_store):
     assert make_store([make_listing()]).update_user("nope", rating=1) is None
 
 
+def test_stable_listing_id_is_price_independent():
+    assert stable_listing_id("100 Main St", "Spokane", 350000) == stable_listing_id("100 Main St", "Spokane", 425000)
+    assert stable_listing_id("100  Main St ", "spokane") == stable_listing_id("100 Main St", "Spokane")
+
+
+def test_merge_matches_changed_url_by_unique_source_property_id_without_duplicates(make_store):
+    existing = [
+        make_listing(id="prop_old_1", url="https://x/old-1", source_property_id="SRC-1",
+                     address="100 Main St", city="Spokane", price=400000),
+        make_listing(id="prop_old_2", url="https://x/old-2", source_property_id="SRC-2",
+                     address="200 Oak Ave", city="Spokane", price=450000),
+    ]
+    store = make_store(existing)
+    store.update_user("prop_old_1", rating=5, favorite=True, user_notes="keep after url change")
+
+    result = store.merge([
+        make_listing(id="", url="https://x/new-1", source_property_id="SRC-1",
+                     address="100 Main St", city="Spokane", price=395000),
+        make_listing(id="", url="https://x/new-2", source_property_id="SRC-2",
+                     address="200 Oak Ave", city="Spokane", price=450000),
+    ])
+    assert (result.added, result.updated, result.removed) == (0, 2, 0)
+    assert len(store) == 2
+    ids = [p["id"] for p in store.all()]
+    assert ids == ["prop_old_1", "prop_old_2"]
+    kept = store.get("prop_old_1")
+    assert kept["url"] == "https://x/new-1" and kept["price"] == 395000
+    assert (kept["rating"], kept["favorite"], kept["user_notes"]) == (5, True, "keep after url change")
+
+
+def test_merge_disambiguates_colliding_new_listing_ids(make_store):
+    store = make_store([
+        make_listing(id="", address="100 Main St", city="Spokane", price=400000, url="https://x/a"),
+    ])
+    result = store.merge([
+        make_listing(id="", address="100 Main St", city="Spokane", price=420000, url="https://x/b"),
+    ])
+    assert result.added == 1
+    assert len(store) == 2
+    assert len({p["id"] for p in store.all()}) == 2
+
+
+def test_prepare_replace_does_not_write_until_commit(make_store):
+    store = make_store([make_listing(id="old", url="https://x/old")])
+    before = open(store.properties_file, "rb").read()
+    candidate, result = store.prepare_replace([make_listing(id="new", url="https://x/new")])
+    assert result.total == 1 and [p["id"] for p in candidate] == ["new"]
+    assert open(store.properties_file, "rb").read() == before
+    assert store.get("old") is not None and store.get("new") is None
+    store.commit_listings(candidate)
+    assert store.get("new") is not None and store.get("old") is None
+
+
 def test_merge_preserves_ids_and_research_and_retains_absent(make_store):
     a = make_listing(id="prop_a", url="https://x/a", price=300000)
     b = make_listing(id="prop_b", url="https://x/b")

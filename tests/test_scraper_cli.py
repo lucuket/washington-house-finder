@@ -5,7 +5,7 @@ import json
 import re
 import shutil
 from collections import Counter
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 import build_data_js
@@ -51,7 +51,8 @@ def test_cli_snapshot_end_to_end_with_mocked_scraper(monkeypatch, tmp_path):
     every path the refresh touches is redirected there, so the real files
     must be byte-for-byte unchanged afterwards.
     """
-    today = date.today().isoformat()
+    today_date = datetime.now(timezone.utc).date()
+    today = today_date.isoformat()
     stamp = today.replace("-", "")
 
     real_files = {
@@ -160,7 +161,7 @@ def test_cli_snapshot_end_to_end_with_mocked_scraper(monkeypatch, tmp_path):
     assert f"data.js?v={stamp}" in html
     assert f"properties.compact.json?v={stamp}" in html
     assert app_js_token in html
-    assert f"Listing snapshot refreshed {date.today().strftime('%B')} {date.today().day}, {date.today().year}" in html
+    assert f"Listing snapshot refreshed {today_date.strftime('%B')} {today_date.day}, {today_date.year}" in html
 
     # Nothing in the real repository was written.
     assert {name: _digest(path) for name, path in real_files.items()} == digests_before

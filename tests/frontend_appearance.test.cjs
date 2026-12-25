@@ -17,21 +17,14 @@ function context(functions, globals) {
     return ctx;
 }
 
-test('the legacy appearance command toggles only the current page', () => {
-    const root = { dataset: { theme: 'light' } };
-    const ctx = context(['toggleTheme'], {
-        document: { documentElement: root, querySelector: () => null },
-    });
-    ctx.toggleTheme();
-    assert.equal(root.dataset.theme, 'dark');
-    ctx.toggleTheme();
-    assert.equal(root.dataset.theme, 'light');
-});
-
-test('light mode is the default regardless of system or saved preferences', () => {
+test('light mode is the only supported appearance with no dark-mode toggle or CSS', () => {
     const html = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+    const themeCss = readFileSync(join(__dirname, '..', 'theme.css'), 'utf8');
+    const stylesCss = readFileSync(join(__dirname, '..', 'styles.css'), 'utf8');
+    const tourCss = readFileSync(join(__dirname, '..', 'tour.css'), 'utf8');
     assert.match(html, /<html [^>]*data-theme="light"/);
-    assert.doesNotMatch(html + source, /btn-theme-toggle|wa_home_search_theme_v1|prefers-color-scheme/);
+    assert.doesNotMatch(html + source, /btn-theme-toggle|wa_home_search_theme_v1|prefers-color-scheme|toggleTheme/);
+    assert.doesNotMatch(themeCss + stylesCss + tourCss, /data-theme="dark"/);
 });
 
 test('static hosting never probes or advertises the scraper', async () => {

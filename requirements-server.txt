@@ -1,0 +1,4 @@
+# Minimal production dependencies for read-only / serving deployments (no scraper).
+fastapi==0.168.0
+uvicorn==0.56.0
+pydantic==2.14.4

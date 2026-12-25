@@ -94,9 +94,17 @@ def has_metric(listing: Dict[str, Any], field: str) -> bool:
     return value > 0
 
 
-def stable_listing_id(address: str, city: str, price: int) -> str:
-    """Deterministic ID for a listing that arrives without one."""
-    digest = hashlib.md5(f"{address}_{city}_{price}".encode(), usedforsecurity=False).hexdigest()
+def stable_listing_id(address: str, city: str, price: int = 0) -> str:
+    """Deterministic, price-independent ID for a listing that arrives without one.
+
+    ``price`` is retained as an optional parameter for backward compatibility
+    with callers, but is intentionally excluded from the hash so price changes
+    never fork a listing's identity.
+    """
+    _ = price
+    norm_addr = " ".join(str(address or "").strip().lower().split())
+    norm_city = " ".join(str(city or "").strip().lower().split())
+    digest = hashlib.md5(f"{norm_addr}_{norm_city}".encode(), usedforsecurity=False).hexdigest()
     return f"prop_{digest[:12]}"
 
 
@@ -423,77 +431,112 @@ class PropertyStore:
             target = (not current["favorite"]) if value is None else value
             return self.update_user(listing_id, favorite=target)
 
-    def merge(self, scraped: Iterable[Dict[str, Any]], *, inactive_listings=frozenset()) -> MergeResult:
-        """Merge freshly collected listings, matched by listing URL.
+    @staticmethod
+    def _unique_source_index(listings: Iterable[Dict[str, Any]]) -> Dict[str, int]:
+        """Map unambiguous ``source_property_id`` values to their list index."""
+        by_source: Dict[str, int] = {}
+        seen: set = set()
+        for idx, p in enumerate(listings):
+            src = str(p.get("source_property_id") or "")
+            if not src:
+                continue
+            if src in seen:
+                by_source.pop(src, None)
+            else:
+                seen.add(src)
+                by_source[src] = idx
+        return by_source
 
-        Matches keep their existing ID and personal research; new URLs are
-        appended. Unseen homes stay unless the source explicitly reports
-        their exact URL and listing ID as inactive. Persists
-        ``properties.json`` atomically.
-        """
+    @staticmethod
+    def _claim_unique_id(new: Dict[str, Any], claimed_ids: set) -> str:
+        """Assign a collision-free ID to a genuinely new listing."""
+        candidate = new["id"]
+        if candidate in claimed_ids:
+            candidate = stable_listing_id(f"{new['address']}|{new.get('url', '')}", new["city"])
+        suffix = 2
+        while candidate in claimed_ids:
+            candidate = stable_listing_id(
+                f"{new['address']}|{new.get('url', '')}|{suffix}", new["city"])
+            suffix += 1
+        claimed_ids.add(candidate)
+        return candidate
+
+    @staticmethod
+    def _assert_unique_ids(listings: List[Dict[str, Any]]) -> None:
+        seen: set = set()
+        for p in listings:
+            lid = p["id"]
+            if lid in seen:
+                raise ValueError(f"Duplicate listing ID detected before save: {lid}")
+            seen.add(lid)
+
+    def prepare_merge(self, scraped: Iterable[Dict[str, Any]], *,
+                      inactive_listings=frozenset()) -> tuple[List[Dict[str, Any]], MergeResult]:
+        """Build a merged listing candidate without touching disk."""
         result = MergeResult()
         with self._lock:
-            self._require_writable()
-            by_url = {p["url"]: i for i, p in enumerate(self._listings) if p["url"]}
             merged = list(self._listings)
-            refreshed = set()
+            by_url = {p["url"]: i for i, p in enumerate(merged) if p.get("url")}
+            by_source = self._unique_source_index(merged)
+            claimed_ids = {p["id"] for p in merged}
+            refreshed_indices: set = set()
+            seen_incoming_urls: set = set()
+
             for raw in scraped:
                 new = normalize_property(raw)
-                if not new["url"]:
-                    continue  # Cannot be matched or linked back to its source.
-                refreshed.add(new["url"])
-                pos = by_url.get(new["url"])
+                url = new.get("url") or ""
+                if not url or url in seen_incoming_urls:
+                    continue  # Cannot be matched/linked, or duplicate within batch.
+                seen_incoming_urls.add(url)
+
+                pos = by_url.get(url)
+                if pos is None:
+                    src = str(new.get("source_property_id") or "")
+                    candidate = by_source.get(src) if src else None
+                    if candidate is not None and candidate not in refreshed_indices:
+                        pos = candidate
+
                 if pos is not None:
                     old = merged[pos]
+                    old_url = old.get("url") or ""
+                    if old_url and old_url != url and by_url.get(old_url) == pos:
+                        del by_url[old_url]
+                    by_url[url] = pos
                     new["id"] = old["id"]
                     for field in USER_FIELDS:
                         new[field] = old[field]
                     merged[pos] = new
+                    refreshed_indices.add(pos)
                     result.updated += 1
                 else:
-                    by_url[new["url"]] = len(merged)
+                    new["id"] = self._claim_unique_id(new, claimed_ids)
+                    pos = len(merged)
+                    by_url[url] = pos
                     merged.append(self._with_user_state(new))
+                    refreshed_indices.add(pos)
                     result.added += 1
+
             if inactive_listings:
-                kept = [p for p in merged if p["url"] in refreshed or
-                        (p["url"], p.get("source_listing_id")) not in inactive_listings]
+                kept = [
+                    p for idx, p in enumerate(merged)
+                    if idx in refreshed_indices
+                    or (p["url"], p.get("source_listing_id")) not in inactive_listings
+                ]
                 if not kept and merged:
                     raise ValueError("Refusing to remove the entire inventory on a partial refresh")
                 result.removed = len(merged) - len(kept)
                 merged = kept
-            if result.total:
-                write_listings(merged, self.properties_file)
-                self._listings = merged
-                self._reindex()
-                self.version += 1
-        return result
 
-    def replace(self, scraped: Iterable[Dict[str, Any]]) -> ReplaceResult:
-        """Replace the dataset with ``scraped``, preserving identity/research.
+            self._assert_unique_ids(merged)
+            return merged, result
 
-        A scraped listing matched by URL (or, when its URL changed, by a
-        unique ``source_property_id``) keeps the previous listing's ``id``
-        and ``USER_FIELDS``. Duplicates by URL are dropped (first wins),
-        the result is sorted by ``(city, address, price, url)``, and
-        ``properties.json`` is persisted atomically.
-        """
+    def prepare_replace(self, scraped: Iterable[Dict[str, Any]]) -> tuple[List[Dict[str, Any]], ReplaceResult]:
+        """Build a replacement listing candidate without touching disk."""
         with self._lock:
-            self._require_writable()
             previous = list(self._listings)
             by_url = {p["url"]: p for p in previous if p.get("url")}
-            # Only a source_property_id held by exactly one previous listing
-            # can safely identify a listing whose URL changed.
-            by_source_id: Dict[str, Dict[str, Any]] = {}
-            seen_sources: set = set()
-            for p in previous:
-                src = str(p.get("source_property_id") or "")
-                if not src:
-                    continue
-                if src in seen_sources:
-                    by_source_id.pop(src, None)
-                else:
-                    seen_sources.add(src)
-                    by_source_id[src] = p
+            by_source_idx = self._unique_source_index(previous)
+            by_source_id = {src: previous[idx] for src, idx in by_source_idx.items()}
 
             result = ReplaceResult(previous_count=len(previous))
             replaced: List[Dict[str, Any]] = []
@@ -520,19 +563,53 @@ class PropertyStore:
                     result.previous_ids_preserved += 1
                     replaced.append(new)
                 else:
-                    if new["id"] in claimed_ids:
-                        new["id"] = stable_listing_id(
-                            f"{new['address']}|{url}", new["city"], new["price"])
-                    claimed_ids.add(new["id"])
+                    new["id"] = self._claim_unique_id(new, claimed_ids)
                     result.added += 1
                     replaced.append(self._with_user_state(new))
             if not replaced:
                 raise ValueError("Refusing to replace listings with an empty snapshot")
             replaced.sort(key=lambda p: (p.get("city", ""), p.get("address", ""),
                                          p.get("price", 0), p.get("url", "")))
+            self._assert_unique_ids(replaced)
             result.total = len(replaced)
-            write_listings(replaced, self.properties_file)
-            self._listings = replaced
+            return replaced, result
+
+    def commit_listings(self, listings: List[Dict[str, Any]]) -> None:
+        """Atomically persist a validated listing candidate and update memory."""
+        with self._lock:
+            self._require_writable()
+            self._assert_unique_ids(listings)
+            write_listings(listings, self.properties_file)
+            self._listings = list(listings)
             self._reindex()
             self.version += 1
+
+    def merge(self, scraped: Iterable[Dict[str, Any]], *, inactive_listings=frozenset()) -> MergeResult:
+        """Merge freshly collected listings, matched by URL or unique source_property_id.
+
+        Matches keep their existing ID and personal research; new URLs are
+        appended. Unseen homes stay unless the source explicitly reports
+        their exact URL and listing ID as inactive. Persists
+        ``properties.json`` atomically.
+        """
+        with self._lock:
+            self._require_writable()
+            merged, result = self.prepare_merge(scraped, inactive_listings=inactive_listings)
+            if result.total:
+                self.commit_listings(merged)
+        return result
+
+    def replace(self, scraped: Iterable[Dict[str, Any]]) -> ReplaceResult:
+        """Replace the dataset with ``scraped``, preserving identity/research.
+
+        A scraped listing matched by URL (or, when its URL changed, by a
+        unique ``source_property_id``) keeps the previous listing's ``id``
+        and ``USER_FIELDS``. Duplicates by URL are dropped (first wins),
+        the result is sorted by ``(city, address, price, url)``, and
+        ``properties.json`` is persisted atomically.
+        """
+        with self._lock:
+            self._require_writable()
+            replaced, result = self.prepare_replace(scraped)
+            self.commit_listings(replaced)
             return result

@@ -16,11 +16,19 @@ from datastore import BASE_DIR, INDEX_FILE, PROPERTIES_FILE, SNAPSHOT_FILE, Prop
 from models import SearchCriteria
 from scraper_service import (SNAPSHOT_PRICE_MAX, SNAPSHOT_PRICE_MIN, SNAPSHOT_RESULT_LIMIT,
                              SOURCE_LABEL, ScrapeResult, run_live_scraper_detailed)
-from snapshot_sync import build_snapshot_metadata, sync_index_snapshot, write_listing_snapshot
+from snapshot_sync import (
+    EVENTS_FILE as _EVENTS_FILE,
+    PREVIOUS_PRICES_FILE as _PREVIOUS_PRICES_FILE,
+    build_snapshot_metadata,
+    record_changes,
+    sync_index_snapshot,
+    write_listing_snapshot,
+    write_previous_prices,
+)
 from validate_data import check_dataset, check_repository
 
-EVENTS_FILE = Path(BASE_DIR) / "data" / "listing_events.json"
-PREVIOUS_PRICES_FILE = Path(BASE_DIR) / "previous-prices.js"
+EVENTS_FILE = Path(_EVENTS_FILE)
+PREVIOUS_PRICES_FILE = Path(_PREVIOUS_PRICES_FILE)
 ISOLATED_STATE_FILE = Path(BASE_DIR) / "qa-artifacts" / "isolated-state.json"
 MIN_MARKET_DROP_BASELINE = 25
 
@@ -99,34 +107,6 @@ def check_result(result, baseline, full):
         raise StopRefresh("Empty refresh, keeping prior data")
 
 
-def record_changes(before, after, day, full, history, inactive_listings=frozenset()):
-    old = {p["id"]: p for p in before}
-    new = {p["id"]: p for p in after}
-    for key, p in new.items():
-        prev = old.get(key)
-        if not prev:
-            kind = "returned" if key in history else "added"
-        elif p.get("source_listing_id") and prev.get("source_listing_id") and (
-                prev["source_listing_id"] != p["source_listing_id"]):
-            kind = "listing ID changed"
-        elif p["price"] != prev["price"]:
-            kind = "price changed"
-        else:
-            continue
-        events = history.setdefault(key, [])
-        if prev and not events:
-            events.append([prev["last_observed"], "observed", prev["price"]])
-        events.append([day, kind, p["price"]])
-    for key in old.keys() - new.keys():
-        p = old[key]
-        inactive = (p.get("url"), p.get("source_listing_id")) in inactive_listings
-        if full or inactive:
-            kind = "reported inactive" if inactive else "absent from full snapshot"
-            history.setdefault(key, [[p["last_observed"], "observed", p["price"]]]).append(
-                [day, kind, None])
-    return history
-
-
 def reconcile(result, before, day, full):
     incoming = [dict(p, last_observed=day) for p in result.listings]
     if not full:
@@ -150,8 +130,8 @@ def stage(result, before, meta, day, full, fiber_map=None):
         ISOLATED_STATE_FILE.unlink()
     store = PropertyStore(user_state_file=str(ISOLATED_STATE_FILE))
     store.load()
-    changes = store.replace(incoming)
-    homes = publishable_listings(store.all())
+    candidate, changes = store.prepare_replace(incoming)
+    homes = publishable_listings(candidate)
     if changes.previous_ids_preserved < len(before_copy)*.80 or len(homes) > len(before_copy)*1.30:
         raise StopRefresh("Large inventory or ID change")
     errors, _ = check_dataset(homes)
@@ -162,6 +142,7 @@ def stage(result, before, meta, day, full, fiber_map=None):
             return metric not in p["unknown_fields"] and (metric not in ("latitude", "photos") or bool(p[metric]))
         if sum(map(present, homes)) < .80 * sum(map(present, before_copy)):
             raise StopRefresh(f"Unexpected loss of {metric}")
+    store.commit_listings(candidate)
     previous_full = meta.get("last_full_date", meta["snapshot_date"])
     snapshot = build_snapshot_metadata(
         homes, snapshot_date=day, source=f"{SOURCE_LABEL} {result.source_version}".rstrip(),
@@ -174,15 +155,13 @@ def stage(result, before, meta, day, full, fiber_map=None):
     if not full:
         snapshot["note"] = "Changed active listings merged. Unseen homes retained until the next full snapshot."
     write_listing_snapshot(snapshot)
-    sync_index_snapshot(snapshot_date=day, market_count=len(baseline),
-                        price_min=SNAPSHOT_PRICE_MIN, price_max=SNAPSHOT_PRICE_MAX)
     history = record_changes(before_copy, homes, day, full, load(EVENTS_FILE), result.inactive_listings)
     atomic_write_text(str(EVENTS_FILE), json.dumps(history, sort_keys=True, separators=(",", ":")) + "\n")
     # Git retains the previous complete listing bundle. Every client compares the same two publications.
-    previous = {"date": meta["snapshot_date"], "prices": {p["id"]: p["price"] for p in before_copy}}
-    atomic_write_text(str(PREVIOUS_PRICES_FILE), "window.WHS_PREVIOUS = " + json.dumps(previous, separators=(",", ":")) + ";\n")
-    html = Path(INDEX_FILE).read_text(encoding="utf-8")
-    atomic_write_text(INDEX_FILE, re.sub(r"previous-prices\.js\?v=\d+", "previous-prices.js?v=" + day.replace("-", ""), html))
+    write_previous_prices(before_copy, meta["snapshot_date"], path=str(PREVIOUS_PRICES_FILE))
+    sync_index_snapshot(snapshot_date=day, market_count=len(baseline),
+                        price_min=SNAPSHOT_PRICE_MIN, price_max=SNAPSHOT_PRICE_MAX,
+                        update_previous_prices=True)
     publish_bundles(homes)
     refresh(fiber_map)
     errors, _ = check_repository(homes)

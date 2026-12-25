@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { performance } = require('node:perf_hooks');
 const vm = require('node:vm');
+const domain = require('../domain.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 function fn(name) {
     const functions = [...source.matchAll(/^    (?:async )?function (\w+)\(/gm)];
@@ -13,14 +14,14 @@ function fn(name) {
     return source.slice(start, source.indexOf('\n    }', start) + 6);
 }
 function context(names, values = {}) {
-    const ctx = vm.createContext({ Promise, Map, Set, performance, URLSearchParams, ...values });
-    vm.runInContext(names.map(fn).join('\n'), ctx);
+    const ctx = vm.createContext({ ...domain, DOMAIN: domain, Promise, Map, Set, performance, URLSearchParams, ...values });
+    const appNames = names.filter(name => !Object.prototype.hasOwnProperty.call(domain, name));
+    if (appNames.length) vm.runInContext(appNames.map(fn).join('\n'), ctx);
     return ctx;
 }
 
 test('older, carried-forward and undated prices prompt verification', () => {
-    const { observationLabel } = context(['observationLabel']);
-    const label = p => observationLabel(p, '2026-12-17');
+    const label = p => domain.observationLabel(p, '2026-12-17');
     assert.equal(label({ snapshot_date: '2026-12-11' }), 'Seen 2026-12-11');
     assert.equal(label({ snapshot_date: '2026-12-10' }), 'Seen 2026-12-10 · Verify listing');
     assert.equal(label({ snapshot_date: '2026-12-17', last_observed: '2026-12-16' }), 'Seen 2026-12-16 · Verify listing');
@@ -32,7 +33,7 @@ test('older, carried-forward and undated prices prompt verification', () => {
 
 function filterStateContext() {
     const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
-    const ctx = context(['validBoundary', 'projectedY', 'insideBoundary', 'finiteNumberOrNull', 'normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {
+    const ctx = context(['normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {
         applyFilters() { ctx.syncStateToUrl(); },
         window: { location: { hash: '', pathname: '/' } }, activeView: 'grid',
         allProperties: [{ _cityLower: 'everett' }],
@@ -177,15 +178,13 @@ test('unavailable storage preserves research for the session and reports the fai
 });
 
 test('mortgage calculations handle zero interest, all cash and invalid stored assumptions', () => {
-    const ctx = context(['sanitizeMortgageAssumptions', 'calculateEstimatedMonthly'], {
-        mortgageAssumptions: { downPct: 20, rate: 6, termYears: 30, taxRate: 1, insurance: 1200 }
-    });
-    assert.equal(ctx.calculateEstimatedMonthly(375000).pi, 1799);
-    ctx.mortgageAssumptions.rate = 0;
-    assert.equal(ctx.calculateEstimatedMonthly(375000).pi, 833);
-    assert.equal(ctx.calculateEstimatedMonthly(375000, 0, 100).pi, 0);
-    assert.equal(ctx.calculateEstimatedMonthly(0).total, 100);
-    const bounded = ctx.sanitizeMortgageAssumptions({ downPct: 120, rate: -5, taxRate: Infinity, insurance: -20, termYears: 0 });
+    const assumptions = { downPct: 20, rate: 6, termYears: 30, taxRate: 1, insurance: 1200 };
+    assert.equal(domain.calculateEstimatedMonthly(375000, 0, null, assumptions).pi, 1799);
+    assumptions.rate = 0;
+    assert.equal(domain.calculateEstimatedMonthly(375000, 0, null, assumptions).pi, 833);
+    assert.equal(domain.calculateEstimatedMonthly(375000, 0, 100, assumptions).pi, 0);
+    assert.equal(domain.calculateEstimatedMonthly(0, 0, null, assumptions).total, 100);
+    const bounded = domain.sanitizeMortgageAssumptions({ downPct: 120, rate: -5, taxRate: Infinity, insurance: -20, termYears: 0 });
     assert.equal(bounded.downPct, 100); assert.equal(bounded.rate, 0);
     assert.equal(bounded.taxRate, 1.02); assert.equal(bounded.termYears, 30);
     assert.equal(bounded.insurance, 0);
@@ -355,11 +354,10 @@ test('property drawer distinguishes unavailable, equal and signed city median ga
 });
 
 test('market benchmark labels distinguish above, below, equal and unavailable', () => {
-    const ctx = context(['benchmarkLabel']);
-    assert.match(ctx.benchmarkLabel({ hasBenchmark: true, ppsqftPct: -12 }), /12% above/);
-    assert.match(ctx.benchmarkLabel({ hasBenchmark: true, ppsqftPct: 12 }), /12% below/);
-    assert.equal(ctx.benchmarkLabel({ hasBenchmark: true, ppsqftPct: 0 }), 'At median');
-    assert.equal(ctx.benchmarkLabel({ hasBenchmark: false }), 'Benchmark unavailable');
+    assert.match(domain.benchmarkLabel({ hasBenchmark: true, ppsqftPct: -12 }), /12% above/);
+    assert.match(domain.benchmarkLabel({ hasBenchmark: true, ppsqftPct: 12 }), /12% below/);
+    assert.equal(domain.benchmarkLabel({ hasBenchmark: true, ppsqftPct: 0 }), 'At median');
+    assert.equal(domain.benchmarkLabel({ hasBenchmark: false }), 'Benchmark unavailable');
 });
 
 test('clearing comparison updates retained checkboxes on every listing surface', () => {
@@ -376,12 +374,11 @@ test('clearing comparison updates retained checkboxes on every listing surface',
 });
 
 test('photo thumbnails resize the CDN filename instead of relying on ignored query parameters', () => {
-    const ctx = context(['thumbUrl']);
-    assert.equal(ctx.thumbUrl('https://ap.rdcpix.com/abcod-w480_h360_x2.webp?w=600&q=75', 160),
+    assert.equal(domain.thumbUrl('https://ap.rdcpix.com/abcod-w480_h360_x2.webp?w=600&q=75', 160),
         'https://ap.rdcpix.com/abcod-w160_h120_x1.webp?w=160&q=75');
-    assert.equal(ctx.thumbUrl('https://nh.rdcpix.com/abcod-w480_h360_x2.webp?w=1080&q=75', 600),
+    assert.equal(domain.thumbUrl('https://nh.rdcpix.com/abcod-w480_h360_x2.webp?w=1080&q=75', 600),
         'https://nh.rdcpix.com/abcod-w600_h450_x1.webp?w=600&q=75');
-    assert.equal(ctx.thumbUrl('https://other.example/photo.jpg', 160), 'https://other.example/photo.jpg');
+    assert.equal(domain.thumbUrl('https://other.example/photo.jpg', 160), 'https://other.example/photo.jpg');
 });
 
 test('drawer navigation follows the current sort after a rating moves the selected home', () => {
@@ -649,4 +646,59 @@ test('selectListingPhoto preloads at card width and updates drawer thumbnail ari
     assert.equal(t1.attrs['aria-pressed'], 'true');
     assert.equal(t1.scrolled, 'auto');
     assert.deepEqual(preloads[1], { idx: 1, width: undefined });
+});
+
+test('failed server saves remain tracked in pending sync and clear once synced', async () => {
+    const store = new Map();
+    const storage = {
+        getItem: k => store.has(k) ? store.get(k) : null,
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: k => store.delete(k)
+    };
+    let shouldFail = true;
+    const ctx = context(['getPendingSyncRegistry', 'setPendingSyncRegistry', 'recordPendingSync', 'clearPendingSync', 'queueUserUpdate'], {
+        STORAGE_PENDING_SYNC_KEY: 'pending',
+        localStorage: storage,
+        API_WRITES_ENABLED: true,
+        apiSaveQueues: new Map(),
+        AbortSignal,
+        showToast() {},
+        fetch: async () => ({ ok: !shouldFail, status: shouldFail ? 500 : 200 })
+    });
+    assert.equal(await ctx.queueUserUpdate('prop_a', { rating: 4, user_notes: 'keep me' }), false);
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.getPendingSyncRegistry())), { prop_a: { rating: 4, user_notes: 'keep me' } });
+    shouldFail = false;
+    assert.equal(await ctx.queueUserUpdate('prop_a', { rating: 4, user_notes: 'keep me' }), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.getPendingSyncRegistry())), {});
+});
+
+test('writable-mode backup includes server research while restore preserves server authority', () => {
+    const ctx = context(['validateBackup', 'buildResearchBackupPayload', 'mergeRestoredHomes'], {
+        API_WRITES_ENABLED: true,
+        validStage: s => ['', 'Interested', 'Toured'].includes(s),
+        Internet: { valid: v => v === null || typeof v === 'object' },
+        normalizeFilterState: s => s,
+        getUserDataRegistry: () => ({ prop_a: { stage: 'Interested', hidden: false } }),
+        allProperties: [{ id: 'prop_a', favorite: true, rating: 5, user_notes: 'server note' }]
+    });
+    const backup = ctx.buildResearchBackupPayload(() => []);
+    assert.deepEqual(JSON.parse(JSON.stringify(backup.homes.prop_a)), { stage: 'Interested', hidden: false, favorite: true, rating: 5, user_notes: 'server note' });
+
+    const writableMerged = ctx.mergeRestoredHomes(
+        { prop_a: { favorite: false, stage: '' } },
+        { prop_a: { favorite: true, rating: 5, user_notes: 'overwrite?', stage: 'Toured', hidden: true } },
+        true
+    );
+    assert.equal(writableMerged.prop_a.stage, 'Toured');
+    assert.equal(writableMerged.prop_a.hidden, true);
+    assert.equal(writableMerged.prop_a.favorite, false, 'writable restore must not clobber server-backed fields');
+    assert.equal(writableMerged.prop_a.rating, undefined);
+    assert.equal(writableMerged.prop_a.user_notes, undefined);
+
+    const staticMerged = ctx.mergeRestoredHomes(
+        { prop_a: { favorite: false } },
+        { prop_a: { favorite: true, rating: 5, stage: 'Toured' } },
+        false
+    );
+    assert.deepEqual(JSON.parse(JSON.stringify(staticMerged.prop_a)), { favorite: true, rating: 5, stage: 'Toured' });
 });

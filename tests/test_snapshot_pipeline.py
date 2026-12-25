@@ -370,3 +370,106 @@ def test_validate_data_json(warn_only_repo, capsys):
 
     assert validate_data.main(["--json", "--strict"]) == 1
     assert json.loads(capsys.readouterr().out)["ok"] is False
+
+
+def test_publish_merged_refresh_synchronizes_all_artifacts_and_preserves_unseen_dates(make_store, tmp_path):
+    from snapshot_sync import publish_merged_refresh
+
+    before = [
+        make_listing(id="unseen", url="https://x/unseen", price=350000,
+                     snapshot_date="2026-12-10", last_observed="2026-12-10"),
+        make_listing(id="changed", url="https://x/changed", price=420000,
+                     source_property_id="SP-1", snapshot_date="2026-12-10", last_observed="2026-12-10"),
+    ]
+    store = make_store(before)
+    data_js = tmp_path / "data.js"
+    compact = tmp_path / "properties.compact.json"
+    snapshot = tmp_path / "listing_snapshot.json"
+    events = tmp_path / "listing_events.json"
+    prev_prices = tmp_path / "previous-prices.js"
+    index = tmp_path / "index.html"
+
+    snapshot.write_text(json.dumps({
+        "snapshot_date": "2026-12-10",
+        "listing_count": 2,
+        "query": {"cities": ["Spokane"], "price_min": 200000, "price_max": 750000},
+        "market_source_counts": {"Spokane": 2},
+    }), encoding="utf-8")
+    events.write_text("{}", encoding="utf-8")
+    prev_prices.write_text("window.WHS_PREVIOUS = {};\n", encoding="utf-8")
+    index.write_text(
+        "<script>const url = 'properties.compact.json?v=20261210';</script>"
+        '<p class="dataset-notice">old</p>'
+        '<script defer src="previous-prices.js?v=20261210"></script>'
+        '<script defer src="app.js?v=keep" data-listings-fallback="data.js?v=20261210"></script>',
+        encoding="utf-8",
+    )
+
+    result = publish_merged_refresh(
+        store,
+        [
+            make_listing(id="ignored", url="https://x/changed-new-url", price=399000,
+                         source_property_id="SP-1", snapshot_date="2026-12-17"),
+            make_listing(id="added", url="https://x/added", price=310000, snapshot_date="2026-12-17"),
+        ],
+        data_js_file=str(data_js),
+        compact_file=str(compact),
+        snapshot_file=str(snapshot),
+        index_file=str(index),
+        events_file=str(events),
+        previous_prices_file=str(prev_prices),
+        snapshot_date="2026-12-17",
+    )
+
+    assert (result.added, result.updated, result.removed) == (1, 1, 0)
+    assert store.get("unseen")["last_observed"] == "2026-12-10"
+    assert store.get("unseen")["snapshot_date"] == "2026-12-17"
+    assert store.get("changed")["last_observed"] == "2026-12-17"
+    assert store.get("changed")["price"] == 399000
+    assert store.get("added")["last_observed"] == "2026-12-17"
+
+    meta = json.loads(snapshot.read_text(encoding="utf-8"))
+    assert meta["listing_count"] == 3 and meta["snapshot_date"] == "2026-12-17"
+    assert meta["refresh_mode"] == "incremental" and meta["last_full_date"] == "2026-12-10"
+
+    history = json.loads(events.read_text(encoding="utf-8"))
+    assert history["changed"][-1] == ["2026-12-17", "price changed", 399000]
+    assert history["added"][-1] == ["2026-12-17", "added", 310000]
+
+    html = index.read_text(encoding="utf-8")
+    assert "properties.compact.json?v=20261217" in html
+    assert 'data-listings-fallback="data.js?v=20261217"' in html
+    assert "previous-prices.js?v=20261217" in html
+    assert "Listing snapshot refreshed December 17, 2026:" in html
+    assert '"date":"2026-12-10"' in prev_prices.read_text(encoding="utf-8")
+
+
+def test_daily_refresh_stage_validates_before_writing_properties(tmp_path, monkeypatch):
+    import daily_refresh
+
+    before = [
+        make_listing(id=f"p{i}", url=f"https://x/{i}", city="Spokane",
+                     snapshot_date="2026-12-10", last_observed="2026-12-10")
+        for i in range(10)
+    ]
+    props = tmp_path / "properties.json"
+    props.write_text(json.dumps(before), encoding="utf-8")
+    original_bytes = props.read_bytes()
+
+    real_store_cls = daily_refresh.PropertyStore
+    monkeypatch.setattr(
+        daily_refresh,
+        "PropertyStore",
+        lambda *args, **kwargs: real_store_cls(str(props), str(tmp_path / "state.json")),
+    )
+    monkeypatch.setattr(daily_refresh, "ISOLATED_STATE_FILE", tmp_path / "isolated.json")
+
+    meta = {"snapshot_date": "2026-12-10", "market_source_counts": {"Spokane": 10}}
+    bad_result = svc.ScrapeResult(
+        listings=[make_listing(id=f"new{i}", url=f"https://y/{i}", city="Spokane") for i in range(10)],
+        market_source_counts={"Spokane": 10},
+        source_record_count=10,
+    )
+    with pytest.raises(daily_refresh.StopRefresh, match="Large inventory or ID change"):
+        daily_refresh.stage(bad_result, before, meta, "2026-12-17", full=True)
+    assert props.read_bytes() == original_bytes
