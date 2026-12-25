@@ -70,6 +70,8 @@ STATIC_FILES: Dict[str, tuple] = {
     "/styles.css": ("styles.css", "text/css"),
     "/previous-prices.js": ("previous-prices.js", "application/javascript"),
     "/domain.js": ("domain.js", "application/javascript"),
+    "/filters.js": ("filters.js", "application/javascript"),
+    "/broadband.js": ("broadband.js", "application/javascript"),
     "/internet.js": ("internet.js", "application/javascript"),
     "/data/listing_events.json": ("data/listing_events.json", "application/json"),
     "/app.js": ("app.js", "application/javascript"),

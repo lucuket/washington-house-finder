@@ -121,4 +121,20 @@
     --toolbar-height: 56px;
     --sidebar-width: 268px;
     --drawer-width: 540px;
+
+    /* Semantic Stacking Scale */
+    --z-sticky: 10;
+    --z-sidebar: 30;
+    --z-topbar: 120;
+    --z-dock: 300;
+    --z-map-overlay: 400;
+    --z-map-panel: 500;
+    --z-drawer: 1000;
+    --z-mobile-sidebar-backdrop: 2000;
+    --z-mobile-sidebar: 2001;
+    --z-mobile-drawer: 2500;
+    --z-preset-backdrop: 2599;
+    --z-preset-menu: 2600;
+    --z-modal: 3000;
+    --z-toast: 4000;
 }

@@ -5,6 +5,8 @@ const { join } = require('node:path');
 const { performance } = require('node:perf_hooks');
 const vm = require('node:vm');
 const domain = require('../domain.js');
+const filters = require('../filters.js');
+const broadband = require('../broadband.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 function fn(name) {
     const functions = [...source.matchAll(/^    (?:async )?function (\w+)\(/gm)];
@@ -14,7 +16,7 @@ function fn(name) {
     return source.slice(start, source.indexOf('\n    }', start) + 6);
 }
 function context(names, values = {}) {
-    const ctx = vm.createContext({ ...domain, DOMAIN: domain, Promise, Map, Set, performance, URLSearchParams, ...values });
+    const ctx = vm.createContext({ ...domain, DOMAIN: domain, FILTERS: filters, BROADBAND: broadband, FILTER_DEFAULTS: filters.FILTER_DEFAULTS, Promise, Map, Set, performance, URLSearchParams, ...values });
     const appNames = names.filter(name => !Object.prototype.hasOwnProperty.call(domain, name));
     if (appNames.length) vm.runInContext(appNames.map(fn).join('\n'), ctx);
     return ctx;
@@ -32,15 +34,16 @@ test('older, carried-forward and undated prices prompt verification', () => {
 });
 
 function filterStateContext() {
-    const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
     const ctx = context(['normalizeFilterState', 'syncStateToUrl', 'loadStateFromUrl', 'applyPresetState'], {
         applyFilters() { ctx.syncStateToUrl(); },
         window: { location: { hash: '', pathname: '/' } }, activeView: 'grid',
         allProperties: [{ _cityLower: 'everett' }],
+        validStage: () => true,
+        Internet: { normalize: v => v },
         syncFilterControls() {}, setViewMode(view) { ctx.activeView = view; },
         history: { replaceState(_, __, url) { ctx.window.location.hash = url.startsWith('#') ? url : ''; } }
     });
-    vm.runInContext(`var FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
+    ctx.filterState = { ...filters.FILTER_DEFAULTS };
     return ctx;
 }
 
@@ -442,73 +445,81 @@ test('drawn areas round-trip, include edges and exclude unmapped or outside home
 });
 
 test('broadband card rendering escapes provider ampersands once, never double-escaping', () => {
-    const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary', 'renderCardBroadbandHtml'], {
-        cityBroadband: {},
-        broadbandLoading: false,
-        Internet: {
-            names: { provider: 'Provider confirmed' },
-            nearby: () => ({ providers: [{ name: 'AT&T / Quantum Fiber', technology: 'Fiber', download_mbps: 1000, upload_mbps: 1000 }] })
+    const html = broadband.renderCardBroadbandHtml(
+        { id: 'p1', address: '1 Main', city: 'Camas', zip: '98607', latitude: 45.58, longitude: -122.4 },
+        {
+            cityBroadband: {},
+            broadbandLoading: false,
+            internet: {
+                names: { provider: 'Provider confirmed' },
+                nearby: () => ({ providers: [{ name: 'AT&T / Quantum Fiber', technology: 'Fiber', download_mbps: 1000, upload_mbps: 1000 }] })
+            }
         }
-    });
-    const html = ctx.renderCardBroadbandHtml({ id: 'p1', address: '1 Main', city: 'Camas', zip: '98607', latitude: 45.58, longitude: -122.4 });
+    );
     assert.ok(html.includes('AT&amp;T / Quantum Fiber'));
     assert.ok(!html.includes('AT&amp;amp;T'));
 });
 
 test('broadband card summary attributes actual provider sources instead of hardcoding ISPMap', () => {
-    const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
-        cityBroadband: {},
-        broadbandLoading: false,
-        Internet: {
-            names: { provider: 'Provider confirmed' },
-            nearby: () => ({ providers: [{ name: 'Ziply Fiber', technology: 'Fiber', download_mbps: null, upload_mbps: null, source: 'FCC fiber' }] })
+    const summary = broadband.getCardBroadbandSummary(
+        { id: 'p1', address: '1 Main', city: 'Everett', zip: '98201', latitude: 47.98, longitude: -122.2 },
+        {
+            cityBroadband: {},
+            broadbandLoading: false,
+            internet: {
+                names: { provider: 'Provider confirmed' },
+                nearby: () => ({ providers: [{ name: 'Ziply Fiber', technology: 'Fiber', download_mbps: null, upload_mbps: null, source: 'FCC fiber' }] })
+            }
         }
-    });
-    const summary = ctx.getCardBroadbandSummary({ id: 'p1', address: '1 Main', city: 'Everett', zip: '98201', latitude: 47.98, longitude: -122.2 });
+    );
     assert.match(summary.badgeTitle, /FCC fiber/);
     assert.doesNotMatch(summary.badgeTitle, /ISPMap/);
     assert.match(summary.chipTitle, /FCC fiber/);
 });
 
 test('broadband card summary distinguishes mixed-tech and non-wireline cells accurately', () => {
-    const mixedCtx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
-        cityBroadband: {},
-        broadbandLoading: false,
-        Internet: {
-            names: { provider: 'Provider confirmed' },
-            nearby: () => ({ providers: [{ name: 'Xfinity', technology: 'Fiber, Cable', download_mbps: 2000, upload_mbps: 300, source: 'ISPMap' }] })
+    const mixed = broadband.getCardBroadbandSummary(
+        { id: 'p1', address: '1 Main', city: 'Tacoma', zip: '98422', latitude: 47.3, longitude: -122.4 },
+        {
+            cityBroadband: {},
+            broadbandLoading: false,
+            internet: {
+                names: { provider: 'Provider confirmed' },
+                nearby: () => ({ providers: [{ name: 'Xfinity', technology: 'Fiber, Cable', download_mbps: 2000, upload_mbps: 300, source: 'ISPMap' }] })
+            }
         }
-    });
-    const mixed = mixedCtx.getCardBroadbandSummary({ id: 'p1', address: '1 Main', city: 'Tacoma', zip: '98422', latitude: 47.3, longitude: -122.4 });
+    );
     assert.equal(mixed.badgeText, 'Mixed wireline');
     assert.equal(mixed.speedText, 'Mixed technologies');
 
-    const fwCtx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
-        cityBroadband: {},
-        broadbandLoading: false,
-        Internet: {
-            names: { provider: 'Provider confirmed' },
-            nearby: () => ({ providers: [{ name: 'T-Mobile', technology: 'Fixed Wireless', download_mbps: 100, upload_mbps: 20, source: 'FCC' }] })
+    const fw = broadband.getCardBroadbandSummary(
+        { id: 'p2', address: '2 Main', city: 'Yakima', zip: '98901', latitude: 46.6, longitude: -120.5 },
+        {
+            cityBroadband: {},
+            broadbandLoading: false,
+            internet: {
+                names: { provider: 'Provider confirmed' },
+                nearby: () => ({ providers: [{ name: 'T-Mobile', technology: 'Fixed Wireless', download_mbps: 100, upload_mbps: 20, source: 'FCC' }] })
+            }
         }
-    });
-    const fw = fwCtx.getCardBroadbandSummary({ id: 'p2', address: '2 Main', city: 'Yakima', zip: '98901', latitude: 46.6, longitude: -120.5 });
+    );
     assert.equal(fw.badgeText, 'Fixed Wireless nearby');
     assert.equal(fw.providersText, 'T-Mobile');
     assert.equal(fw.speedText, '100↓ 20↑ Mbps');
 });
 
 test('broadband summaries pair one nearby provider with its speeds and never imply address service', () => {
-    const makeSummary = (anyFiberPct, providers) => {
-        const ctx = context(['escapeHtml', 'safeUrl', 'getRegionalBroadbandDetails', 'nearbyProviders', 'fastestReport', 'getCardBroadbandSummary'], {
+    const makeSummary = (anyFiberPct, providers) => broadband.getCardBroadbandSummary(
+        { id: 'p', address: '7706 N Cedar Rd', city: 'Spokane', zip: '99208', latitude: 47.728, longitude: -117.431 },
+        {
             cityBroadband: {},
             broadbandLoading: false,
-            Internet: {
+            internet: {
                 names: { provider: 'Provider confirmed' },
                 nearby: () => ({ totalLocs: 222, anyFiberPct, providers })
             }
-        });
-        return ctx.getCardBroadbandSummary({ id: 'p', address: '7706 N Cedar Rd', city: 'Spokane', zip: '99208', latitude: 47.728, longitude: -117.431 });
-    };
+        }
+    );
     // High-confidence fiber (>=80%)
     const high = makeSummary(92, [
         { name: 'Ziply Fiber', technology: 'Fiber', download_mbps: 2000, upload_mbps: 2000, servedLocs: 204, servedPct: 92 },

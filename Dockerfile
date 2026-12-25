@@ -18,7 +18,7 @@ COPY app.py analytics.py build_data_js.py compact_data.py datastore.py models.py
 COPY site.webmanifest home-180.png home-192.png home-512.png ./
 COPY index.html theme.css styles.css tour.css favicon.svg cascades.svg previous-prices.js app.js tour.js data.js properties.json properties.compact.json ./
 COPY vendor/ vendor/
-COPY domain.js internet.js ./
+COPY domain.js filters.js broadband.js internet.js ./
 COPY data/listing_events.json data/coverage.json data/fcc_wa_broadband_by_city.json data/ispmap_top_deals.json data/listing_snapshot.json data/
 RUN python validate_data.py && python build_data_js.py --check \
     && useradd --create-home workstation && chown -R workstation:workstation /app

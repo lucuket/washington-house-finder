@@ -74,6 +74,13 @@ jobs:
           else
             python daily_refresh.py
           fi
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        if: env.PROBE != 'true' && steps.collect.outputs.skipped != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.66.0-${{ runner.os }}
       - name: Verify staged data, privacy and browser workflows
         if: env.PROBE != 'true' && steps.collect.outputs.skipped != 'true'
         run: |
@@ -82,7 +89,11 @@ jobs:
           node --test tests/frontend_*.test.cjs
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.66.0
           export WHS_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright"
-          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          else
+            "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install-deps chromium
+          fi
           node tests/browser_qa.cjs
       - name: Publish one validated snapshot and request branch-based Pages build
         if: env.REPLAY != 'true' && env.PROBE != 'true' && steps.collect.outputs.skipped != 'true'

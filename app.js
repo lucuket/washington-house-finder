@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'use strict';
 
     const DOMAIN = window.WHS_DOMAIN;
+    const FILTERS = window.WHS_FILTERS;
+    const BROADBAND = window.WHS_BROADBAND;
     const {
         DEFAULT_SCORE_WEIGHTS,
         finiteNumberOrNull,
@@ -33,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
         classifyOddFind,
         rotateOddFindsForMonth
     } = DOMAIN;
+    const { FILTER_DEFAULTS } = FILTERS;
 
     // -------------------------------------------------------------------------
     // Global Application State & Storage Keys
@@ -127,34 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Filter Criteria Defaults & Active State
-    const FILTER_DEFAULTS = Object.freeze({
-        search: '',
-        city: 'all',
-        minPrice: 200000,
-        maxPrice: 750000,
-        minBeds: 0,
-        minBaths: 0,
-        minSqft: 0,
-        maxSqft: 6000,
-        minGarage: 0,
-        minLot: 0,
-        minYear: 0,
-        maxHoa: 300,
-        maxMonthly: 0,
-        change: '',
-        stage: '',
-        maxPpsqft: 500,
-        minRating: 0,
-        favoritesOnly: false,
-        hiddenOnly: false,
-        broadbandType: 'all',
-        internet: null,
-        sortBy: 'smart_score',
-        area: null,
-        mapBoundsOnly: false
-    });
-
+    // Filter Criteria Active State (defaults defined in filters.js)
     const filterState = { ...FILTER_DEFAULTS };
 
     // Smart Score Factor Weights (Sum = 100)
@@ -1443,83 +1419,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyFilters(resetLimit = true, syncUrl = true) {
         if (filterState.change && document.getElementById('change-block').hidden) filterState.change = '';
         updateDualRangeTracks();
-        const searchTerms = filterState.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const boundary = filterState.area && filterState.area.map(([lat,lng]) => [projectedY(lat),lng]);
         const mapBounds = (map && filterState.mapBoundsOnly) ? map.getBounds() : null;
 
-        filteredProperties = allProperties.filter(p => {
-            if (filterState.stage && p._stage !== filterState.stage) return false;
-            if (!!p._hidden !== !!filterState.hiddenOnly) return false;
-            if (filterState.change && filterState.change !== p._change) return false;
-            // City check
-            if (filterState.city !== 'all' && (p._cityLower || p.city.toLowerCase()) !== filterState.city) return false;
-
-            // Price Range
-            const price = finiteNumberOrNull(p.price);
-            if (price === null || price < filterState.minPrice ||
-                (filterState.maxPrice < FILTER_DEFAULTS.maxPrice && price > filterState.maxPrice)) return false;
-
-            if (filterState.maxMonthly && calculateEstimatedMonthly(price, p.hoa).total > filterState.maxMonthly) return false;
-
-            // Beds & Baths
-            if (filterState.minBeds > 0 && (!hasListingMetric(p, 'beds') || p.beds < filterState.minBeds)) return false;
-            if (filterState.minBaths > 0 && (!hasListingMetric(p, 'baths') || p.baths < filterState.minBaths)) return false;
-
-            // Garage
-            if (filterState.minGarage > 0 && (!hasListingMetric(p, 'garage') || p.garage < filterState.minGarage)) return false;
-
-            // Living Area SqFt
-            if (filterState.minSqft > 0 && (!hasListingMetric(p, 'sqft') || p.sqft < filterState.minSqft)) return false;
-            if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft && (!hasListingMetric(p, 'sqft') || p.sqft > filterState.maxSqft)) return false;
-
-            // HOA Fee (300 = No Limit; when capped, unknown HOA does not pass)
-            if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa && (!hasListingMetric(p, 'hoa') || p.hoa > filterState.maxHoa)) return false;
-
-            // Lot Size (0 = Any Lot; when set, unknown lot does not pass)
-            if (filterState.minLot > 0 && (!hasListingMetric(p, 'lot_sqft') || p.lot_sqft < filterState.minLot)) return false;
-
-            // Year Built
-            if (filterState.minYear > 0 && (!hasListingMetric(p, 'year_built') || p.year_built < filterState.minYear)) return false;
-
-            // Max $/SqFt (compare exact price/sqft rather than rounded display values)
-            if (filterState.maxPpsqft < FILTER_DEFAULTS.maxPpsqft) {
-                const ppsqft = listingPpsqftValue(p);
-                if (ppsqft === null || ppsqft > filterState.maxPpsqft) return false;
-            }
-
-            // Star Rating
-            if (filterState.minRating > 0 && (p.rating || 0) < filterState.minRating) return false;
-
-            // Shortlist / Favorites
-            if (filterState.favoritesOnly && !p.favorite) return false;
-
-            if (filterState.internet && !Internet.matches(p, filterState.internet)) return false;
-            // Fiber & High-Speed Internet Filter (fast city-table lookup, no URL allocation)
-            if (filterState.broadbandType === 'fiber') {
-                const city = cityBroadband[p._cityLower || (p.city || '').trim().toLowerCase()];
-                if (!city || !(city.fiber_100mbps_pct > 0)) return false;
-            } else if (filterState.broadbandType === 'gigabit') {
-                const city = cityBroadband[p._cityLower || (p.city || '').trim().toLowerCase()];
-                if (!city || !(city.wired_gigabit_pct > 0)) return false;
-            }
-
-            if (boundary && !insideBoundary(boundary, p.latitude, p.longitude)) return false;
-
-            // Map Bounds Filter
-            if (mapBounds && (!p.latitude || !p.longitude || !mapBounds.contains([p.latitude, p.longitude]))) return false;
-
-            // Keyword Search (lazy multi-term matching; builds & caches corpus only when searched)
-            if (searchTerms.length > 0) {
-                let corpus = p._searchCorpus;
-                if (corpus === undefined) {
-                    corpus = p._searchCorpus = `${p.address || ''} ${p.city || ''} ${p.zip || ''} ${p.description || ''} ${p.user_notes || ''}`.toLowerCase();
-                }
-                for (let t = 0; t < searchTerms.length; t++) {
-                    if (!corpus.includes(searchTerms[t])) return false;
-                }
-            }
-
-            return true;
+        filteredProperties = FILTERS.filterListings(allProperties, filterState, {
+            cityBroadband,
+            mapBounds,
+            mortgageAssumptions,
+            internetMatches: (p, q) => Internet.matches(p, q)
         });
 
         // Filters do not change score inputs. Reuse scores until assumptions,
@@ -1575,43 +1481,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function sortFilteredProperties() {
-        const compareMetricDesc = (a, b, field) => {
-            const av = hasListingMetric(a, field) ? a[field] : -Infinity;
-            const bv = hasListingMetric(b, field) ? b[field] : -Infinity;
-            return bv === av ? 0 : (bv - av);
-        };
-        switch (filterState.sortBy) {
-            case 'smart_score':
-                filteredProperties.sort((a, b) => (b._score?.total || 0) - (a._score?.total || 0));
-                break;
-            case 'price_asc':
-                filteredProperties.sort((a, b) => a.price - b.price);
-                break;
-            case 'price_desc':
-                filteredProperties.sort((a, b) => b.price - a.price);
-                break;
-            case 'price_per_sqft_asc':
-                filteredProperties.sort((a, b) => {
-                    const av = hasListingMetric(a, 'sqft') && a.sqft > 0 ? a.price / a.sqft : Infinity;
-                    const bv = hasListingMetric(b, 'sqft') && b.sqft > 0 ? b.price / b.sqft : Infinity;
-                    return av === bv ? 0 : (av - bv);
-                });
-                break;
-            case 'sqft_desc':
-                filteredProperties.sort((a, b) => compareMetricDesc(a, b, 'sqft'));
-                break;
-            case 'lot_desc':
-                filteredProperties.sort((a, b) => compareMetricDesc(a, b, 'lot_sqft'));
-                break;
-            case 'year_desc':
-                filteredProperties.sort((a, b) => compareMetricDesc(a, b, 'year_built'));
-                break;
-            case 'rating_desc':
-                filteredProperties.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-                break;
-            default:
-                break;
-        }
+        FILTERS.sortListings(filteredProperties, filterState.sortBy);
     }
 
     // -------------------------------------------------------------------------
@@ -2214,167 +2084,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // FCC city-level summaries are coverage statistics, not address-level service.
-    // Verify individual properties using the FCC map or a provider.
+    // Broadband summary & card rendering (delegated to broadband.js)
     function getRegionalBroadbandDetails(prop) {
-        const city = cityBroadband[(prop.city || '').trim().toLowerCase()];
-        const fullAddress = `${prop.address}, ${prop.city}, WA ${prop.zip || ''}`.trim();
-        const fccMapUrl = prop.latitude && prop.longitude
-            ? `https://broadbandmap.fcc.gov/location-summary/fixed?zoom=17.5&vlat=${prop.latitude}&vlon=${prop.longitude}`
-            : `https://broadbandmap.fcc.gov/home?addr=${encodeURIComponent(fullAddress)}`;
-        return {
-            city,
-            hasFiber: !!city && city.fiber_100mbps_pct > 0,
-            hasGigabit: !!city && city.wired_gigabit_pct > 0,
-            fccMapUrl,
-            fullAddress
-        };
-    }
-
-    function nearbyProviders(data, technology) {
-        return data.providers.filter(p => typeof p.technology === 'string' &&
-            p.technology.toLowerCase().includes(technology));
-    }
-
-    function fastestReport(rows) {
-        return rows.reduce((best,row) => !row.technology.includes(',') && row.download_mbps > (best?.download_mbps || 0)
-            ? row : best, null);
+        return BROADBAND.getRegionalBroadbandDetails(prop, cityBroadband);
     }
 
     function getCardBroadbandSummary(prop) {
-        const regional = getRegionalBroadbandDetails(prop);
-        const check = prop._internet;
-        if (check) {
-            const available = check.result !== 'unavailable';
-            return {
-                blockClass: available ? 'fiber-ready-block' : 'unverified-block',
-                isCableOnly: false, badgeClass: available ? 'badge-fiber-ready' : 'badge-unverified',
-                badgeText: Internet.names[check.result], badgeTitle: `${check.provider} · ${check.day}`,
-                providersText: `${check.provider} · ${check.tech}`, fccUrl: regional.fccMapUrl,
-                speedText: available && check.down ? `${check.down}↓ ${check.up || '?'}↑ Mbps` : check.day
-            };
-        }
-        if (broadbandLoading) return {
-            blockClass: 'unverified-block', isCableOnly: false, badgeClass: 'badge-unverified', badgeText: 'Loading coverage…',
-            badgeTitle: 'Loading saved broadband coverage; address service remains unverified.',
-            speedText: '', providersText: 'Saved coverage loading', fccUrl: regional.fccMapUrl
-        };
-        const nearby = Internet.nearby(prop);
-        if (nearby) {
-            const isMixed = r => typeof r.technology === 'string' && r.technology.includes(',');
-            const byCoverage = (a, b) => (b.servedLocs ?? -1) - (a.servedLocs ?? -1) || (b.download_mbps || 0) - (a.download_mbps || 0);
-            const pickTypical = rows => {
-                const eligible = rows.filter(r => !isMixed(r) && (r.download_mbps || 0) > 0);
-                if (!eligible.length) return fastestReport(rows);
-                return [...eligible].sort(byCoverage)[0];
-            };
-            const fiberAll = nearbyProviders(nearby, 'fiber');
-            const fiberPure = fiberAll.filter(r => !isMixed(r));
-            const cableAll = nearbyProviders(nearby, 'cable');
-            const cablePure = cableAll.filter(r => !isMixed(r));
-            const mixedWireline = [...fiberAll, ...cableAll].filter(isMixed);
-            const hasFiber = fiberPure.length > 0;
-            const hasCable = cablePure.length > 0;
-            const hasMixed = !hasFiber && !hasCable && mixedWireline.length > 0;
-            const fmtSpeed = best => best ? `${best.download_mbps.toLocaleString()}↓ ${best.upload_mbps?.toLocaleString() || '?'}↑ Mbps` : (hasMixed ? 'Mixed technologies' : 'Speed unknown');
-            const uniqNames = rows => [...new Set([...rows].sort(byCoverage).map(p => p.name))];
+        return BROADBAND.getCardBroadbandSummary(prop, { cityBroadband, broadbandLoading, internet: Internet });
+    }
 
-            // Use one provider's coverage and paired tier for both the card and drawer.
-            // A high combined fiber share can hide several small, disjoint footprints.
-            if (nearby.totalLocs > 0) {
-                const areaUnit = nearby.scope === 'block' ? 'Census block' : 'nearby';
-                const fiber = pickTypical(fiberPure);
-                const cable = pickTypical(cablePure);
-                const fiberMajority = fiber?.servedPct >= 50 && fiber.servedPct < 80;
-                const best = fiber?.servedPct >= 80 ? fiber
-                    : cable?.servedPct >= 80 ? cable
-                    : fiberMajority ? fiber
-                    : pickTypical(nearby.providers);
-                if (best) {
-                    const isFiber = best.technology === 'Fiber';
-                    const isCable = best.technology === 'Cable';
-                    const share = best.servedPct != null ? `${best.servedPct}% of ${areaUnit} locations` : 'Coverage share unknown';
-                    const badgeText = isCable && fiberMajority
-                        ? `Cable · ${fiber.servedPct}% fiber`
-                        : isFiber && fiberMajority
-                            ? `Fiber (${fiber.servedPct}% ${nearby.scope === 'block' ? 'block' : 'cell'})`
-                            : `${best.technology} nearby`;
-                    const extra = isCable && fiberMajority ? ` ${fiber.name} fiber covers ${fiber.servedPct}%.` : '';
-                    return {
-                        blockClass: isFiber && !fiberMajority ? 'fiber-ready-block' : isCable || fiberMajority ? 'cable-only-block' : 'unverified-block',
-                        isCableOnly: isCable || fiberMajority,
-                        badgeClass: isFiber && !fiberMajority ? 'badge-fiber-ready' : isCable || fiberMajority ? 'badge-cable-only' : 'badge-unverified',
-                        badgeText,
-                        badgeTitle: `FCC · ${best.name} · ${share}.${extra} Typical advertised speeds. Verify this address.`,
-                        speedText: fmtSpeed(best), providersText: best.name,
-                        chipLabel: 'Nearby broadband', chipTitle: `FCC · ${share}${extra}`,
-                        fccUrl: safeUrl(regional.fccMapUrl)
-                    };
-                }
-            }
-
-            const displayRows = hasFiber ? [...fiberPure, ...cablePure]
-                : hasCable ? cablePure
-                : hasMixed ? mixedWireline
-                : nearby.providers;
-            const best = fastestReport(hasFiber ? fiberPure : hasCable ? cablePure : displayRows);
-            const sources = [...new Set(displayRows.map(r => r.source).filter(Boolean))];
-            const sourceLabel = sources.length ? sources.join(', ') : 'Neighborhood cell';
-            const otherTech = !hasFiber && !hasCable && !hasMixed
-                ? (best?.technology || [...new Set(displayRows.map(r => r.technology).filter(Boolean))][0] || '')
-                : '';
-            const badgeText = hasFiber ? 'Fiber nearby'
-                : hasCable ? 'Cable nearby'
-                : hasMixed ? 'Mixed wireline'
-                : otherTech ? `${otherTech.split(',')[0].trim()} nearby`
-                : 'Wireline unverified';
-            return {
-                blockClass: hasFiber ? 'fiber-ready-block' : hasCable ? 'cable-only-block' : 'unverified-block',
-                isCableOnly: !hasFiber && hasCable,
-                badgeClass: hasFiber ? 'badge-fiber-ready' : hasCable ? 'badge-cable-only' : 'badge-unverified',
-                badgeText,
-                badgeTitle: `${sourceLabel} report; service at this address is unverified`,
-                speedText: fmtSpeed(best),
-                providersText: best?.name || uniqNames(displayRows).join(', '),
-                chipLabel: 'Nearby broadband', chipTitle: `${sourceLabel} coverage`,
-                fccUrl: safeUrl(regional.fccMapUrl)
-            };
-        }
-        const city = regional.city;
-        const fiberPct = city ? Number(city.fiber_100mbps_pct || 0) : 0;
-        const coverage = city ? `${fiberPct}% of city homes` : 'Not in FCC city table';
-        const hasCityFiber = Boolean(city && fiberPct > 0);
-        return {
-            blockClass: hasCityFiber ? 'fiber-ready-block' : 'unverified-block',
-            isCableOnly: !hasCityFiber,
-            badgeClass: hasCityFiber ? 'badge-fiber-ready' : 'badge-unverified',
-            badgeText: city ? (hasCityFiber ? 'City fiber coverage' : 'No city fiber reported') : 'City data unavailable',
-            badgeTitle: 'FCC city-level residential coverage at 100 Mbps or faster; not address verification',
-            speedText: coverage,
-            providersText: 'Address service unverified',
-            chipLabel: city ? (hasCityFiber ? 'City fiber coverage' : 'No city fiber reported') : 'Coverage unavailable',
-            chipTitle: coverage,
-            fccUrl: safeUrl(regional.fccMapUrl)
-        };
+    function renderCardBroadbandHtml(prop) {
+        return BROADBAND.renderCardBroadbandHtml(prop, { cityBroadband, broadbandLoading, internet: Internet });
     }
 
     // -------------------------------------------------------------------------
     // Property Detail Workstation Drawer
     // -------------------------------------------------------------------------
-    function renderCardBroadbandHtml(prop) {
-        const summary = getCardBroadbandSummary(prop);
-        const blockClass = summary.blockClass || (summary.isCableOnly ? 'cable-only-block' : 'fiber-ready-block');
-        return `<div class="card-broadband-block ${blockClass}">
-            <div class="bb-card-top-row">
-                <span class="bb-type-pill ${summary.badgeClass}" title="${escapeHtml(summary.badgeTitle)}">${escapeHtml(summary.badgeText)}</span>
-                <span class="bb-speed-tag mono" title="${escapeHtml(summary.badgeTitle)}">${escapeHtml(summary.speedText)}</span>
-            </div>
-            <div class="bb-card-providers-row"><span class="bb-prov-prefix">Service:</span>
-                <span class="bb-prov-names" title="${escapeHtml(summary.providersText)}">${escapeHtml(summary.providersText)}</span>
-            </div>
-        </div>`;
-    }
-
     function renderDrawerBroadband(prop) {
         const { city, fccMapUrl, fullAddress: cleanAddr } = getRegionalBroadbandDetails(prop);
         btnDrawerFccHeader.href = fccMapUrl;
@@ -3583,31 +3308,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function normalizeFilterState(state = {}) {
-        if (!state || typeof state !== 'object') state = {};
-        const normalized = { ...FILTER_DEFAULTS };
-        const ranges = {
-            minPrice: [200000, 740000], maxPrice: [210000, 750000],
-            minSqft: [0, 5900], maxSqft: [100, 6000], minBeds: [0, 5], minBaths: [0, 3],
-            minGarage: [0, 3], minLot: [0, 35000], minYear: [0, 2100], maxHoa: [0, 300], maxMonthly: [0, 99999],
-            maxPpsqft: [150, 500], minRating: [0, 5]
-        };
-        for (const [key, [min, max]] of Object.entries(ranges)) {
-            const value = finiteNumberOrNull(state[key]);
-            if (value !== null) normalized[key] = Math.max(min, Math.min(max, value));
-        }
-        normalized.maxPrice = Math.max(normalized.maxPrice, normalized.minPrice + 10000);
-        normalized.maxSqft = Math.max(normalized.maxSqft, normalized.minSqft + 100);
-        if (state.internet) normalized.internet = Internet.normalize(state.internet);
-        if (state.area && validBoundary(state.area)) normalized.area = state.area;
-        if (state.stage && validStage(state.stage)) normalized.stage = state.stage;
-        if (['new', 'drop'].includes(state.change)) normalized.change = state.change;
-        normalized.city = typeof state.city === 'string' && (state.city === 'all' || allProperties.some(p => p._cityLower === state.city.toLowerCase())) ? state.city.toLowerCase() : 'all';
-        normalized.search = typeof state.search === 'string' ? state.search.slice(0, 1000) : '';
-        for (const key of ['favoritesOnly', 'hiddenOnly']) normalized[key] = state[key] === true;
-        if (['all', 'fiber', 'gigabit'].includes(state.broadbandType)) normalized.broadbandType = state.broadbandType;
-        else if (state.fiberOnly === true) normalized.broadbandType = 'fiber';
-        if (['smart_score', 'default', 'price_asc', 'price_desc', 'price_per_sqft_asc', 'sqft_desc', 'lot_desc', 'year_desc', 'rating_desc'].includes(state.sortBy)) normalized.sortBy = state.sortBy;
-        return normalized;
+        return FILTERS.normalizeFilterState(state, {
+            allProperties,
+            validStage,
+            internetNormalize: q => Internet.normalize(q)
+        });
     }
 
     function applyPresetState(state) {
@@ -3703,60 +3408,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // URL Hash State Sync (Shareable & Bookmarkable Searches)
     // -------------------------------------------------------------------------
     function syncStateToUrl() {
-        const params = new URLSearchParams();
-        if (filterState.city !== 'all') params.set('city', filterState.city);
-        if (filterState.minPrice > FILTER_DEFAULTS.minPrice) params.set('minPrice', filterState.minPrice);
-        if (filterState.maxPrice < FILTER_DEFAULTS.maxPrice) params.set('maxPrice', filterState.maxPrice);
-        if (filterState.minBeds > 0) params.set('beds', filterState.minBeds);
-        if (filterState.minBaths > 0) params.set('baths', filterState.minBaths);
-        if (filterState.minGarage > 0) params.set('garage', filterState.minGarage);
-        if (filterState.minSqft > FILTER_DEFAULTS.minSqft) params.set('minSqft', filterState.minSqft);
-        if (filterState.maxSqft < FILTER_DEFAULTS.maxSqft) params.set('maxSqft', filterState.maxSqft);
-        if (filterState.internet) params.set('net',JSON.stringify(filterState.internet));
-        if (filterState.area) params.set('area', JSON.stringify(filterState.area));
-        if (filterState.stage) params.set('stage', filterState.stage);
-        if (filterState.change) params.set('change', filterState.change);
-        if (filterState.maxMonthly) params.set('maxMonthly', filterState.maxMonthly);
-        if (filterState.maxHoa < FILTER_DEFAULTS.maxHoa) params.set('maxHoa', filterState.maxHoa);
-        if (filterState.minLot > FILTER_DEFAULTS.minLot) params.set('minLot', filterState.minLot);
-        if (filterState.minYear > 0) params.set('minYear', filterState.minYear);
-        if (filterState.maxPpsqft < FILTER_DEFAULTS.maxPpsqft) params.set('maxPpsqft', filterState.maxPpsqft);
-        if (filterState.minRating > 0) params.set('minRating', filterState.minRating);
-        if (filterState.favoritesOnly) params.set('favorites', '1');
-        if (filterState.hiddenOnly) params.set('hidden', '1');
-        if (filterState.broadbandType && filterState.broadbandType !== 'all') params.set('broadband', filterState.broadbandType);
-        if (filterState.sortBy !== 'smart_score') params.set('sort', filterState.sortBy);
-        if (activeView !== 'grid') params.set('view', activeView);
-        if (filterState.search) params.set('q', filterState.search);
-
-        const hash = params.toString();
+        const hash = FILTERS.serializeFilterHash(filterState, activeView);
         if (window.location.hash.replace('#', '') !== hash) {
             history.replaceState(history.state, '', hash ? `#${hash}` : window.location.pathname);
         }
     }
 
     function loadStateFromUrl(applyView = true) {
-        const params = new URLSearchParams(window.location.hash.replace('#', ''));
-        const state = {};
-        for (const key of ['minPrice', 'maxPrice', 'minSqft', 'maxSqft', 'maxMonthly', 'maxHoa', 'minLot', 'minYear', 'maxPpsqft', 'minRating']) {
-            if (params.has(key)) state[key] = params.get(key);
-        }
-        for (const [key, param] of Object.entries({ stage: 'stage', change: 'change', minBeds: 'beds', minBaths: 'baths', minGarage: 'garage', city: 'city', search: 'q', sortBy: 'sort', broadbandType: 'broadband' })) {
-            if (params.has(param)) state[key] = params.get(param);
-        }
-        if (params.has('net')) {
-            try { state.internet = JSON.parse(params.get('net')); } catch (_) {}
-        }
-        if (params.has('area')) {
-            try { state.area = JSON.parse(params.get('area')); } catch (_) {}
-        }
-        state.favoritesOnly = params.get('favorites') === '1';
-        state.hiddenOnly = params.get('hidden') === '1';
-        if (params.get('fiber') === '1' && !state.broadbandType) state.broadbandType = 'fiber';
+        const { state, view: targetView } = FILTERS.parseFilterHash(window.location.hash);
         Object.assign(filterState, normalizeFilterState(state));
         syncFilterControls();
-        const requestedView = params.get('view') || 'grid';
-        const targetView = ['split', 'grid', 'map', 'deals', 'analytics', 'odd'].includes(requestedView) ? requestedView : 'grid';
         if (applyView) setViewMode(targetView);
         return targetView;
     }

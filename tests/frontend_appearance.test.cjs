@@ -118,13 +118,20 @@ test('semantic text colors meet AA contrast on both primary and tinted surfaces'
 test('saved searches overlay lives outside topbar stacking context and layers above workspace', () => {
     const html = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
     const css = readFileSync(join(__dirname, '..', 'styles.css'), 'utf8');
+    const themeCss = readFileSync(join(__dirname, '..', 'theme.css'), 'utf8');
+    const tokens = Object.fromEntries([...themeCss.matchAll(/(--z-[\w-]+):\s*(\d+)/g)].map(m => [m[1], Number(m[2])]));
+    const resolveZ = selector => {
+        const raw = css.match(new RegExp(`${selector}\\s*\\{[^}]*z-index:\\s*([^;\\n]+)`))?.[1]?.trim();
+        const varMatch = raw?.match(/^var\((--z-[\w-]+)\)$/);
+        return varMatch ? tokens[varMatch[1]] : Number(raw);
+    };
     const headerEnd = html.indexOf('</header>');
     const menuIndex = html.indexOf('id="preset-dropdown-menu"');
     const backdropIndex = html.indexOf('id="preset-backdrop"');
     assert.ok(headerEnd > 0 && menuIndex > headerEnd, 'preset-dropdown-menu must live outside <header class="app-topbar">');
     assert.ok(backdropIndex > headerEnd, 'preset-backdrop must live outside <header class="app-topbar">');
-    const menuZ = Number(css.match(/\.preset-dropdown-menu\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
-    const backdropZ = Number(css.match(/\.preset-backdrop\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    const menuZ = resolveZ('\\.preset-dropdown-menu');
+    const backdropZ = resolveZ('\\.preset-backdrop');
     assert.ok(menuZ >= 2600, `expected .preset-dropdown-menu z-index >= 2600, got ${menuZ}`);
     assert.ok(backdropZ === menuZ - 1, `expected .preset-backdrop z-index (${backdropZ}) directly below menu (${menuZ})`);
 });

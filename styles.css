@@ -95,7 +95,7 @@ svg[fill="currentColor"] { fill: currentColor; }
     padding: 0 20px;
     gap: 16px;
     flex: none;
-    z-index: 120;
+    z-index: var(--z-topbar);
 }
 .topbar-brand { gap: 10px; }
 .brand-badge { display: block; }
@@ -240,13 +240,13 @@ svg[fill="currentColor"] { fill: currentColor; }
 .preset-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 2599;
+    z-index: var(--z-preset-backdrop);
     background: transparent;
 }
 
 .preset-dropdown-menu {
     position: fixed;
-    z-index: 2600;
+    z-index: var(--z-preset-menu);
     width: min(340px, calc(100vw - 16px));
     display: flex;
     flex-direction: column;
@@ -450,7 +450,7 @@ svg[fill="currentColor"] { fill: currentColor; }
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    z-index: 30;
+    z-index: var(--z-sidebar);
     overflow-y: auto;
     overflow-x: hidden;
 }
@@ -466,7 +466,7 @@ svg[fill="currentColor"] { fill: currentColor; }
     background-color: var(--bg-surface);
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: var(--z-sticky);
 }
 
 .sidebar-header-title {
@@ -974,7 +974,7 @@ input[type="range"]:focus-visible {
     gap: 8px 12px;
     flex-wrap: wrap;
     flex-shrink: 0;
-    z-index: 10;
+    z-index: var(--z-sticky);
 }
 
 .toolbar-left {
@@ -1973,7 +1973,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     border-bottom: 1px solid var(--border-subtle);
     font-size: 12px;
     font-weight: 700;
-    z-index: 500;
+    z-index: var(--z-map-panel);
     flex-shrink: 0;
 }
 
@@ -2030,7 +2030,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     justify-content: flex-start;
     gap: 6px;
     pointer-events: none;
-    z-index: 400;
+    z-index: var(--z-map-overlay);
 }
 
 .map-region-pills {
@@ -2188,7 +2188,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     border-color: #fff4db;
     color: #ffffff;
     transform: scale(1.1);
-    z-index: 1000 !important;
+    z-index: var(--z-drawer) !important;
 }
 
 .realtor-price-pin.favorited-pin {
@@ -2247,7 +2247,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     width: var(--drawer-width);
     max-width: 92vw;
     height: calc(100dvh - var(--topbar-height));
-    z-index: 1000;
+    z-index: var(--z-drawer);
     pointer-events: none;
 }
 
@@ -3105,7 +3105,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 3000;
+    z-index: var(--z-modal);
     padding: 16px;
 }
 
@@ -3405,7 +3405,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-xl);
     padding: 10px 14px;
-    z-index: 300;
+    z-index: var(--z-dock);
 }
 
 .compare-dock-inner { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; }
@@ -3485,7 +3485,7 @@ details[open] .bb-card-top-row::after { transform: rotate(225deg); }
     display: flex;
     flex-direction: column;
     gap: 8px;
-    z-index: 4000;
+    z-index: var(--z-toast);
 }
 
 .toast-msg {
@@ -3631,7 +3631,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     #active-preset-label { display: none; }
 
     /* Off-Canvas Mobile Filter Sidebar */
-    .sidebar-backdrop { position: fixed; inset: 0; background-color: var(--bg-backdrop); z-index: 2000; display: block; }
+    .sidebar-backdrop { position: fixed; inset: 0; background-color: var(--bg-backdrop); z-index: var(--z-mobile-sidebar-backdrop); display: block; }
     .app-sidebar {
         position: fixed;
         top: 0;
@@ -3641,7 +3641,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
         max-width: 336px;
         min-width: 0;
         height: 100dvh;
-        z-index: 2001;
+        z-index: var(--z-mobile-sidebar);
         transform: translateX(-100%);
         transition: transform 0.16s ease;
     }
@@ -3749,7 +3749,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
     .toast-container { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); right: 10px; max-width: calc(100vw - 20px); }
 
     /* Mobile Detail Drawer (Full Screen) */
-    .property-detail-drawer { top: 0; max-width: none; width: 100vw; max-width: 100vw; height: 100dvh; z-index: 2500; }
+    .property-detail-drawer { top: 0; max-width: none; width: 100vw; max-width: 100vw; height: 100dvh; z-index: var(--z-mobile-drawer); }
     .property-detail-drawer .drawer-panel { border-left: 0; }
     .drawer-nav-arrows { display: none; }
     .drawer-header { position: relative; padding: 17px 10px 8px; gap: 6px; touch-action: pinch-zoom; }
@@ -3786,7 +3786,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
         padding-bottom: env(safe-area-inset-bottom, 0px);
         background-color: var(--bg-surface);
         border-top: 1px solid var(--border-subtle);
-        z-index: 1000;
+        z-index: var(--z-drawer);
         flex-shrink: 0;
     }
 
@@ -3832,7 +3832,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
         box-shadow: var(--shadow-lg);
         border: 1px solid var(--border-medium);
         padding: 10px;
-        z-index: 500;
+        z-index: var(--z-map-panel);
     }
 
     .mobile-preview-close {
@@ -3955,7 +3955,7 @@ body.density-compact .card-specs-grid { padding: 5px 0; }
 #apply-area:enabled { background: var(--brand-primary); color: var(--bg-surface); }
 #leaflet-map.drawing-area { cursor: crosshair; }
 .drawing-area .leaflet-marker-pane .leaflet-interactive { pointer-events: none; opacity: .4; }
-.drawing-area:focus-visible::after { content: '+'; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 500; font-size: 28px; color: var(--brand-primary); pointer-events: none; }
+.drawing-area:focus-visible::after { content: '+'; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: var(--z-map-panel); font-size: 28px; color: var(--brand-primary); pointer-events: none; }
 @media (max-width: 768px) { #draw-area { min-height: 44px; } }
 
 .shortlist-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; padding: 12px 4px 16px; border-bottom: 1px solid var(--border-medium); }

@@ -87,6 +87,13 @@ jobs:
           FCC_API_TOKEN: ${{ secrets.FCC_API_TOKEN }}
         run: |
           python fcc_refresh.py --mode "$MODE" $FORCE
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        if: steps.guard.outputs.skip != 'true' && env.MODE == 'live' && steps.refresh.outputs.needs_refresh == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.66.0-${{ runner.os }}
       - name: Verify updated coverage and browser workflows
         if: steps.guard.outputs.skip != 'true' && env.MODE == 'live' && steps.refresh.outputs.needs_refresh == 'true'
         run: |
@@ -95,7 +102,11 @@ jobs:
           node --test tests/frontend_*.test.cjs
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.66.0
           export WHS_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright"
-          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          else
+            "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install-deps chromium
+          fi
           node tests/browser_qa.cjs
       - name: Publish coverage update and request Pages rebuild
         if: steps.guard.outputs.skip != 'true' && env.MODE == 'live' && steps.refresh.outputs.needs_refresh == 'true'

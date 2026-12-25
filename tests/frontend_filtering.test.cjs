@@ -5,6 +5,7 @@ const { join } = require('node:path');
 const { performance } = require('node:perf_hooks');
 const vm = require('node:vm');
 const domain = require('../domain.js');
+const filters = require('../filters.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 const listings = JSON.parse(readFileSync(join(__dirname, '..', 'properties.json'), 'utf8'));
 test('price distribution covers boundary and above-cap homes without double counting', () => {
@@ -19,7 +20,10 @@ function fn(text, name) {
 }
 function context(text = source) {
     const noop = () => {};
-    const ctx = vm.createContext({ ...domain, DOMAIN: domain, performance, allProperties: listings.map(p => ({ ...p,
+    const ctx = vm.createContext({ ...domain, DOMAIN: domain, FILTERS: filters, FILTER_DEFAULTS: filters.FILTER_DEFAULTS,
+        cityBroadband: {}, mortgageAssumptions: domain.DEFAULT_MORTGAGE_ASSUMPTIONS,
+        document: { getElementById: () => ({ hidden: true }) },
+        performance, allProperties: listings.map(p => ({ ...p,
         _cityLower: p.city.toLowerCase(), _ppsqft: Math.round(p.price / Math.max(1, p.sqft)),
         _searchCorpus: `${p.address} ${p.city} ${p.zip} ${p.description} ${p.user_notes || ''}`.toLowerCase(),
     })), filteredProperties: [], matchesInSourceOrder: [], cityMedians: {}, marketMedians: {},
@@ -29,8 +33,7 @@ function context(text = source) {
     isMapVisible: () => false, mapMarkersDirty: false, map: null, activeView: 'grid', galleryDirty: false, galleryNeedsReset: false,
     getRegionalBroadbandDetails: () => ({ hasFiber: false, hasGigabit: false }),
     });
-    const defaults = text.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
-    vm.runInContext(`const FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
+    ctx.filterState = { ...filters.FILTER_DEFAULTS };
     vm.runInContext(['computeMarketMedians', 'calculateValueSignals', 'computeExecutiveDealEvaluation', 'computeSmartScore', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(text, name)).join('\n'), ctx);
     ctx.computeMarketMedians();
@@ -220,6 +223,11 @@ test('quickselect medians match full sort on odd/even sets and lazy search build
     const ctx = vm.createContext({
         ...domain,
         DOMAIN: domain,
+        FILTERS: filters,
+        FILTER_DEFAULTS: filters.FILTER_DEFAULTS,
+        cityBroadband: {},
+        mortgageAssumptions: domain.DEFAULT_MORTGAGE_ASSUMPTIONS,
+        document: { getElementById: () => ({ hidden: true }) },
         performance,
         allProperties: listings.map(p => ({ ...p, _cityLower: p.city.toLowerCase(), _ppsqft: Math.round(p.price / Math.max(1, p.sqft)) })),
         filteredProperties: [], matchesInSourceOrder: [], cityMedians: {}, marketMedians: {},
@@ -229,8 +237,7 @@ test('quickselect medians match full sort on odd/even sets and lazy search build
         isMapVisible: () => false, mapMarkersDirty: false, map: null, activeView: 'grid', galleryDirty: false, galleryNeedsReset: false,
         getRegionalBroadbandDetails: () => ({ hasFiber: false, hasGigabit: false }),
     });
-    const defaults = source.match(/const FILTER_DEFAULTS = Object.freeze\((\{[\s\S]*?\})\)/)[1];
-    vm.runInContext(`const FILTER_DEFAULTS = ${defaults}; var filterState = { ...FILTER_DEFAULTS };`, ctx);
+    ctx.filterState = { ...filters.FILTER_DEFAULTS };
     vm.runInContext(['computeMarketMedians', 'computeSmartScore', 'findSimilarHomes', 'applyFilters', 'sortFilteredProperties']
         .map(name => fn(source, name)).join('\n'), ctx);
 

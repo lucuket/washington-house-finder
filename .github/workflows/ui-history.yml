@@ -10,6 +10,8 @@ on:
       - 'tour.css'
       - 'app.js'
       - 'domain.js'
+      - 'filters.js'
+      - 'broadband.js'
       - 'internet.js'
       - 'tour.js'
   workflow_dispatch:
@@ -44,10 +46,21 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.66.0-${{ runner.os }}
+
       - name: Install Playwright Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.66.0
-          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          else
+            "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install-deps chromium
+          fi
 
       - name: Capture current UI screenshots and rebuild gallery
         env:

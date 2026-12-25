@@ -51,5 +51,6 @@ if __name__ == "__main__":
         exercise(root, False)
         state = (root / "research.json").read_bytes()
         assert b"isolated-browser-note" in state
+        assert b"recovered-after-failure" in state
         exercise(root, True)
         assert (root / "research.json").read_bytes() == state
