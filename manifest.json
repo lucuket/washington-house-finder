@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-25T15:45:05.520Z",
+  "updatedAt": "2026-12-25T19:10:33.619Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -331,6 +331,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-25_c3af2c6/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-25_c3af2c6/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "dea4f54",
+      "fullSha": "dea4f548bef95fc88df7e6e012d1e92b1f4783bc",
+      "date": "2026-12-25",
+      "isoDate": "2026-12-25T13:09:20-06:00",
+      "subject": "Extract storage.js and media.js, migrate tests, and bump CI cache action to v5",
+      "label": "Extract storage.js and media.js, migrate tests, and bump CI cache action to v5",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-25_dea4f54/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-25_dea4f54/mobile-light.jpg"
       }
     }
   ]

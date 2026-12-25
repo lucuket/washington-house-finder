@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 27
+- **Snapshots tracked:** 28
 - **Date range:** 2026-08-15 → 2026-12-25
-- **Last updated:** 2026-12-25T15:45:05.520Z
+- **Last updated:** 2026-12-25T19:10:33.619Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -40,6 +40,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 25 | 2026-12-18 | [`a115c4c`](https://github.com/lucuket/washington-house-finder/commit/a115c4cbbcf8d7ffa89a317f6cf299b53443a7a4) | Add automated monthly GitHub Actions FCC BDC refresh workflow | Desktop Light, Mobile |
 | 26 | 2026-12-25 | [`bb48b64`](https://github.com/lucuket/washington-house-finder/commit/bb48b64ea1a6dfa82825b4e783e9c62ac9837257) | Harden data integrity, refresh sync, backup recovery, and extract domain.js | Desktop Light, Mobile |
 | 27 | 2026-12-25 | [`c3af2c6`](https://github.com/lucuket/washington-house-finder/commit/c3af2c613a81b7de973c308394826991b86da710) | Extract filters/broadband modules, add z-index tokens, E2E backup QA, and CI Playwright cache | Desktop Light, Mobile |
+| 28 | 2026-12-25 | [`dea4f54`](https://github.com/lucuket/washington-house-finder/commit/dea4f548bef95fc88df7e6e012d1e92b1f4783bc) | Extract storage.js and media.js, migrate tests, and bump CI cache action to v5 | Desktop Light, Mobile |
 
 ---
 
@@ -400,5 +401,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-25_c3af2c6/mobile-light.jpg" alt="c3af2c6 Mobile Light" width="320" />
+
+</details>
+
+## 28. Extract storage.js and media.js, migrate tests, and bump CI cache action to v5
+
+**Date:** 2026-12-25 · **Commit:** [`dea4f54`](https://github.com/lucuket/washington-house-finder/commit/dea4f548bef95fc88df7e6e012d1e92b1f4783bc) — Extract storage.js and media.js, migrate tests, and bump CI cache action to v5
+
+![dea4f54 Desktop Light](screenshots/2026-12-25_dea4f54/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-25_dea4f54/mobile-light.jpg" alt="dea4f54 Mobile Light" width="320" />
 
 </details>
