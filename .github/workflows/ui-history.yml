@@ -12,6 +12,8 @@ on:
       - 'domain.js'
       - 'filters.js'
       - 'broadband.js'
+      - 'storage.js'
+      - 'media.js'
       - 'internet.js'
       - 'tour.js'
   workflow_dispatch:
@@ -48,7 +50,7 @@ jobs:
 
       - name: Cache Playwright Chromium
         id: pw-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-1.66.0-${{ runner.os }}

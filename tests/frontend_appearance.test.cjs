@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
+const storageMod = require('../storage.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 function fn(name) {
     const functions = [...source.matchAll(/^    (?:async )?function (\w+)\(/gm)];
@@ -42,11 +43,12 @@ test('backend capability detection requires a writable, authorized, healthy serv
         [{ status: 'something-else', read_only: false, scraping_authorized: true }, false],
     ]) {
         let hidden = true;
-        const ctx = context(['fetchJson', 'detectBackendCapabilities'], {
+        const ctx = context(['detectBackendCapabilities'], {
             API_CANDIDATE: true, API_WRITES_ENABLED: false, scraperAvailable: false,
-            AbortSignal: { timeout: () => null },
-            AbortController, setTimeout, clearTimeout,
-            fetch: async () => ({ ok: true, json: async () => health }),
+            fetchJson: (url, timeout) => storageMod.fetchJson(url, timeout, {
+                AbortController, setTimeout, clearTimeout,
+                fetch: async () => ({ ok: true, json: async () => health })
+            }),
             document: { getElementById: () => ({ classList: { toggle: (_, value) => { hidden = value; } } }) },
         });
         await ctx.detectBackendCapabilities();

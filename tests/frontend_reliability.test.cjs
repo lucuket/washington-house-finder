@@ -7,6 +7,8 @@ const vm = require('node:vm');
 const domain = require('../domain.js');
 const filters = require('../filters.js');
 const broadband = require('../broadband.js');
+const storageMod = require('../storage.js');
+const mediaMod = require('../media.js');
 const source = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 function fn(name) {
     const functions = [...source.matchAll(/^    (?:async )?function (\w+)\(/gm)];
@@ -16,7 +18,7 @@ function fn(name) {
     return source.slice(start, source.indexOf('\n    }', start) + 6);
 }
 function context(names, values = {}) {
-    const ctx = vm.createContext({ ...domain, DOMAIN: domain, FILTERS: filters, BROADBAND: broadband, FILTER_DEFAULTS: filters.FILTER_DEFAULTS, Promise, Map, Set, performance, URLSearchParams, ...values });
+    const ctx = vm.createContext({ ...domain, DOMAIN: domain, FILTERS: filters, BROADBAND: broadband, STORAGE: storageMod, MEDIA: mediaMod, FILTER_DEFAULTS: filters.FILTER_DEFAULTS, Promise, Map, Set, performance, URLSearchParams, ...values });
     const appNames = names.filter(name => !Object.prototype.hasOwnProperty.call(domain, name));
     if (appNames.length) vm.runInContext(appNames.map(fn).join('\n'), ctx);
     return ctx;
@@ -118,15 +120,16 @@ test('note timers for different homes both sync and never report another home as
 
 test('server saves for one home are serialized, including after a failed request', async () => {
     const requests = [], completions = [];
-    const ctx = context(['queueUserUpdate'], {
-        API_WRITES_ENABLED: true, apiSaveQueues: new Map(), AbortSignal,
-        showToast() {}, fetch: (_, options) => {
+    const { queueUserUpdate, queues } = storageMod.createServerSaveQueue({
+        isEnabled: () => true,
+        AbortSignalCtor: AbortSignal,
+        fetchImpl: (_, options) => {
             requests.push(JSON.parse(options.body));
             return new Promise(resolve => completions.push(resolve));
         }
     });
-    const first = ctx.queueUserUpdate('a', { rating: 1 });
-    const second = ctx.queueUserUpdate('a', { rating: 5 });
+    const first = queueUserUpdate('a', { rating: 1 });
+    const second = queueUserUpdate('a', { rating: 5 });
     await Promise.resolve();
     assert.equal(requests.length, 1);
     completions[0]({ ok: false, status: 500 });
@@ -136,18 +139,21 @@ test('server saves for one home are serialized, including after a failed request
     completions[1]({ ok: true });
     assert.equal(await second, true);
     assert.deepEqual(requests, [{ rating: 1 }, { rating: 5 }]);
-    assert.equal(ctx.apiSaveQueues.size, 0);
+    assert.equal(queues.size, 0);
 });
 
 test('legacy server-save deadlines abort stalled requests and always clear their timers', async () => {
     for (const outcome of ['success', 'failure', 'timeout']) {
         const timers = new Map();
         let signal, warnings = 0;
-        const ctx = context(['queueUserUpdate'], {
-            API_WRITES_ENABLED: true, apiSaveQueues: new Map(), AbortSignal: {}, AbortController,
-            setTimeout(callback, ms) { assert.equal(ms, 10000); timers.set(1, callback); return 1; },
-            clearTimeout(id) { timers.delete(id); }, showToast() { warnings++; },
-            fetch: async (_, options) => {
+        const { queueUserUpdate, queues } = storageMod.createServerSaveQueue({
+            isEnabled: () => true,
+            AbortSignalCtor: {},
+            AbortControllerCtor: AbortController,
+            setTimeoutImpl(callback, ms) { assert.equal(ms, 10000); timers.set(1, callback); return 1; },
+            clearTimeoutImpl(id) { timers.delete(id); },
+            onFailure() { warnings++; },
+            fetchImpl: async (_, options) => {
                 signal = options.signal;
                 if (outcome === 'timeout') {
                     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timeout'))));
@@ -155,28 +161,28 @@ test('legacy server-save deadlines abort stalled requests and always clear their
                 return { ok: outcome === 'success', status: 500 };
             }
         });
-        const result = ctx.queueUserUpdate('a', { user_notes: 'Keep this note' });
+        const result = queueUserUpdate('a', { user_notes: 'Keep this note' });
         await Promise.resolve();
         assert.ok(signal instanceof AbortSignal);
         if (outcome === 'timeout') { timers.get(1)(); assert.equal(signal.aborted, true); }
         assert.equal(await result, outcome === 'success');
         assert.equal(timers.size, 0);
-        assert.equal(ctx.apiSaveQueues.size, 0);
+        assert.equal(queues.size, 0);
         assert.equal(warnings, outcome === 'success' ? 0 : 1);
     }
 });
 
 test('unavailable storage preserves research for the session and reports the failure', () => {
     let warnings = 0;
-    const ctx = context(['getUserDataRegistry', 'persistUserData'], {
-        STORAGE_USER_DATA_KEY: 'test', userDataCache: null, storageWarningShown: false,
-        localStorage: { getItem: () => null, setItem() { throw new Error('quota'); } },
-        showToast() { warnings++; }
+    const researchStore = storageMod.createResearchStore({
+        userDataKey: 'test',
+        storage: { getItem: () => null, setItem() { throw new Error('quota'); } },
+        onStorageError() { warnings++; }
     });
-    assert.equal(ctx.persistUserData('a', { favorite: true }), false);
-    ctx.persistUserData('a', { user_notes: 'Keep my note' });
-    assert.equal(ctx.getUserDataRegistry().a.favorite, true);
-    assert.equal(ctx.getUserDataRegistry().a.user_notes, 'Keep my note');
+    assert.equal(researchStore.persistUserData('a', { favorite: true }), false);
+    researchStore.persistUserData('a', { user_notes: 'Keep my note' });
+    assert.equal(researchStore.getUserDataRegistry().a.favorite, true);
+    assert.equal(researchStore.getUserDataRegistry().a.user_notes, 'Keep my note');
     assert.equal(warnings, 1);
 });
 
@@ -253,7 +259,8 @@ test('desktop details leave the map interactive while mobile and nested dialogs 
     drawer.lastButton = { isConnected: true, getClientRects: () => [1], focus() { document.activeElement = this; } };
     const document = { body, activeElement: workspace.button, querySelectorAll: () => [modal],
         addEventListener(_, callback) { keydown = callback; } };
-    const ctx = context(['listenMedia', 'setupDialogFocus'], { document, window: { matchMedia: () => media },
+    const ctx = context(['setupDialogFocus'], { document, window: { matchMedia: () => media },
+        listenMedia: storageMod.listenMedia,
         propertyDetailDrawer: drawer, appSidebar: sidebar, drawerBackdrop: null, sidebarBackdrop: null,
         toastContainer: null, cmdPaletteModal: null,
         MutationObserver: class { constructor(callback) { observe = callback; } observe() {} },
@@ -585,11 +592,10 @@ test('photo preloader caches +1, -1, +2, deduplicates, decodes, evicts errors, a
             return Promise.resolve();
         }
     }
-    const ctx = context(['safeUrl', 'thumbUrl', 'safePhotoSrc', 'cachePreloadedPhoto', 'preloadAdjacentPhoto'], {
-        PHOTO_PLACEHOLDER: 'placeholder.svg',
-        PHOTO_PRELOAD_LIMIT: 3,
-        photoPreloadCache: new Map(),
-        Image: FakeImage
+    const preloader = mediaMod.createPhotoPreloader({
+        limit: 3,
+        ImageCtor: FakeImage,
+        placeholder: 'placeholder.svg'
     });
     const photos = [
         'https://ap.rdcpix.com/aod-w480_h360_x2.webp?w=1080&q=75',
@@ -598,7 +604,7 @@ test('photo preloader caches +1, -1, +2, deduplicates, decodes, evicts errors, a
         'https://ap.rdcpix.com/dod-w480_h360_x2.webp?w=1080&q=75',
         'https://ap.rdcpix.com/eod-w480_h360_x2.webp?w=1080&q=75'
     ];
-    ctx.preloadAdjacentPhoto(photos, 1, 600);
+    preloader.preloadAdjacentPhoto(photos, 1, 600);
     assert.equal(created.length, 3);
     assert.equal(created[0].fetchPriority, 'auto');
     assert.equal(created[0].decoded, true);
@@ -608,14 +614,14 @@ test('photo preloader caches +1, -1, +2, deduplicates, decodes, evicts errors, a
     assert.equal(created[2].decoded, false);
     assert.ok(created.every(img => img.decoding === 'async' && img.src.includes('w600_h450_x1.webp')));
     // Repeating the same call reuses cached entries without creating new Image instances.
-    ctx.preloadAdjacentPhoto(photos, 1, 600);
+    preloader.preloadAdjacentPhoto(photos, 1, 600);
     assert.equal(created.length, 3);
     // Transient failure removes the poisoned key so a retry can succeed.
     created[0].onerror();
-    assert.equal(ctx.photoPreloadCache.size, 2);
+    assert.equal(preloader.cache.size, 2);
     // Advancing past the cache limit evicts the oldest entry.
-    ctx.preloadAdjacentPhoto(photos, 3, 600);
-    assert.equal(ctx.photoPreloadCache.size, 3);
+    preloader.preloadAdjacentPhoto(photos, 3, 600);
+    assert.equal(preloader.cache.size, 3);
 });
 
 test('selectListingPhoto preloads at card width and updates drawer thumbnail aria-pressed in O(1)', () => {
@@ -666,36 +672,38 @@ test('failed server saves remain tracked in pending sync and clear once synced',
         setItem: (k, v) => store.set(k, String(v)),
         removeItem: k => store.delete(k)
     };
+    const researchStore = storageMod.createResearchStore({ storage, pendingSyncKey: 'pending' });
     let shouldFail = true;
-    const ctx = context(['getPendingSyncRegistry', 'setPendingSyncRegistry', 'recordPendingSync', 'clearPendingSync', 'queueUserUpdate'], {
-        STORAGE_PENDING_SYNC_KEY: 'pending',
-        localStorage: storage,
-        API_WRITES_ENABLED: true,
-        apiSaveQueues: new Map(),
-        AbortSignal,
-        showToast() {},
-        fetch: async () => ({ ok: !shouldFail, status: shouldFail ? 500 : 200 })
+    const { queueUserUpdate } = storageMod.createServerSaveQueue({
+        isEnabled: () => true,
+        AbortSignalCtor: AbortSignal,
+        onRecordPending: researchStore.recordPendingSync,
+        onClearPending: researchStore.clearPendingSync,
+        fetchImpl: async () => ({ ok: !shouldFail, status: shouldFail ? 500 : 200 })
     });
-    assert.equal(await ctx.queueUserUpdate('prop_a', { rating: 4, user_notes: 'keep me' }), false);
-    assert.deepEqual(JSON.parse(JSON.stringify(ctx.getPendingSyncRegistry())), { prop_a: { rating: 4, user_notes: 'keep me' } });
+    assert.equal(await queueUserUpdate('prop_a', { rating: 4, user_notes: 'keep me' }), false);
+    assert.deepEqual(researchStore.getPendingSyncRegistry(), { prop_a: { rating: 4, user_notes: 'keep me' } });
     shouldFail = false;
-    assert.equal(await ctx.queueUserUpdate('prop_a', { rating: 4, user_notes: 'keep me' }), true);
-    assert.deepEqual(JSON.parse(JSON.stringify(ctx.getPendingSyncRegistry())), {});
+    assert.equal(await queueUserUpdate('prop_a', { rating: 4, user_notes: 'keep me' }), true);
+    assert.deepEqual(researchStore.getPendingSyncRegistry(), {});
 });
 
 test('writable-mode backup includes server research while restore preserves server authority', () => {
-    const ctx = context(['validateBackup', 'buildResearchBackupPayload', 'mergeRestoredHomes'], {
-        API_WRITES_ENABLED: true,
+    const validators = {
         validStage: s => ['', 'Interested', 'Toured'].includes(s),
-        Internet: { valid: v => v === null || typeof v === 'object' },
-        normalizeFilterState: s => s,
-        getUserDataRegistry: () => ({ prop_a: { stage: 'Interested', hidden: false } }),
-        allProperties: [{ id: 'prop_a', favorite: true, rating: 5, user_notes: 'server note' }]
+        validInternet: v => v === null || typeof v === 'object',
+        normalizeFilterState: s => s
+    };
+    const backup = storageMod.buildResearchBackupPayload({
+        userDataRegistry: { prop_a: { stage: 'Interested', hidden: false } },
+        allProperties: [{ id: 'prop_a', favorite: true, rating: 5, user_notes: 'server note' }],
+        serverBacked: true,
+        searches: [],
+        validators
     });
-    const backup = ctx.buildResearchBackupPayload(() => []);
-    assert.deepEqual(JSON.parse(JSON.stringify(backup.homes.prop_a)), { stage: 'Interested', hidden: false, favorite: true, rating: 5, user_notes: 'server note' });
+    assert.deepEqual(backup.homes.prop_a, { stage: 'Interested', hidden: false, favorite: true, rating: 5, user_notes: 'server note' });
 
-    const writableMerged = ctx.mergeRestoredHomes(
+    const writableMerged = storageMod.mergeRestoredHomes(
         { prop_a: { favorite: false, stage: '' } },
         { prop_a: { favorite: true, rating: 5, user_notes: 'overwrite?', stage: 'Toured', hidden: true } },
         true
@@ -706,10 +714,10 @@ test('writable-mode backup includes server research while restore preserves serv
     assert.equal(writableMerged.prop_a.rating, undefined);
     assert.equal(writableMerged.prop_a.user_notes, undefined);
 
-    const staticMerged = ctx.mergeRestoredHomes(
+    const staticMerged = storageMod.mergeRestoredHomes(
         { prop_a: { favorite: false } },
         { prop_a: { favorite: true, rating: 5, stage: 'Toured' } },
         false
     );
-    assert.deepEqual(JSON.parse(JSON.stringify(staticMerged.prop_a)), { favorite: true, rating: 5, stage: 'Toured' });
+    assert.deepEqual(staticMerged.prop_a, { favorite: true, rating: 5, stage: 'Toured' });
 });

@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const DOMAIN = window.WHS_DOMAIN;
     const FILTERS = window.WHS_FILTERS;
     const BROADBAND = window.WHS_BROADBAND;
+    const STORAGE = window.WHS_STORAGE;
+    const MEDIA = window.WHS_MEDIA;
     const {
         DEFAULT_SCORE_WEIGHTS,
         finiteNumberOrNull,
@@ -36,6 +38,8 @@ document.addEventListener('DOMContentLoaded', () => {
         rotateOddFindsForMonth
     } = DOMAIN;
     const { FILTER_DEFAULTS } = FILTERS;
+    const { fetchJson, listenMedia, decodeListingPayload, createResearchStore, createServerSaveQueue } = STORAGE;
+    const { PHOTO_PLACEHOLDER, safePhotoSrc, handleSafeImgError, applySafeImgSrc, createPhotoPreloader } = MEDIA;
 
     // -------------------------------------------------------------------------
     // Global Application State & Storage Keys
@@ -83,53 +87,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return propertyById.get(propId) || allProperties.find(p => p.id === propId) || null;
     }
 
-    // Use AbortController instead of requiring the newer AbortSignal.timeout.
-    // Keep the deadline active through body decoding, and release every timer.
-    async function fetchJson(url, timeout = 10000) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeout);
-        try {
-            const response = await fetch(url, { signal: controller.signal });
-            if (!response.ok) throw new Error(`Request failed (${response.status})`);
-            return await response.json();
-        } finally {
-            clearTimeout(timer);
-        }
-    }
-
-    function listenMedia(media, listener) {
-        if (typeof media.addEventListener === 'function') media.addEventListener('change', listener);
-        else if (typeof media.addListener === 'function') media.addListener(listener);
-    }
-
-    function decodeListingPayload(payload) {
-        const packed = payload?.format === 'whs-photos-v1';
-        const records = packed ? payload.listings : payload;
-        if (!Array.isArray(records)) throw new Error('Invalid listing payload');
-        return records.map(record => {
-            if (!record || typeof record !== 'object' || typeof record.id !== 'string') throw new Error('Invalid listing record');
-            const property = { ...record, photos: Array.isArray(record.photos) ? record.photos : [] };
-            const photos = property.photos;
-            if (packed && photos.length === 3 && Array.isArray(photos[2])) {
-                const [prefix, suffix, parts] = photos;
-                if (typeof prefix !== 'string' || typeof suffix !== 'string' || !parts.every(part => typeof part === 'string')) {
-                    throw new Error('Invalid packed gallery');
-                }
-                // Expand a gallery only when a card/drawer actually uses it.
-                // Off-screen homes retain short URL parts until then.
-                Object.defineProperty(property, 'photos', {
-                    enumerable: true, configurable: true,
-                    get() {
-                        const urls = parts.map(part => prefix + part + suffix);
-                        Object.defineProperty(property, 'photos', { value: urls, enumerable: true, configurable: true, writable: true });
-                        return urls;
-                    }
-                });
-            }
-            return property;
-        });
-    }
-
     // Filter Criteria Active State (defaults defined in filters.js)
     const filterState = { ...FILTER_DEFAULTS };
 
@@ -165,74 +122,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let mapBoundsDebounceTimer = null;
     const noteSaveTimers = new Map();
     const apiSaveQueues = new Map();
-    let userDataCache = null;
-    let storageWarningShown = false;
 
     // Shared fast number formatter (avoids repeated Intl / locale lookups in hot loops)
     const NUM_FMT = typeof Intl !== 'undefined' ? new Intl.NumberFormat('en-US') : null;
     const fmtInt = value => (NUM_FMT ? NUM_FMT.format(value) : value.toLocaleString());
 
-    // Neutral inline placeholder for missing or broken listing photos.
-    // Preserves zero-fabrication data integrity without displaying arbitrary stock homes.
-    const PHOTO_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" fill="none">' +
-        '<rect width="400" height="250" fill="#f1f5f9"/>' +
-        '<path d="M160 145l40-32 40 32v40h-80z" stroke="#94a3b8" stroke-width="3" stroke-linejoin="round" fill="none"/>' +
-        '<path d="M150 145l50-40 50 40" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>' +
-        '<circle cx="230" cy="115" r="8" fill="#94a3b8"/>' +
-        '<text x="200" y="210" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#64748b" text-anchor="middle">No Photo Available</text>' +
-        '</svg>'
-    );
-
-    function safePhotoSrc(url, width = 0) {
-        const candidate = width > 0 ? thumbUrl(url, width) : url;
-        const clean = safeUrl(candidate);
-        return clean !== '#' ? clean : PHOTO_PLACEHOLDER;
-    }
-
-    const PHOTO_PRELOAD_LIMIT = 24;
-    const photoPreloadCache = new Map();
-
-    function handleSafeImgError(event) {
-        const imgEl = event.currentTarget;
-        if (imgEl && !imgEl.dataset.fallback) {
-            imgEl.dataset.fallback = '1';
-            imgEl.src = PHOTO_PLACEHOLDER;
-        }
-    }
-
-    function applySafeImgSrc(imgEl, url, width = 0) {
-        if (!imgEl) return;
-        const nextSrc = safePhotoSrc(url, width);
-        if (imgEl.dataset.photoSrc === nextSrc && !imgEl.dataset.fallback) return;
-        delete imgEl.dataset.fallback;
-        imgEl.dataset.photoSrc = nextSrc;
-        imgEl.onerror = handleSafeImgError;
-        imgEl.src = nextSrc;
-    }
-
-    function cachePreloadedPhoto(src, { priority = 'low', decode = true } = {}) {
-        if (!src || src === PHOTO_PLACEHOLDER || typeof Image !== 'function') return;
-        if (photoPreloadCache.has(src)) {
-            const existing = photoPreloadCache.get(src);
-            photoPreloadCache.delete(src);
-            photoPreloadCache.set(src, existing);
-            return;
-        }
-        const img = new Image();
-        img.decoding = 'async';
-        if ('fetchPriority' in img) img.fetchPriority = priority;
-        img.onerror = () => {
-            if (photoPreloadCache.get(src) === img) photoPreloadCache.delete(src);
-        };
-        img.src = src;
-        if (decode && typeof img.decode === 'function') img.decode().catch(() => {});
-        photoPreloadCache.set(src, img);
-        while (photoPreloadCache.size > PHOTO_PRELOAD_LIMIT) {
-            const oldestKey = photoPreloadCache.keys().next().value;
-            photoPreloadCache.delete(oldestKey);
-        }
-    }
+    const photoPreloader = createPhotoPreloader({ limit: 24 });
+    const { cachePreloadedPhoto, preloadAdjacentPhoto } = photoPreloader;
 
     // -------------------------------------------------------------------------
     // DOM Element References
@@ -1015,102 +911,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -------------------------------------------------------------------------
-    // User Data Local Persistence Helper (Favorites, Notes, Ratings)
+    // User Data Local Persistence & Server Sync Queue (delegated to storage.js)
     // -------------------------------------------------------------------------
-    function getUserDataRegistry() {
-        if (userDataCache) return userDataCache;
-        try {
-            const raw = localStorage.getItem(STORAGE_USER_DATA_KEY);
-            const parsed = raw ? JSON.parse(raw) : {};
-            userDataCache = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-        } catch (e) {
-            userDataCache = {};
-        }
-        return userDataCache;
-    }
+    const researchStore = createResearchStore({
+        userDataKey: STORAGE_USER_DATA_KEY,
+        pendingSyncKey: STORAGE_PENDING_SYNC_KEY,
+        onStorageError: () => showToast('Browser storage is unavailable. Export your research before closing this page.', 'error')
+    });
+    const {
+        getUserDataRegistry,
+        persistUserData,
+        getPendingSyncRegistry,
+        setPendingSyncRegistry,
+        recordPendingSync,
+        clearPendingSync
+    } = researchStore;
 
-    function persistUserData(propId, updates) {
-        const data = getUserDataRegistry();
-        data[propId] = { ...data[propId], ...updates };
-        try {
-            localStorage.setItem(STORAGE_USER_DATA_KEY, JSON.stringify(data));
-            return true;
-        } catch (e) {
-            if (!storageWarningShown) {
-                storageWarningShown = true;
-                showToast('Browser storage is unavailable. Export your research before closing this page.', 'error');
-            }
-            return false;
-        }
-    }
-
-    function getPendingSyncRegistry() {
-        try {
-            const raw = localStorage.getItem(STORAGE_PENDING_SYNC_KEY);
-            const parsed = raw ? JSON.parse(raw) : {};
-            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-        } catch (_) {
-            return {};
-        }
-    }
-
-    function setPendingSyncRegistry(registry) {
-        try {
-            if (Object.keys(registry).length === 0) localStorage.removeItem(STORAGE_PENDING_SYNC_KEY);
-            else localStorage.setItem(STORAGE_PENDING_SYNC_KEY, JSON.stringify(registry));
-        } catch (_) {}
-    }
-
-    function recordPendingSync(propId, updates) {
-        const pending = getPendingSyncRegistry();
-        pending[propId] = { ...pending[propId], ...updates };
-        setPendingSyncRegistry(pending);
-    }
-
-    function clearPendingSync(propId, syncedUpdates) {
-        const pending = getPendingSyncRegistry();
-        const entry = pending[propId];
-        if (!entry) return;
-        for (const [key, value] of Object.entries(syncedUpdates)) {
-            if (entry[key] === value) delete entry[key];
-        }
-        if (Object.keys(entry).length === 0) delete pending[propId];
-        setPendingSyncRegistry(pending);
-    }
-
-    function queueUserUpdate(propId, updates) {
-        if (!API_WRITES_ENABLED) return Promise.resolve(false);
-        if (typeof recordPendingSync === 'function') recordPendingSync(propId, updates);
-        // Keep writes for each home in order, including rapid rating/favorite changes.
-        const pending = (apiSaveQueues.get(propId) || Promise.resolve()).then(async () => {
-            let timer;
-            let signal;
-            if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-                signal = AbortSignal.timeout(10000);
-            } else if (typeof AbortController === 'function') {
-                const controller = new AbortController();
-                timer = setTimeout(() => controller.abort(), 10000);
-                signal = controller.signal;
-            }
-            try {
-                const response = await fetch(`/api/properties/${encodeURIComponent(propId)}/note`, {
-                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(updates), signal
-                });
-                if (!response.ok) throw new Error(`Save failed (${response.status})`);
-                if (typeof clearPendingSync === 'function') clearPendingSync(propId, updates);
-                return true;
-            } catch (_) {
-                showToast('Server save failed. Unsynced changes were kept in this browser and will retry on reload; use Backup & restore to save a copy.', 'error');
-                return false;
-            } finally {
-                if (timer) clearTimeout(timer);
-            }
-        });
-        apiSaveQueues.set(propId, pending);
-        pending.finally(() => { if (apiSaveQueues.get(propId) === pending) apiSaveQueues.delete(propId); });
-        return pending;
-    }
+    const serverSaveQueue = createServerSaveQueue({
+        isEnabled: () => API_WRITES_ENABLED,
+        onRecordPending: recordPendingSync,
+        onClearPending: clearPendingSync,
+        onFailure: () => showToast('Server save failed. Unsynced changes were kept in this browser and will retry on reload; use Backup & restore to save a copy.', 'error'),
+        queues: apiSaveQueues
+    });
+    const { queueUserUpdate } = serverSaveQueue;
 
     // -------------------------------------------------------------------------
     // Data Loading & API Fetching (With GitHub Pages relative path support)
@@ -2134,20 +1958,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast('Address: ' + cleanAddr, 'info');
                 });
             };
-        }
-    }
-
-    function preloadAdjacentPhoto(photos, currentIndex, width = 0) {
-        if (!Array.isArray(photos) || photos.length <= 1 || typeof Image !== 'function') return;
-        const plan = photos.length === 2
-            ? [[1, 'auto', true]]
-            : photos.length === 3
-                ? [[1, 'auto', true], [-1, 'low', true]]
-                : [[1, 'auto', true], [-1, 'low', true], [2, 'low', false]];
-        for (const [offset, priority, decode] of plan) {
-            const targetIdx = (currentIndex + offset + photos.length) % photos.length;
-            const rawUrl = photos[targetIdx];
-            if (rawUrl) cachePreloadedPhoto(safePhotoSrc(rawUrl, width), { priority, decode });
         }
     }
 
@@ -3893,69 +3703,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // Instant Client-Side CSV Export (Works 100% on GitHub Pages & Localhost)
     // -------------------------------------------------------------------------
     function validateBackup(data) {
-        const record = value => value && typeof value === 'object' && !Array.isArray(value);
-        if (data?.format !== 'whs-research-v1' || !record(data.homes) || !Array.isArray(data.searches)) throw Error();
-        const fields = {
-            favorite: v => typeof v === 'boolean',
-            stage: validStage,
-            internet: Internet.valid,
-            hidden: v => typeof v === 'boolean',
-            rating: v => Number.isInteger(v) && v >= 0 && v <= 5,
-            user_notes: v => typeof v === 'string'
-        };
-        for (const [id, values] of Object.entries(data.homes)) {
-            if (!/^prop_[a-zA-Z0-9_-]+$/.test(id) || !record(values)) throw Error();
-            for (const [key, value] of Object.entries(values)) {
-                if (!Object.prototype.hasOwnProperty.call(fields, key) || !fields[key](value)) throw Error();
-            }
-        }
-        const searches = data.searches.map(item => {
-            if (typeof item?.name !== 'string' || !item.name.trim() || item.name.length > 80 || !record(item.state)) throw Error();
-            return { name: item.name, state: normalizeFilterState(item.state) };
-        });
-        return { homes: data.homes, searches };
+        return STORAGE.validateBackup(data, { validStage, validInternet: Internet.valid, normalizeFilterState });
     }
 
     function buildResearchBackupPayload(readSearches) {
-        const homes = {};
-        for (const [id, values] of Object.entries(getUserDataRegistry())) {
-            if (values && typeof values === 'object' && !Array.isArray(values)) {
-                homes[id] = { ...values };
-            }
-        }
-        if (API_WRITES_ENABLED) {
-            for (const p of allProperties) {
-                const hasServerResearch = p.favorite === true || (p.rating || 0) > 0 || Boolean(p.user_notes);
-                if (hasServerResearch || homes[p.id]) {
-                    homes[p.id] = {
-                        ...homes[p.id],
-                        favorite: !!p.favorite,
-                        rating: p.rating || 0,
-                        user_notes: p.user_notes || ''
-                    };
-                }
-            }
-        }
-        const data = { format: 'whs-research-v1', homes, searches: readSearches() };
-        validateBackup(data);
-        return data;
+        return STORAGE.buildResearchBackupPayload({
+            userDataRegistry: getUserDataRegistry(),
+            allProperties,
+            serverBacked: API_WRITES_ENABLED,
+            searches: readSearches(),
+            validators: { validStage, validInternet: Internet.valid, normalizeFilterState }
+        });
     }
 
     function mergeRestoredHomes(existingRegistry, incomingHomes, serverBacked) {
-        const browserOnlyFields = ['stage', 'hidden', 'internet'];
-        const merged = { ...existingRegistry };
-        for (const [id, values] of Object.entries(incomingHomes)) {
-            if (!serverBacked) {
-                merged[id] = { ...merged[id], ...values };
-                continue;
-            }
-            const localPatch = {};
-            for (const key of browserOnlyFields) {
-                if (Object.prototype.hasOwnProperty.call(values, key)) localPatch[key] = values[key];
-            }
-            if (Object.keys(localPatch).length) merged[id] = { ...merged[id], ...localPatch };
-        }
-        return merged;
+        return STORAGE.mergeRestoredHomes(existingRegistry, incomingHomes, serverBacked);
     }
 
     function setupResearchBackup() {
@@ -5076,7 +4838,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncSidebarAccess();
     window.addEventListener('storage', (event) => {
         if (event.key === STORAGE_USER_DATA_KEY) {
-            userDataCache = null;
+            researchStore.resetCache();
             const registry = getUserDataRegistry();
             allProperties.forEach(property => {
                 const data = registry[property.id];
