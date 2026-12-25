@@ -2,9 +2,9 @@
 
 Automated visual timeline of the Washington Home Search frontend across milestones and ongoing `master` updates.
 
-- **Snapshots tracked:** 25
-- **Date range:** 2026-08-15 → 2026-12-18
-- **Last updated:** 2026-12-18T21:29:32.358Z
+- **Snapshots tracked:** 26
+- **Date range:** 2026-08-15 → 2026-12-25
+- **Last updated:** 2026-12-25T15:37:05.873Z
 - **Interactive gallery:** open [index.html](index.html) locally or via raw/GitHub Pages
 
 ---
@@ -38,6 +38,7 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 | 23 | 2026-12-18 | [`5c6e367`](https://github.com/lucuket/washington-house-finder/commit/5c6e36710178436d5f46cafe7457c8a4090ddc73) | Simplify internet summaries and expand neighborhood provider details on demand | Desktop Light, Mobile |
 | 24 | 2026-12-18 | [`0b389ef`](https://github.com/lucuket/washington-house-finder/commit/0b389ef66e69a74ecb4304f4a47cfa0a6d42ab2e) | Add offline WA 2020 Census Block broadband precision and 50%+ fiber headlines | Desktop Light, Mobile |
 | 25 | 2026-12-18 | [`a115c4c`](https://github.com/lucuket/washington-house-finder/commit/a115c4cbbcf8d7ffa89a317f6cf299b53443a7a4) | Add automated monthly GitHub Actions FCC BDC refresh workflow | Desktop Light, Mobile |
+| 26 | 2026-12-25 | [`bb48b64`](https://github.com/lucuket/washington-house-finder/commit/bb48b64ea1a6dfa82825b4e783e9c62ac9837257) | Harden data integrity, refresh sync, backup recovery, and extract domain.js | Desktop Light, Mobile |
 
 ---
 
@@ -372,5 +373,18 @@ Automated visual timeline of the Washington Home Search frontend across mileston
 <summary>Mobile (375×812)</summary>
 
 <img src="screenshots/2026-12-18_a115c4c/mobile-light.jpg" alt="a115c4c Mobile Light" width="320" />
+
+</details>
+
+## 26. Harden data integrity, refresh sync, backup recovery, and extract domain.js
+
+**Date:** 2026-12-25 · **Commit:** [`bb48b64`](https://github.com/lucuket/washington-house-finder/commit/bb48b64ea1a6dfa82825b4e783e9c62ac9837257) — Harden data integrity, refresh sync, backup recovery, and extract domain.js
+
+![bb48b64 Desktop Light](screenshots/2026-12-25_bb48b64/desktop-light.jpg)
+
+<details>
+<summary>Mobile (375×812)</summary>
+
+<img src="screenshots/2026-12-25_bb48b64/mobile-light.jpg" alt="bb48b64 Mobile Light" width="320" />
 
 </details>

@@ -1,6 +1,6 @@
 {
   "repoUrl": "https://github.com/lucuket/washington-house-finder",
-  "updatedAt": "2026-12-18T21:29:32.358Z",
+  "updatedAt": "2026-12-25T15:37:05.873Z",
   "entries": [
     {
       "sha": "de8958a",
@@ -307,6 +307,18 @@
       "screenshots": {
         "desktopLight": "screenshots/2026-12-18_a115c4c/desktop-light.jpg",
         "mobileLight": "screenshots/2026-12-18_a115c4c/mobile-light.jpg"
+      }
+    },
+    {
+      "sha": "bb48b64",
+      "fullSha": "bb48b64ea1a6dfa82825b4e783e9c62ac9837257",
+      "date": "2026-12-25",
+      "isoDate": "2026-12-25T09:36:06-06:00",
+      "subject": "Harden data integrity, refresh sync, backup recovery, and extract domain.js",
+      "label": "Harden data integrity, refresh sync, backup recovery, and extract domain.js",
+      "screenshots": {
+        "desktopLight": "screenshots/2026-12-25_bb48b64/desktop-light.jpg",
+        "mobileLight": "screenshots/2026-12-25_bb48b64/mobile-light.jpg"
       }
     }
   ]
